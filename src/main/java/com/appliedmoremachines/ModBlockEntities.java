@@ -88,6 +88,10 @@ public final class ModBlockEntities {
             ModBlocks.AE_HIDDEN_BACKUP_POWER == null ? null : BLOCK_ENTITIES.register("ae_hidden_backup_power", () ->
                     BlockEntityType.Builder.of(AEHiddenBackupPowerBlockEntity::new, ModBlocks.AE_HIDDEN_BACKUP_POWER.get()).build(null));
 
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<AdaptiveCompactFactoryBlockEntity>> AE_ADAPTIVE_COMPACT_FACTORY =
+            BLOCK_ENTITIES.register("ae_adaptive_compact_factory", () -> BlockEntityType.Builder.of(
+                    AdaptiveCompactFactoryBlockEntity::new, ModBlocks.AE_ADAPTIVE_COMPACT_FACTORY.get()).build(null));
+
     private ModBlockEntities() {}
 
     public static void register(IEventBus modEventBus) {

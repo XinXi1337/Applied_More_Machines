@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PSP",
+    "AQA",
+    "PCP"
+  ],
+  "key": {
+    "P": {
+      "item": "ae2:crafting_accelerator"
+    },
+    "S": {
+      "item": "ae2:256k_crafting_storage"
+    },
+    "A": {
+      "item": "ae2:molecular_assembler"
+    },
+    "Q": {
+      "item": "ae2:quartz_block"
+    },
+    "C": {
+      "item": "ae2:controller"
+    }
+  },
+  "result": {
+    "id": "applied_more_machines:ae_adaptive_compact_factory",
+    "count": 1
+  }
+}

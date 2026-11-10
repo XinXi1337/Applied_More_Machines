@@ -1,4 +1,5 @@
 {
+  "block.applied_more_machines.ae_adaptive_compact_factory": "AE Adaptive Compact Factory",
   "block.applied_more_machines.ae_latex_extraction_processor": "AE Latex Extraction Processor",
   "config.jade.plugin_applied_more_machines.latex_power_storage": "Latex Extraction Processor AE Storage",
   "config.jade.plugin_applied_more_machines.latex_grid_node": "Latex Extraction Processor Network State",
@@ -189,9 +190,5 @@
   "item.applied_more_machines.blade_of_benevolence": "Blade of Benevolence",
   "tooltip.applied_more_machines.blade_of_benevolence": "Forged from every player's hatred of the Chaos Guardian",
   "item.applied_more_machines.pickaxe_of_righteousness": "Pickaxe of Righteousness",
-  "tooltip.applied_more_machines.pickaxe_of_righteousness": "Forged from every player's ingenuity in bypassing the Chaos Crystal",
-  "block.applied_more_machines.crystal_assembler_x8": "Crystal Assembler x8",
-  "block.applied_more_machines.circuit_cutter_x8": "Circuit Cutter x8",
-  "block.applied_more_machines.circuit_etcher_x8": "Circuit Etcher x8",
-  "block.applied_more_machines.overload_processing_factory_x8": "Overload Processing Factory x8"
+  "tooltip.applied_more_machines.pickaxe_of_righteousness": "Forged from every player's ingenuity in bypassing the Chaos Crystal"
 }

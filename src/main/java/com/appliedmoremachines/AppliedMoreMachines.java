@@ -19,7 +19,6 @@ public final class AppliedMoreMachines {
     public static final Logger LOGGER = LogUtils.getLogger();
     public AppliedMoreMachines(IEventBus modEventBus) {
         ModBlocks.register(modEventBus);
-        com.appliedmoremachines.nativeeight.NativeEightMachines.register(modEventBus);
         if (ModBlocks.BLADE_OF_BENEVOLENCE != null) {
             NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, com.appliedmoremachines.items.VirtueTools::attack);
             NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, com.appliedmoremachines.items.VirtueTools::leftClick);
@@ -32,12 +31,14 @@ public final class AppliedMoreMachines {
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, com.appliedmoremachines.production.MultiplicationInteraction::onRightClickBlock);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, InfusionUpgradeInteraction::onRightClickBlock);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, DissolutionUpgradeInteraction::onRightClickBlock);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, AdaptiveUpgradeInteraction::onRightClickBlock);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, BrewingUpgradeInteraction::onRightClickBlock);
         if (ModBlocks.AE_ENERGIZING_ORB != null) NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, EnergizingUpgradeInteraction::onRightClickBlock);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, FluidLaserUpgradeInteraction::onRightClickBlock);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, LatexUpgradeInteraction::onRightClickBlock);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, FactoryTierUpgradeInteraction::onRightClickBlock);
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.TagsUpdatedEvent event) -> {
+            com.appliedmoremachines.adaptive.NativeRecipes.invalidate();
             SeedRecipes.invalidate();
             com.appliedmoremachines.brewing.BrewingRecipes.invalidate();
             com.appliedmoremachines.laser.FluidLaserRecipes.invalidate();
@@ -52,6 +53,11 @@ public final class AppliedMoreMachines {
     }
 
     private static void registerCapabilities(RegisterCapabilitiesEvent event) {
+        event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST,
+                ModBlockEntities.AE_ADAPTIVE_COMPACT_FACTORY.get(), (machine, side) -> machine);
+        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, ModBlockEntities.AE_ADAPTIVE_COMPACT_FACTORY.get(), (machine, side) -> machine.getAutomationInventory(side));
+        event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, ModBlockEntities.AE_ADAPTIVE_COMPACT_FACTORY.get(), (machine, side) -> machine.getFluidHandler(side));
+        event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, ModBlockEntities.AE_ADAPTIVE_COMPACT_FACTORY.get(), (machine, side) -> machine.getForgeEnergyStorage());
         if (ModBlockEntities.AE_HIDDEN_BACKUP_POWER != null) {
             event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST,
                     ModBlockEntities.AE_HIDDEN_BACKUP_POWER.get(), (host, side) -> host);

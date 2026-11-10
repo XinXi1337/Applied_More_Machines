@@ -23,7 +23,7 @@ public final class ClientModEvents {
 
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
-        if(com.appliedmoremachines.MachineAvailability.enabled("circuit_cutter_x8")) NativeEightClient.extendedRenderers(event);
+        event.registerBlockEntityRenderer(ModBlockEntities.AE_ADAPTIVE_COMPACT_FACTORY.get(), AdaptiveCompactFactoryRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.INSCRIBER_X8.get(), appeng.client.render.tesr.InscriberTESR::new);
         event.registerBlockEntityRenderer(ModBlockEntities.INSCRIBER_X64.get(), appeng.client.render.tesr.InscriberTESR::new);
         event.registerBlockEntityRenderer(ModBlockEntities.AE_ENCHANTING_TABLE.get(), AEEnchantingTableRenderer::new);
@@ -32,6 +32,7 @@ public final class ClientModEvents {
 
     @SubscribeEvent
     public static void registerScreens(RegisterMenuScreensEvent event) {
+        event.register(ModMenus.AE_ADAPTIVE_COMPACT_FACTORY.get(), AdaptiveCompactFactoryScreen::new);
         if (ModMenus.AE_INFUSION_PEDESTA != null)
             event.register(ModMenus.AE_INFUSION_PEDESTA.get(), InfusionPedestaScreen::new);
         if (ModMenus.AE_CRAFTING_CORE != null)

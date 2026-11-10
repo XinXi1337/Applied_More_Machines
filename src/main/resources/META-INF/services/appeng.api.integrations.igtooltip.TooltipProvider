@@ -7,3 +7,4 @@ com.appliedmoremachines.integration.FluidLaserTooltipProvider
 com.appliedmoremachines.integration.BrewingTooltipProvider
 com.appliedmoremachines.integration.EnergizingTooltipProvider
 com.appliedmoremachines.integration.HiddenPowerTooltipProvider
+com.appliedmoremachines.integration.AdaptiveTooltipProvider

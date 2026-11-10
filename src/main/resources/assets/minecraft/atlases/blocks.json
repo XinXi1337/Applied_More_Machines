@@ -165,25 +165,53 @@
       ]
     },
     {
-      "type": "minecraft:single",
-      "resource": "applied_more_machines:gui/ae_dissolution_chamber_front"
-    },
-    {
-      "type": "minecraft:single",
-      "resource": "applied_more_machines:gui/ae_fluid_laser_base"
-    },
-    {
       "type": "minecraft:unstitch",
       "resource": "applied_more_machines:block/ae_reactors_controller",
       "divisor_x": 64,
       "divisor_y": 64,
       "regions": [
-        { "sprite": "applied_more_machines:block/ae_reactors_controller/up", "x": 16, "y": 0, "width": 16, "height": 16 },
-        { "sprite": "applied_more_machines:block/ae_reactors_controller/west", "x": 0, "y": 16, "width": 16, "height": 16 },
-        { "sprite": "applied_more_machines:block/ae_reactors_controller/north", "x": 16, "y": 16, "width": 16, "height": 16 },
-        { "sprite": "applied_more_machines:block/ae_reactors_controller/east", "x": 32, "y": 16, "width": 16, "height": 16 },
-        { "sprite": "applied_more_machines:block/ae_reactors_controller/south", "x": 48, "y": 16, "width": 16, "height": 16 },
-        { "sprite": "applied_more_machines:block/ae_reactors_controller/down", "x": 16, "y": 32, "width": 16, "height": 16 }
+        {
+          "sprite": "applied_more_machines:block/ae_reactors_controller/up",
+          "x": 16,
+          "y": 0,
+          "width": 16,
+          "height": 16
+        },
+        {
+          "sprite": "applied_more_machines:block/ae_reactors_controller/west",
+          "x": 0,
+          "y": 16,
+          "width": 16,
+          "height": 16
+        },
+        {
+          "sprite": "applied_more_machines:block/ae_reactors_controller/north",
+          "x": 16,
+          "y": 16,
+          "width": 16,
+          "height": 16
+        },
+        {
+          "sprite": "applied_more_machines:block/ae_reactors_controller/east",
+          "x": 32,
+          "y": 16,
+          "width": 16,
+          "height": 16
+        },
+        {
+          "sprite": "applied_more_machines:block/ae_reactors_controller/south",
+          "x": 48,
+          "y": 16,
+          "width": 16,
+          "height": 16
+        },
+        {
+          "sprite": "applied_more_machines:block/ae_reactors_controller/down",
+          "x": 16,
+          "y": 32,
+          "width": 16,
+          "height": 16
+        }
       ]
     },
     {
@@ -192,12 +220,48 @@
       "divisor_x": 64,
       "divisor_y": 64,
       "regions": [
-        { "sprite": "applied_more_machines:block/ae_reactors_pattern/up", "x": 16, "y": 0, "width": 16, "height": 16 },
-        { "sprite": "applied_more_machines:block/ae_reactors_pattern/west", "x": 0, "y": 16, "width": 16, "height": 16 },
-        { "sprite": "applied_more_machines:block/ae_reactors_pattern/north", "x": 16, "y": 16, "width": 16, "height": 16 },
-        { "sprite": "applied_more_machines:block/ae_reactors_pattern/east", "x": 32, "y": 16, "width": 16, "height": 16 },
-        { "sprite": "applied_more_machines:block/ae_reactors_pattern/south", "x": 48, "y": 16, "width": 16, "height": 16 },
-        { "sprite": "applied_more_machines:block/ae_reactors_pattern/down", "x": 16, "y": 32, "width": 16, "height": 16 }
+        {
+          "sprite": "applied_more_machines:block/ae_reactors_pattern/up",
+          "x": 16,
+          "y": 0,
+          "width": 16,
+          "height": 16
+        },
+        {
+          "sprite": "applied_more_machines:block/ae_reactors_pattern/west",
+          "x": 0,
+          "y": 16,
+          "width": 16,
+          "height": 16
+        },
+        {
+          "sprite": "applied_more_machines:block/ae_reactors_pattern/north",
+          "x": 16,
+          "y": 16,
+          "width": 16,
+          "height": 16
+        },
+        {
+          "sprite": "applied_more_machines:block/ae_reactors_pattern/east",
+          "x": 32,
+          "y": 16,
+          "width": 16,
+          "height": 16
+        },
+        {
+          "sprite": "applied_more_machines:block/ae_reactors_pattern/south",
+          "x": 48,
+          "y": 16,
+          "width": 16,
+          "height": 16
+        },
+        {
+          "sprite": "applied_more_machines:block/ae_reactors_pattern/down",
+          "x": 16,
+          "y": 32,
+          "width": 16,
+          "height": 16
+        }
       ]
     },
     {

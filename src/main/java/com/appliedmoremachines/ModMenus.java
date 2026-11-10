@@ -37,6 +37,11 @@ public final class ModMenus {
             ModBlocks.AE_LATEX_EXTRACTION_PROCESSOR == null ? null : MENUS.register("ae_latex_extraction_processor", () ->
                     new MenuType<>(LatexExtractionProcessorMenu::new, FeatureFlags.DEFAULT_FLAGS));
 
+    public static final DeferredHolder<MenuType<?>, MenuType<AdaptiveCompactFactoryMenu>> AE_ADAPTIVE_COMPACT_FACTORY =
+            MENUS.register("ae_adaptive_compact_factory", () -> net.neoforged.neoforge.common.extensions.IMenuTypeExtension.create(
+                (id, inventory, buffer) -> new AdaptiveCompactFactoryMenu(id, inventory,
+                    (AdaptiveCompactFactoryBlockEntity) inventory.player.level().getBlockEntity(buffer.readBlockPos()))));
+
     public static final DeferredHolder<MenuType<?>, MenuType<DissolutionChamberMenu>> AE_DISSOLUTION_CHAMBER_FRONT =
             ModBlocks.AE_DISSOLUTION_CHAMBER_FRONT == null ? null : MENUS.register("ae_dissolution_chamber_front", () ->
                     new MenuType<>(DissolutionChamberMenu::new, FeatureFlags.DEFAULT_FLAGS));

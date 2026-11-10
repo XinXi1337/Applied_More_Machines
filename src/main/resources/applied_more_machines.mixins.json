@@ -19,18 +19,7 @@
     "MultiplicationMenuAccess",
     "ParallelInscriberDataOutputMixin",
     "VirtueChaosCrystalMixin",
-    "VirtueChaosTileMixin",
-    "EightInventoryMixin",
-    "EightInsertionMixin",
-    "EightSlotMixin",
-    "EightExecutorMixin",
-    "EightEtcherMixin",
-    "EightFactoryMixin",
-    "EightMenuMixin",
-    "EightFactoryInventoryMixin",
-    "EightFactoryRecipeServiceMixin",
-    "EightFactoryMenuMixin",
-    "EightAssemblerMenuMixin"
+    "VirtueChaosTileMixin"
   ],
   "injectors": {
     "defaultRequire": 1
@@ -39,8 +28,6 @@
     "MultiplicationScreenMixin",
     "MultiplicationAeTooltipMixin",
     "MultiplicationUpgradePanelMixin",
-    "MultiplicationUpgradePanelCountMixin",
-    "EightFactoryScreenMixin",
-    "EightAssemblerScreenMixin"
+    "MultiplicationUpgradePanelCountMixin"
   ]
 }

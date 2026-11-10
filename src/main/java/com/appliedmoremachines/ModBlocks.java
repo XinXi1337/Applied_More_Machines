@@ -135,6 +135,11 @@ public final class ModBlocks {
     public static final DeferredItem<com.appliedmoremachines.items.VirtueToolItem> PICKAXE_OF_RIGHTEOUSNESS =
             MachineAvailability.enabled("pickaxe_of_righteousness") ? ITEMS.register("pickaxe_of_righteousness", () -> new com.appliedmoremachines.items.VirtueToolItem(false)) : null;
 
+    public static final DeferredBlock<AdaptiveCompactFactoryBlock> AE_ADAPTIVE_COMPACT_FACTORY = registerMachine(
+            "ae_adaptive_compact_factory", () -> new AdaptiveCompactFactoryBlock(
+                    BlockBehaviour.Properties.of().strength(3.5F).sound(SoundType.METAL).noOcclusion()));
+    public static final DeferredItem<BlockItem> AE_ADAPTIVE_COMPACT_FACTORY_ITEM = registerMachineItem(AE_ADAPTIVE_COMPACT_FACTORY);
+
     private ModBlocks() {}
 
     private static <T extends Block> DeferredBlock<T> registerMachine(String id, Supplier<T> factory) {
@@ -158,6 +163,7 @@ public final class ModBlocks {
             event.accept(AE_ENCHANTING_TABLE_ITEM.get());
             event.accept(AE_FISH_ITEM.get());
             event.accept(AE_BREWING_ITEM.get());
+            event.accept(AE_ADAPTIVE_COMPACT_FACTORY_ITEM.get());
             if (AE_HIDDEN_BACKUP_POWER_ITEM != null) event.accept(AE_HIDDEN_BACKUP_POWER_ITEM.get());
             event.accept(INSCRIBER_X8_ITEM.get());
             event.accept(INSCRIBER_X64_ITEM.get());
