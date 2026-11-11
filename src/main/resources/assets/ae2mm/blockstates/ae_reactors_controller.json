@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "ae2mm:block/ae_reactors_controller" },
+    "facing=east": { "model": "ae2mm:block/ae_reactors_controller", "y": 90 },
+    "facing=south": { "model": "ae2mm:block/ae_reactors_controller", "y": 180 },
+    "facing=west": { "model": "ae2mm:block/ae_reactors_controller", "y": 270 }
+  }
+}

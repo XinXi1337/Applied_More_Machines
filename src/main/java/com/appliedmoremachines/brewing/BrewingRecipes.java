@@ -54,7 +54,7 @@ public final class BrewingRecipes {
         }
         return List.copyOf(entries);
     }
-    private static ResourceLocation id(String path) { return ResourceLocation.fromNamespaceAndPath("applied_more_machines", "brewing/" + path); }
+    private static ResourceLocation id(String path) { return ResourceLocation.fromNamespaceAndPath("ae2mm", "brewing/" + path); }
     public static void invalidate() { CACHE.clear(); }
     private BrewingRecipes() {}
 }

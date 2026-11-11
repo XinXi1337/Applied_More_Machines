@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "ae2mm:block/ae_reactors_pattern/north",
+    "up": "ae2mm:block/ae_reactors_pattern/up",
+    "west": "ae2mm:block/ae_reactors_pattern/west",
+    "north": "ae2mm:block/ae_reactors_pattern/north",
+    "east": "ae2mm:block/ae_reactors_pattern/east",
+    "south": "ae2mm:block/ae_reactors_pattern/south",
+    "down": "ae2mm:block/ae_reactors_pattern/down"
+  }
+}

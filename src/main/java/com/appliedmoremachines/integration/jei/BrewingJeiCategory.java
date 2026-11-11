@@ -26,7 +26,7 @@ public final class BrewingJeiCategory implements IRecipeCategory<BrewingRecipes.
         timer = gui.createTickTimer(400, 400, false);
     }
     @Override public RecipeType<BrewingRecipes.Entry> getRecipeType() { return BrewingJeiPlugin.TYPE; }
-    @Override public Component getTitle() { return Component.translatable("block.applied_more_machines.ae_brewing"); }
+    @Override public Component getTitle() { return Component.translatable("block.ae2mm.ae_brewing"); }
     @Override public IDrawable getIcon() { return icon; }
     @Override public int getWidth() { return 176; }
     @Override public int getHeight() { return 100; }
@@ -47,9 +47,9 @@ public final class BrewingJeiCategory implements IRecipeCategory<BrewingRecipes.
     @SuppressWarnings("removal")
     @Override public List<Component> getTooltipStrings(BrewingRecipes.Entry recipe, IRecipeSlotsView slots, double x, double y) {
         if (x >= 86 && x < 110 && y >= 43 && y < 67) return List.of(Component.translatable(
-                "gui.applied_more_machines.brewing.jei.cost", recipe.free() ? "0" : "16,000", recipe.free() ? 1 : 400));
+                "gui.ae2mm.brewing.jei.cost", recipe.free() ? "0" : "16,000", recipe.free() ? 1 : 400));
         if (x >= 16 && x < 32 && y >= 18 && y < 90) return List.of(Component.translatable("block.minecraft.water"),
-                Component.literal("8000 / 8000 mB"), Component.translatable("gui.applied_more_machines.brewing.sealed_water"));
+                Component.literal("8000 / 8000 mB"), Component.translatable("gui.ae2mm.brewing.sealed_water"));
         return List.of();
     }
 }

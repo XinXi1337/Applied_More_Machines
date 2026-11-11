@@ -13,7 +13,7 @@ public abstract class DevelopmentGameTestMixin {
     @Inject(method = "registerGametests", at = @At("HEAD"), cancellable = true)
     private static void amm$skipAutomaticGameTests(CallbackInfo ci) {
         // The explicit run property keeps dedicated tests and production behavior unchanged.
-        if (Boolean.getBoolean("applied_more_machines.skipAutomaticGameTests") && !FMLLoader.isProduction()) {
+        if (Boolean.getBoolean("ae2mm.skipAutomaticGameTests") && !FMLLoader.isProduction()) {
             ci.cancel();
         }
     }

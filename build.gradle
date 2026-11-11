@@ -24,7 +24,7 @@ neoForge {
             systemProperty "forge.logging.markers", "REGISTRIES"
             // GameTest scans can load optional integrations absent from the development modpack.
             // Opt in explicitly with -PammEnableGameTests=true when running those tests.
-            systemProperty "applied_more_machines.skipAutomaticGameTests",
+            systemProperty "ae2mm.skipAutomaticGameTests",
                     providers.gradleProperty("ammEnableGameTests").map { !it.toBoolean() }.orElse(true).get().toString()
             logLevel = org.slf4j.event.Level.INFO
         }

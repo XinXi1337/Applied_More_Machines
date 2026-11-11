@@ -1,0 +1,15 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "loader": "ae2mm:factory_casing",
+  "textures": {
+    "all": "ae2mm:block/ae_factory_casing_ture/up",
+    "particle": "ae2mm:block/ae_factory_casing_ture/up",
+    "down": "ae2mm:block/ae_factory_casing_ture/up",
+    "up": "ae2mm:block/ae_factory_casing_ture/up",
+    "north": "ae2mm:block/ae_factory_casing_ture/up",
+    "south": "ae2mm:block/ae_factory_casing_ture/up",
+    "west": "ae2mm:block/ae_factory_casing_ture/up",
+    "east": "ae2mm:block/ae_factory_casing_ture/up",
+    "connected": "ae2mm:ctm/ae_factory_casing_ture"
+  }
+}

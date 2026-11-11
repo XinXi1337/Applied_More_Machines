@@ -29,8 +29,8 @@ public final class MultiplicationScreen {
         if (!(hovered instanceof MultiplicationSlot) || !hovered.isActive() || !carried.isEmpty()) return false;
         List<Component> lines = new ArrayList<>();
         if (hovered.hasItem()) { lines.addAll(itemTooltip.apply(hovered.getItem())); lines.add(Component.empty()); }
-        lines.add(Component.translatable("gui.applied_more_machines.available_upgrades"));
-        lines.add(Component.translatable("gui.applied_more_machines.upgrade_limit",
+        lines.add(Component.translatable("gui.ae2mm.available_upgrades"));
+        lines.add(Component.translatable("gui.ae2mm.upgrade_limit",
                 Component.translatable("item.data_energistics.multiplication_card"), 1).withStyle(net.minecraft.ChatFormatting.GRAY));
         graphics.renderComponentTooltip(font, lines, x, y);
         return true;

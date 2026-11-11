@@ -66,7 +66,7 @@ public final class BrewingJeiPlugin implements IModPlugin {
                         return new Rect2i(86, 43, 24, 24);
                     }
                     @Override public void getTooltip(ITooltipBuilder tooltip) {
-                        tooltip.add(Component.translatable("gui.applied_more_machines.show_recipes"));
+                        tooltip.add(Component.translatable("gui.ae2mm.show_recipes"));
                     }
                     @Override public void onClick(IFocusFactory focuses, IRecipesGui recipes) {
                         recipes.showTypes(List.of(TYPE));

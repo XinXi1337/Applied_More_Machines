@@ -71,7 +71,7 @@ public final class ReactorPatternTransferHandler
     }
 
     private IRecipeTransferError unavailable() {
-        return helper.createUserErrorWithTooltip(Component.translatable("gui.applied_more_machines.factory.waiting_recipe"));
+        return helper.createUserErrorWithTooltip(Component.translatable("gui.ae2mm.factory.waiting_recipe"));
     }
 
     @Nullable

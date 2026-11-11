@@ -60,8 +60,8 @@ public final class CoreJeiPlugin implements IModPlugin {
                     }
 
                     @Override public void getTooltip(ITooltipBuilder tooltip) {
-                        tooltip.add(Component.translatable("gui.applied_more_machines.show_recipes"));
-                        tooltip.add(Component.translatable("gui.applied_more_machines.progress", screen.getMenu().progressPercent()));
+                        tooltip.add(Component.translatable("gui.ae2mm.show_recipes"));
+                        tooltip.add(Component.translatable("gui.ae2mm.progress", screen.getMenu().progressPercent()));
                     }
 
                     @Override public void onClick(IFocusFactory focuses, IRecipesGui recipes) {

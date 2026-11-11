@@ -37,7 +37,7 @@ public final class ReactorProcessingJeiCategory implements IRecipeCategory<React
     }
 
     @Override public RecipeType<ReactorProcessingJeiRecipe> getRecipeType() { return ReactorJeiPlugin.PROCESSING_TYPE; }
-    @Override public Component getTitle() { return Component.translatable("gui.applied_more_machines.reactor_jei.processing"); }
+    @Override public Component getTitle() { return Component.translatable("gui.ae2mm.reactor_jei.processing"); }
     @Override public IDrawable getIcon() { return icon; }
     @Override public int getWidth() { return 209; }
     @Override public int getHeight() { return 167; }
@@ -74,8 +74,8 @@ public final class ReactorProcessingJeiCategory implements IRecipeCategory<React
     @Override public void getTooltip(ITooltipBuilder tooltip, ReactorProcessingJeiRecipe recipe,
             IRecipeSlotsView slots, double x, double y) {
         if (x >= 84 && x < 124 && y >= 69 && y < 97) {
-            tooltip.add(Component.translatable("gui.applied_more_machines.factory_jei.operation"));
-            tooltip.add(Component.translatable("gui.applied_more_machines.factory_jei.round_cost",
+            tooltip.add(Component.translatable("gui.ae2mm.factory_jei.operation"));
+            tooltip.add(Component.translatable("gui.ae2mm.factory_jei.round_cost",
                     NumberFormat.getIntegerInstance(Locale.ROOT).format(FactoryEnergy.ROUND_COST)));
         }
     }

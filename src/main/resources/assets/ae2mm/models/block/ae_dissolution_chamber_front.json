@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "north": "ae2mm:block/ae_dissolution_chamber_front",
+    "east": "ae2:block/generics/side",
+    "south": "ae2:block/generics/back",
+    "west": "ae2:block/generics/side",
+    "up": "ae2:block/generics/top",
+    "down": "ae2:block/generics/bottom",
+    "particle": "ae2mm:block/ae_dissolution_chamber_front"
+  }
+}

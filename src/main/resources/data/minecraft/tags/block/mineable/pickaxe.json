@@ -2,66 +2,66 @@
   "replace": false,
   "values": [
     {
-      "id": "applied_more_machines:ae_infusion_pedesta",
+      "id": "ae2mm:ae_infusion_pedesta",
       "required": false
     },
     {
-      "id": "applied_more_machines:ae_crafting_core",
+      "id": "ae2mm:ae_crafting_core",
       "required": false
     },
-    "applied_more_machines:ae_enchanting_table",
-    "applied_more_machines:ae_fish",
+    "ae2mm:ae_enchanting_table",
+    "ae2mm:ae_fish",
     {
-      "id": "applied_more_machines:ae_factory_pattern",
-      "required": false
-    },
-    {
-      "id": "applied_more_machines:ae_factory_controller",
+      "id": "ae2mm:ae_factory_pattern",
       "required": false
     },
     {
-      "id": "applied_more_machines:ae_factory_casing",
+      "id": "ae2mm:ae_factory_controller",
       "required": false
     },
     {
-      "id": "applied_more_machines:ae_latex_extraction_processor",
+      "id": "ae2mm:ae_factory_casing",
       "required": false
     },
     {
-      "id": "applied_more_machines:ae_dissolution_chamber_front",
+      "id": "ae2mm:ae_latex_extraction_processor",
       "required": false
     },
     {
-      "id": "applied_more_machines:ae_fluid_laser_base",
+      "id": "ae2mm:ae_dissolution_chamber_front",
       "required": false
     },
     {
-      "id": "applied_more_machines:ae_reactors_shell",
+      "id": "ae2mm:ae_fluid_laser_base",
       "required": false
     },
     {
-      "id": "applied_more_machines:ae_reactors_controller",
+      "id": "ae2mm:ae_reactors_shell",
       "required": false
     },
     {
-      "id": "applied_more_machines:ae_reactors_pattern",
+      "id": "ae2mm:ae_reactors_controller",
       "required": false
     },
     {
-      "id": "applied_more_machines:ae_reactors_fuelrod",
+      "id": "ae2mm:ae_reactors_pattern",
       "required": false
     },
-    "applied_more_machines:ae_brewing",
     {
-      "id": "applied_more_machines:ae_energizing_orb",
+      "id": "ae2mm:ae_reactors_fuelrod",
       "required": false
     },
-    "applied_more_machines:inscriber_x8",
-    "applied_more_machines:inscriber_x64",
+    "ae2mm:ae_brewing",
     {
-      "id": "applied_more_machines:ae_hidden_backup_power",
+      "id": "ae2mm:ae_energizing_orb",
       "required": false
     },
-    "applied_more_machines:ae_adaptive_compact_factory"
+    "ae2mm:inscriber_x8",
+    "ae2mm:inscriber_x64",
+    {
+      "id": "ae2mm:ae_hidden_backup_power",
+      "required": false
+    },
+    "ae2mm:ae_adaptive_compact_factory"
   ]
 }

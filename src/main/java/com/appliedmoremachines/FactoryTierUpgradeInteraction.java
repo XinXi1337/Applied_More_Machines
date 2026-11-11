@@ -27,7 +27,7 @@ public final class FactoryTierUpgradeInteraction {
                 || !player.mayUseItemAt(event.getPos(), event.getHitVec().getDirection(), held)) return;
         if (event.getLevel() instanceof ServerLevel level) {
             var result = upgrade(level, controller, player, held, tier);
-            player.displayClientMessage(Component.translatable("gui.applied_more_machines.factory_upgrade."
+            player.displayClientMessage(Component.translatable("gui.ae2mm.factory_upgrade."
                     + result.name().toLowerCase(java.util.Locale.ROOT), Component.translatable(tier.translationKey()), tier.cost()), true);
         }
         // Consume successful and refused attempts, preventing item fallback or the controller menu opening.

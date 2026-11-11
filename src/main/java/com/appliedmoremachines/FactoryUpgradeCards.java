@@ -22,7 +22,7 @@ public final class FactoryUpgradeCards {
 
     public enum Kind {
         AE_SPEED(4, "item.ae2.speed_card", 10, 64, 0.5D),
-        OVERLOAD(4, "gui.applied_more_machines.overload_card", 20, 256, 1.0D),
+        OVERLOAD(4, "gui.ae2mm.overload_card", 20, 256, 1.0D),
         MEKANISM_SPEED(16, "item.mekanism.upgrade_speed", 2, 128, 0.1D),
         MEKANISM_STACK(8, "item.mekanism_extras.upgrade_stack", 0, 0, 0.0D);
 

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "ae2mm:block/ae_enchanting_table"
+    },
+    "facing=east": {
+      "model": "ae2mm:block/ae_enchanting_table",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "ae2mm:block/ae_enchanting_table",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "ae2mm:block/ae_enchanting_table",
+      "y": 270
+    }
+  }
+}

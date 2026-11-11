@@ -18,7 +18,7 @@ import net.minecraft.world.phys.Vec3;
 
 public final class AEEnergizingRenderer implements BlockEntityRenderer<AEEnergizingBlockEntity> {
     private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(
-            "applied_more_machines", "textures/block/ae_energizing_orb/energy_charge.png");
+            "ae2mm", "textures/block/ae_energizing_orb/energy_charge.png");
     private final ModelPart cube;
     private final ItemRenderer itemRenderer;
 

@@ -1,0 +1,27 @@
+{
+  "neoforge:conditions": [
+    { "type": "neoforge:mod_loaded", "modid": "mekanism" }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "FSF",
+    "SCS",
+    "FSF"
+  ],
+  "key": {
+    "F": {
+      "item": "ae2:fluix_block"
+    },
+    "S": {
+      "item": "ae2:sky_stone_block"
+    },
+    "C": {
+      "item": "ae2:pattern_provider"
+    }
+  },
+  "result": {
+    "id": "ae2mm:ae_factory_pattern",
+    "count": 1
+  }
+}

@@ -238,7 +238,7 @@ public final class CraftingCoreBlockEntity extends BaseContainerBlockEntity
 
     @Override
     protected Component getDefaultName() {
-        return Component.translatable("block.applied_more_machines.ae_crafting_core");
+        return Component.translatable("block.ae2mm.ae_crafting_core");
     }
 
     @Override

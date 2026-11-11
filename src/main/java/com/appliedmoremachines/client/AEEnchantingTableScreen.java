@@ -25,7 +25,7 @@ import net.minecraft.world.item.enchantment.Enchantment;
 public final class AEEnchantingTableScreen extends AbstractContainerScreen<AEEnchantingTableMenu> {
     private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(
             AppliedMoreMachines.MOD_ID, "textures/gui/ae_enchanting_table.png");
-    private static final String KEY = "gui.applied_more_machines.enchanting.";
+    private static final String KEY = "gui.ae2mm.enchanting.";
     private static final int ATLAS_SIZE = 256;
     private static final int GUIDE_TAB_WIDTH = 24;
     private static final int GUIDE_TAB_HEIGHT = 24;

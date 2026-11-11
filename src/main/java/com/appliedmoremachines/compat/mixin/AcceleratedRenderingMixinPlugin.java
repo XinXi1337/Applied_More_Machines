@@ -33,7 +33,7 @@ public final class AcceleratedRenderingMixinPlugin implements IMixinConfigPlugin
                 return;
             }
         } catch (IOException e) {
-            MixinService.getService().getLogger("applied_more_machines/compat")
+            MixinService.getService().getLogger("ae2mm/compat")
                     .warn("Could not inspect Accelerated Rendering's text config", e);
             return;
         }
@@ -71,7 +71,7 @@ public final class AcceleratedRenderingMixinPlugin implements IMixinConfigPlugin
             // ModLauncher's bytecode provider does not support runTransformers=false.
             try (InputStream bytes = MixinService.getService().getResourceAsStream(owner + ".class")) {
                 if (bytes == null) {
-                    MixinService.getService().getLogger("applied_more_machines/compat")
+                    MixinService.getService().getLogger("ae2mm/compat")
                             .warn("Could not read captured text fields in {}", owner);
                     return Map.of();
                 }
@@ -85,7 +85,7 @@ public final class AcceleratedRenderingMixinPlugin implements IMixinConfigPlugin
                 }
                 return Map.copyOf(names);
             } catch (IOException e) {
-                MixinService.getService().getLogger("applied_more_machines/compat")
+                MixinService.getService().getLogger("ae2mm/compat")
                         .warn("Could not resolve captured text fields in {}", owner, e);
                 return Map.of();
             }
@@ -110,7 +110,7 @@ public final class AcceleratedRenderingMixinPlugin implements IMixinConfigPlugin
             }
             if (match != null) {
                 names.put(name, match.name);
-                MixinService.getService().getLogger("applied_more_machines/compat")
+                MixinService.getService().getLogger("ae2mm/compat")
                         .info("Accelerated Rendering text compatibility: {}.{} -> {}", target.name, name, match.name);
             }
         }

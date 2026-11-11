@@ -73,7 +73,7 @@ public final class DissolutionChamberBlockEntity extends BaseContainerBlockEntit
     @Override public int getContainerSize() { return SIZE; }
     @Override protected NonNullList<ItemStack> getItems() { return items; }
     @Override protected void setItems(NonNullList<ItemStack> value) { items = value; }
-    @Override protected Component getDefaultName() { return Component.translatable("block.applied_more_machines.ae_dissolution_chamber_front"); }
+    @Override protected Component getDefaultName() { return Component.translatable("block.ae2mm.ae_dissolution_chamber_front"); }
     @Override protected AbstractContainerMenu createMenu(int id, Inventory inventory) { return new DissolutionChamberMenu(id, inventory, this); }
     public ContainerData getSettings() { return settings; }
     @Override public boolean canPlaceItem(int slot, ItemStack stack) {

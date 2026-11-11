@@ -53,7 +53,7 @@ public final class CraftingCoreScreen extends AbstractContainerScreen<CraftingCo
         configurationOpen = menu.isConfigurationOpen();
         if (configurationOpen) {
             addIcon(leftPos + 152, topPos + 6,
-                    () -> Component.translatable("gui.applied_more_machines.return"),
+                    () -> Component.translatable("gui.ae2mm.return"),
                     button -> changePage(false), () -> false, null, GuiIconSprites.RETURN);
             addSide(InfusionOutputSide.TOP, 80, 36);
             addSide(InfusionOutputSide.LEFT, 44, 72);
@@ -69,7 +69,7 @@ public final class CraftingCoreScreen extends AbstractContainerScreen<CraftingCo
                     button -> sendSetting(CraftingCoreMenu.TOGGLE_AUTO_EXPORT), menu::isAutoExportEnabled,
                     () -> menu.isAutoExportEnabled() ? Icon.AUTO_EXPORT_ON : Icon.AUTO_EXPORT_OFF, null);
             outputConfigurationButton = addIcon(leftPos - 20, topPos + 44,
-                    () -> Component.translatable("gui.applied_more_machines.output_configuration"),
+                    () -> Component.translatable("gui.ae2mm.output_configuration"),
                     button -> changePage(true), () -> false, null, GuiIconSprites.DIRECTION);
         }
         updateOutputConfiguration();
@@ -93,7 +93,7 @@ public final class CraftingCoreScreen extends AbstractContainerScreen<CraftingCo
     }
 
     private Component sideDescription(InfusionOutputSide side) {
-        return Component.translatable("gui.applied_more_machines.output_side."
+        return Component.translatable("gui.ae2mm.output_side."
                 + side.name().toLowerCase(Locale.ROOT));
     }
 
@@ -192,7 +192,7 @@ public final class CraftingCoreScreen extends AbstractContainerScreen<CraftingCo
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
         if (!configurationOpen) return;
-        graphics.drawString(font, Component.translatable("gui.applied_more_machines.output_configuration"),
+        graphics.drawString(font, Component.translatable("gui.ae2mm.output_configuration"),
                 8, 9, 0xff413f54, false);
         drawSideLabel(graphics, InfusionOutputSide.TOP, 88, 56);
         drawSideLabel(graphics, InfusionOutputSide.LEFT, 52, 92);
@@ -252,13 +252,13 @@ public final class CraftingCoreScreen extends AbstractContainerScreen<CraftingCo
                 lines.addAll(getTooltipFromContainerItem(hoveredSlot.getItem())); lines.add(Component.empty());
             }
             if (hoveredSlot.index == CraftingCoreBlockEntity.INJECTOR_SLOT) {
-                lines.add(Component.translatable("gui.applied_more_machines.core_injectors"));
-                lines.add(Component.translatable("gui.applied_more_machines.core_unlocked", menu.unlockedSlots()));
-                lines.add(Component.translatable(menu.isWorking() ? "gui.applied_more_machines.core_busy"
-                        : "gui.applied_more_machines.core_injector_help").withStyle(ChatFormatting.GRAY));
+                lines.add(Component.translatable("gui.ae2mm.core_injectors"));
+                lines.add(Component.translatable("gui.ae2mm.core_unlocked", menu.unlockedSlots()));
+                lines.add(Component.translatable(menu.isWorking() ? "gui.ae2mm.core_busy"
+                        : "gui.ae2mm.core_injector_help").withStyle(ChatFormatting.GRAY));
             } else {
-                lines.add(Component.translatable("gui.applied_more_machines.core_center"));
-                lines.add(Component.translatable("gui.applied_more_machines.core_center_help").withStyle(ChatFormatting.GRAY));
+                lines.add(Component.translatable("gui.ae2mm.core_center"));
+                lines.add(Component.translatable("gui.ae2mm.core_center_help").withStyle(ChatFormatting.GRAY));
             }
             graphics.renderComponentTooltip(font, lines, mouseX, mouseY);
             return;
@@ -271,13 +271,13 @@ public final class CraftingCoreScreen extends AbstractContainerScreen<CraftingCo
                 lines.addAll(getTooltipFromContainerItem(hoveredSlot.getItem()));
                 lines.add(Component.empty());
             }
-            lines.add(Component.translatable("gui.applied_more_machines.available_upgrades"));
-            lines.add(Component.translatable("gui.applied_more_machines.upgrade_limit",
+            lines.add(Component.translatable("gui.ae2mm.available_upgrades"));
+            lines.add(Component.translatable("gui.ae2mm.upgrade_limit",
                     Component.translatable("item.ae2.speed_card"), CraftingCoreBlockEntity.UPGRADE_COUNT)
                     .withStyle(ChatFormatting.GRAY));
             if (ModList.get().isLoaded("ae2cs")) {
-                lines.add(Component.translatable("gui.applied_more_machines.upgrade_limit",
-                        Component.translatable("gui.applied_more_machines.overload_card"), CraftingCoreBlockEntity.UPGRADE_COUNT)
+                lines.add(Component.translatable("gui.ae2mm.upgrade_limit",
+                        Component.translatable("gui.ae2mm.overload_card"), CraftingCoreBlockEntity.UPGRADE_COUNT)
                         .withStyle(ChatFormatting.GRAY));
             }
             graphics.renderComponentTooltip(font, lines, mouseX, mouseY);
@@ -294,13 +294,13 @@ public final class CraftingCoreScreen extends AbstractContainerScreen<CraftingCo
         if (!configurationOpen && isHovering(RECIPE_AREA_X, RECIPE_AREA_Y,
                 RECIPE_AREA_WIDTH, RECIPE_AREA_HEIGHT, mouseX, mouseY)) {
             if (!ModList.get().isLoaded("jei") || !isRecipeAreaAvailable()) {
-                graphics.renderTooltip(font, Component.translatable("gui.applied_more_machines.progress", menu.progressPercent()), mouseX, mouseY);
+                graphics.renderTooltip(font, Component.translatable("gui.ae2mm.progress", menu.progressPercent()), mouseX, mouseY);
             }
         } else if (!configurationOpen) {
             for (int slot = menu.unlockedSlots(); slot < CraftingCoreBlockEntity.INPUT_COUNT; slot++) {
                 var material = menu.getSlot(slot);
                 if (isHovering(material.x - 1, material.y - 1, 18, 18, mouseX, mouseY)) {
-                    graphics.renderTooltip(font, Component.translatable("gui.applied_more_machines.core_locked"), mouseX, mouseY);
+                    graphics.renderTooltip(font, Component.translatable("gui.ae2mm.core_locked"), mouseX, mouseY);
                     break;
                 }
             }

@@ -30,7 +30,7 @@ import net.neoforged.neoforge.fluids.FluidStack;
 
 /** Native recipe adapter, loaded only when Mekanism is present. */
 public final class MekanismFactoryRecipes {
-    public static final ResourceLocation SODIUM_HEATING = ResourceLocation.parse("applied_more_machines:sodium_heating");
+    public static final ResourceLocation SODIUM_HEATING = ResourceLocation.parse("ae2mm:sodium_heating");
     public static final ResourceLocation SODIUM = ResourceLocation.parse("mekanism:sodium");
     public static final ResourceLocation SUPERHEATED_SODIUM = ResourceLocation.parse("mekanism:superheated_sodium");
     public static final long SODIUM_AMOUNT = AEFluidKey.AMOUNT_BUCKET;

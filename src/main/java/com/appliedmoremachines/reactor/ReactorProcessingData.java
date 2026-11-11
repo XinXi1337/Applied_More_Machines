@@ -21,7 +21,7 @@ public final class ReactorProcessingData extends SavedData {
     public static ReactorProcessingData get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(
                 new SavedData.Factory<>(ReactorProcessingData::new, ReactorProcessingData::load),
-                "applied_more_machines_reactor_processing");
+                "ae2mm_reactor_processing");
     }
 
     public ReactorProcessor engine(ServerLevel level, ReactorFormation formation) {

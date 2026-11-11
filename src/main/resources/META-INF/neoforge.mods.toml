@@ -8,7 +8,7 @@ displayName="${mod_name}"
 authors="${mod_authors}"
 description='''AE2:更多机器 / Applied:MoreMachines - an Applied Energistics 2 machine addon.'''
 [[mixins]]
-config="applied_more_machines.mixins.json"
+config="ae2mm.mixins.json"
 [[dependencies.${mod_id}]]
 modId="neoforge"
 type="required"

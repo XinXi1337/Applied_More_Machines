@@ -16,7 +16,7 @@ public final class ReactorUpgradeCards {
 
     public enum Kind {
         AE_SPEED(4, "item.ae2.speed_card", 10, 64, 0.5D),
-        OVERLOAD(4, "gui.applied_more_machines.overload_card", 20, 256, 1.0D);
+        OVERLOAD(4, "gui.ae2mm.overload_card", 20, 256, 1.0D);
 
         private final int limit;
         private final String translationKey;

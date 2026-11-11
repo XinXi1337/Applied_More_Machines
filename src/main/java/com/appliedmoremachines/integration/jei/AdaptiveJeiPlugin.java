@@ -17,14 +17,14 @@ import net.minecraft.world.item.ItemStack;
 
 @JeiPlugin
 public final class AdaptiveJeiPlugin implements IModPlugin {
-    @Override public ResourceLocation getPluginUid(){return ResourceLocation.parse("applied_more_machines:adaptive_native_recipes");}
+    @Override public ResourceLocation getPluginUid(){return ResourceLocation.parse("ae2mm:adaptive_native_recipes");}
     @Override public void registerGuiHandlers(IGuiHandlerRegistration registration){
         registration.addGuiContainerHandler(AdaptiveCompactFactoryScreen.class,new IGuiContainerHandler<AdaptiveCompactFactoryScreen>(){
             @Override public Collection<IGuiClickableArea> getGuiClickableAreas(AdaptiveCompactFactoryScreen screen,double x,double y){
                 if(!screen.isRecipeAreaAvailable())return List.of();
                 return List.of(new IGuiClickableArea(){
                     @Override public Rect2i getArea(){return new Rect2i(screen.recipeX(),48,24,18);}
-                    @Override public void getTooltip(ITooltipBuilder tooltip){tooltip.add(Component.translatable("gui.applied_more_machines.show_recipes"));}
+                    @Override public void getTooltip(ITooltipBuilder tooltip){tooltip.add(Component.translatable("gui.ae2mm.show_recipes"));}
                     @Override public void onClick(IFocusFactory factory,IRecipesGui gui){
                         var item=BuiltInRegistries.ITEM.get(ResourceLocation.parse(screen.nativeMachineId()));
                         gui.show(List.of(factory.createFocus(RecipeIngredientRole.CATALYST,VanillaTypes.ITEM_STACK,new ItemStack(item))));

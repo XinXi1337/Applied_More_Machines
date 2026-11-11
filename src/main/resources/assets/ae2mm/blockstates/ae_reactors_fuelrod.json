@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "ae2mm:block/ae_reactors_fuelrod",
+      "x": 90,
+      "y": 90
+    },
+    "axis=y": {
+      "model": "ae2mm:block/ae_reactors_fuelrod"
+    },
+    "axis=z": {
+      "model": "ae2mm:block/ae_reactors_fuelrod",
+      "x": 90
+    }
+  }
+}

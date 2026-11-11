@@ -42,7 +42,7 @@ public final class FactoryJeiRecipeCategory implements IRecipeCategory<FactoryJe
     }
 
     @Override public RecipeType<FactoryJeiRecipe> getRecipeType() { return FactoryJeiPlugin.TYPE; }
-    @Override public Component getTitle() { return Component.translatable("gui.applied_more_machines.factory_jei.title"); }
+    @Override public Component getTitle() { return Component.translatable("gui.ae2mm.factory_jei.title"); }
     @Override public IDrawable getIcon() { return icon; }
     @Override public int getWidth() { return WIDTH; }
     @Override public int getHeight() { return HEIGHT; }

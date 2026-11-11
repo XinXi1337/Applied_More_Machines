@@ -145,7 +145,7 @@ public final class FactoryPatternBlockEntity extends BaseContainerBlockEntity
     }
 
     @Override protected Component getDefaultName() {
-        return Component.translatable("block.applied_more_machines.ae_factory_pattern");
+        return Component.translatable("block.ae2mm.ae_factory_pattern");
     }
 
     @Override protected AbstractContainerMenu createMenu(int containerId, Inventory inventory) {

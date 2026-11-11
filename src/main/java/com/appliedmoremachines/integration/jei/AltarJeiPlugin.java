@@ -65,7 +65,7 @@ public final class AltarJeiPlugin implements IModPlugin {
                 }
 
                 @Override public void getTooltip(ITooltipBuilder tooltip) {
-                    tooltip.add(Component.translatable("gui.applied_more_machines.show_recipes"));
+                    tooltip.add(Component.translatable("gui.ae2mm.show_recipes"));
                 }
 
                 @Override public void onClick(IFocusFactory focuses, IRecipesGui recipes) {

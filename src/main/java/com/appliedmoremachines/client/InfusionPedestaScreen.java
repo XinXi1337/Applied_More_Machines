@@ -54,7 +54,7 @@ public final class InfusionPedestaScreen extends AbstractContainerScreen<Infusio
         menu.setConfigurationOpen(configurationOpen);
         if (configurationOpen) {
             addIcon(leftPos + 152, topPos + 6,
-                    () -> Component.translatable("gui.applied_more_machines.return"),
+                    () -> Component.translatable("gui.ae2mm.return"),
                     button -> changePage(false), () -> false, null, GuiIconSprites.RETURN);
             addSide(InfusionOutputSide.TOP, 80, 36);
             addSide(InfusionOutputSide.LEFT, 44, 72);
@@ -71,7 +71,7 @@ public final class InfusionPedestaScreen extends AbstractContainerScreen<Infusio
                     menu::isAutoExportEnabled,
                     () -> menu.isAutoExportEnabled() ? Icon.AUTO_EXPORT_ON : Icon.AUTO_EXPORT_OFF, null);
             outputConfigurationButton = addIcon(leftPos - 20, topPos + 44,
-                    () -> Component.translatable("gui.applied_more_machines.output_configuration"),
+                    () -> Component.translatable("gui.ae2mm.output_configuration"),
                     button -> changePage(true), () -> false, null, GuiIconSprites.DIRECTION);
         }
         updateOutputConfiguration();
@@ -92,7 +92,7 @@ public final class InfusionPedestaScreen extends AbstractContainerScreen<Infusio
 
     private void addSide(InfusionOutputSide side, int x, int y) {
         addIcon(leftPos + x, topPos + y, () -> Component.translatable(
-                        "gui.applied_more_machines.output_side." + side.name().toLowerCase(Locale.ROOT)),
+                        "gui.ae2mm.output_side." + side.name().toLowerCase(Locale.ROOT)),
                 button -> sendSetting(side.buttonId()), () -> menu.isOutputSideEnabled(side), null, null);
     }
 
@@ -200,7 +200,7 @@ public final class InfusionPedestaScreen extends AbstractContainerScreen<Infusio
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
         if (configurationOpen) {
-            graphics.drawString(font, Component.translatable("gui.applied_more_machines.output_configuration"),
+            graphics.drawString(font, Component.translatable("gui.ae2mm.output_configuration"),
                     8, 9, BORDER_COLOR, false);
             drawSideLabel(graphics, InfusionOutputSide.TOP, 88, 56);
             drawSideLabel(graphics, InfusionOutputSide.LEFT, 52, 92);
@@ -213,7 +213,7 @@ public final class InfusionPedestaScreen extends AbstractContainerScreen<Infusio
 
     private void drawSideLabel(GuiGraphics graphics, InfusionOutputSide side, int centerX, int y) {
         Component label = Component.translatable(
-                "gui.applied_more_machines.output_side." + side.name().toLowerCase(Locale.ROOT));
+                "gui.ae2mm.output_side." + side.name().toLowerCase(Locale.ROOT));
         graphics.drawString(font, label, centerX - font.width(label) / 2, y, BORDER_COLOR, false);
     }
 
@@ -270,13 +270,13 @@ public final class InfusionPedestaScreen extends AbstractContainerScreen<Infusio
                 lines.addAll(getTooltipFromContainerItem(hoveredSlot.getItem()));
                 lines.add(Component.empty());
             }
-            lines.add(Component.translatable("gui.applied_more_machines.available_upgrades"));
-            lines.add(Component.translatable("gui.applied_more_machines.upgrade_limit",
+            lines.add(Component.translatable("gui.ae2mm.available_upgrades"));
+            lines.add(Component.translatable("gui.ae2mm.upgrade_limit",
                     Component.translatable("item.ae2.speed_card"), InfusionPedestaBlockEntity.UPGRADE_COUNT)
                     .withStyle(ChatFormatting.GRAY));
             if (ModList.get().isLoaded("ae2cs")) {
-                lines.add(Component.translatable("gui.applied_more_machines.upgrade_limit",
-                        Component.translatable("gui.applied_more_machines.overload_card"), InfusionPedestaBlockEntity.UPGRADE_COUNT)
+                lines.add(Component.translatable("gui.ae2mm.upgrade_limit",
+                        Component.translatable("gui.ae2mm.overload_card"), InfusionPedestaBlockEntity.UPGRADE_COUNT)
                         .withStyle(ChatFormatting.GRAY));
             }
             graphics.renderComponentTooltip(font, lines, mouseX, mouseY);
@@ -293,7 +293,7 @@ public final class InfusionPedestaScreen extends AbstractContainerScreen<Infusio
         if (!configurationOpen && isHovering(PROGRESS_BAR_X, PROGRESS_BAR_Y,
                 PROGRESS_BAR_WIDTH, PROGRESS_BAR_HEIGHT, mouseX, mouseY)) {
             graphics.renderTooltip(font, Component.translatable(
-                    "gui.applied_more_machines.progress", (int) (100 * menu.getProcessingProgress())), mouseX, mouseY);
+                    "gui.ae2mm.progress", (int) (100 * menu.getProcessingProgress())), mouseX, mouseY);
         }
     }
 }

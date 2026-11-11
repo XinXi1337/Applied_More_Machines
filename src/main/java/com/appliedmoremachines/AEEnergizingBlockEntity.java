@@ -58,7 +58,7 @@ public final class AEEnergizingBlockEntity extends BaseContainerBlockEntity
     @Override public int getContainerSize() { return SIZE; }
     @Override protected NonNullList<ItemStack> getItems() { return items; }
     @Override protected void setItems(NonNullList<ItemStack> value) { items = value; }
-    @Override protected Component getDefaultName() { return Component.translatable("block.applied_more_machines.ae_energizing_orb"); }
+    @Override protected Component getDefaultName() { return Component.translatable("block.ae2mm.ae_energizing_orb"); }
     @Override protected AbstractContainerMenu createMenu(int id, Inventory inventory) { return new AEEnergizingMenu(id, inventory, this); }
     public ContainerData getSettings() { return settings; }
     @Override public boolean canPlaceItem(int slot, ItemStack stack) {

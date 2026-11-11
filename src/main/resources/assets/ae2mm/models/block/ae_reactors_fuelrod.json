@@ -1,0 +1,8 @@
+{
+  "parent": "bigreactors:block/reactor/fuel_rod",
+  "textures": {
+    "cap": "ae2mm:block/ae_reactors_fuelrod/up",
+    "side": "ae2mm:block/ae_reactors_fuelrod/north",
+    "particle": "ae2mm:block/ae_reactors_fuelrod/north"
+  }
+}

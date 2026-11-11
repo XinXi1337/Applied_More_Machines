@@ -15,7 +15,7 @@ import org.slf4j.Logger;
 
 @Mod(AppliedMoreMachines.MOD_ID)
 public final class AppliedMoreMachines {
-    public static final String MOD_ID = "applied_more_machines";
+    public static final String MOD_ID = "ae2mm";
     public static final Logger LOGGER = LogUtils.getLogger();
     public AppliedMoreMachines(IEventBus modEventBus) {
         ModBlocks.register(modEventBus);

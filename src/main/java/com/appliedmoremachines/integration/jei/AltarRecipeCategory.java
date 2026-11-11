@@ -38,7 +38,7 @@ public final class AltarRecipeCategory implements IRecipeCategory<SeedRecipe> {
     }
 
     @Override public RecipeType<SeedRecipe> getRecipeType() { return AltarJeiPlugin.TYPE; }
-    @Override public Component getTitle() { return Component.translatable("block.applied_more_machines.ae_infusion_pedesta"); }
+    @Override public Component getTitle() { return Component.translatable("block.ae2mm.ae_infusion_pedesta"); }
     @Override public IDrawable getIcon() { return icon; }
     @Override public int getWidth() { return 176; }
     @Override public int getHeight() { return 84; }
@@ -74,7 +74,7 @@ public final class AltarRecipeCategory implements IRecipeCategory<SeedRecipe> {
     @Override
     public void getTooltip(ITooltipBuilder tooltip, SeedRecipe recipe, IRecipeSlotsView slots, double x, double y) {
         if (x >= 78 && x <= 140 && y >= 32 && y <= 66) {
-            tooltip.add(Component.translatable("gui.applied_more_machines.recipe_cost"));
+            tooltip.add(Component.translatable("gui.ae2mm.recipe_cost"));
         }
     }
 }

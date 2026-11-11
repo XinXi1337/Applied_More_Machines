@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "ae2mm:block/ae_fish", "y": 0 },
+    "facing=east": { "model": "ae2mm:block/ae_fish", "y": 90 },
+    "facing=south": { "model": "ae2mm:block/ae_fish", "y": 180 },
+    "facing=west": { "model": "ae2mm:block/ae_fish", "y": 270 }
+  }
+}

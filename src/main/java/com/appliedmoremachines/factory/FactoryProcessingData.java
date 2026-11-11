@@ -21,7 +21,7 @@ public final class FactoryProcessingData extends SavedData {
     public static FactoryProcessingData get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(
                 new SavedData.Factory<>(FactoryProcessingData::new, FactoryProcessingData::load),
-                "applied_more_machines_factory_processing");
+                "ae2mm_factory_processing");
     }
 
     public FactoryProcessor engine(ServerLevel level, FactoryFormation formation) {

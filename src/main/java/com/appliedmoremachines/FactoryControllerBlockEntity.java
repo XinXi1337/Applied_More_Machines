@@ -310,7 +310,7 @@ public final class FactoryControllerBlockEntity extends BaseContainerBlockEntity
     }
 
     @Override protected Component getDefaultName() {
-        return Component.translatable("block.applied_more_machines.ae_factory_controller");
+        return Component.translatable("block.ae2mm.ae_factory_controller");
     }
 
     @Override protected AbstractContainerMenu createMenu(int containerId, Inventory inventory) {

@@ -40,7 +40,7 @@ public final class FactoryProcessingJeiCategory implements IRecipeCategory<Facto
     }
 
     @Override public RecipeType<FactoryProcessingJeiRecipe> getRecipeType() { return FactoryJeiPlugin.PROCESSING_TYPE; }
-    @Override public Component getTitle() { return Component.translatable("gui.applied_more_machines.factory_jei.processing"); }
+    @Override public Component getTitle() { return Component.translatable("gui.ae2mm.factory_jei.processing"); }
     @Override public IDrawable getIcon() { return icon; }
     @Override public int getWidth() { return 209; }
     @Override public int getHeight() { return 167; }
@@ -67,7 +67,7 @@ public final class FactoryProcessingJeiCategory implements IRecipeCategory<Facto
                 long capacity = variants.stream().mapToLong(value -> ((ChemicalStack) value).getAmount()).max().orElse(1);
                 slot.setCustomRenderer(MekanismJEI.TYPE_CHEMICAL, new ChemicalStackRenderer(capacity, 16, 16));
                 slot.addRichTooltipCallback((view, tooltip) -> view.getDisplayedIngredient(MekanismJEI.TYPE_CHEMICAL)
-                        .ifPresent(stack -> tooltip.add(Component.translatable("gui.applied_more_machines.factory_jei.chemical_amount",
+                        .ifPresent(stack -> tooltip.add(Component.translatable("gui.ae2mm.factory_jei.chemical_amount",
                                 NumberFormat.getIntegerInstance(Locale.ROOT).format(stack.getAmount())))));
             }
         }
@@ -83,8 +83,8 @@ public final class FactoryProcessingJeiCategory implements IRecipeCategory<Facto
     @Override public void getTooltip(ITooltipBuilder tooltip, FactoryProcessingJeiRecipe recipe,
             IRecipeSlotsView slots, double x, double y) {
         if (x >= 84 && x < 124 && y >= 69 && y < 97) {
-            tooltip.add(Component.translatable("gui.applied_more_machines.factory_jei.operation"));
-            tooltip.add(Component.translatable("gui.applied_more_machines.factory_jei.round_cost",
+            tooltip.add(Component.translatable("gui.ae2mm.factory_jei.operation"));
+            tooltip.add(Component.translatable("gui.ae2mm.factory_jei.round_cost",
                     NumberFormat.getIntegerInstance(Locale.ROOT).format(FactoryEnergy.ROUND_COST)));
         }
     }

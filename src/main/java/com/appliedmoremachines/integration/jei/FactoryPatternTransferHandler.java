@@ -75,7 +75,7 @@ public final class FactoryPatternTransferHandler
     }
 
     private IRecipeTransferError unavailable() {
-        return helper.createUserErrorWithTooltip(Component.translatable("gui.applied_more_machines.factory.waiting_chemical"));
+        return helper.createUserErrorWithTooltip(Component.translatable("gui.ae2mm.factory.waiting_chemical"));
     }
 
     @Nullable

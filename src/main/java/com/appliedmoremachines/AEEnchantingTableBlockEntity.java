@@ -58,7 +58,7 @@ public final class AEEnchantingTableBlockEntity extends EnchantingTableBlockEnti
     @Override public BlockEntityType<?> getType() { return ModBlockEntities.AE_ENCHANTING_TABLE.get(); }
     @Override public Component getName() {
         Component name = getCustomName();
-        return name != null ? name : Component.translatable("block.applied_more_machines.ae_enchanting_table");
+        return name != null ? name : Component.translatable("block.ae2mm.ae_enchanting_table");
     }
     @Override public Component getDisplayName() { return getName(); }
     @Override public AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {

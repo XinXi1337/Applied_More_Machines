@@ -102,27 +102,27 @@ public final class FactoryControllerScreen extends AbstractContainerScreen<Facto
 
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
-        centered(graphics, Component.translatable("gui.applied_more_machines.factory.structure_short",
+        centered(graphics, Component.translatable("gui.ae2mm.factory.structure_short",
                 Component.translatable(menu.isFormed()
-                        ? "gui.applied_more_machines.factory.formed"
-                        : "gui.applied_more_machines.factory.unformed")),
+                        ? "gui.ae2mm.factory.formed"
+                        : "gui.ae2mm.factory.unformed")),
                 44, 10, menu.isFormed() ? GOOD : BAD);
 
         if (menu.isFormed()) {
-            graphics.drawString(font, Component.translatable("gui.applied_more_machines.factory.parallel",
+            graphics.drawString(font, Component.translatable("gui.ae2mm.factory.parallel",
                     " " + menu.parallel()), INFO_X, 10, TEXT, false);
-            graphics.drawString(font, Component.translatable("gui.applied_more_machines.factory.duration",
+            graphics.drawString(font, Component.translatable("gui.ae2mm.factory.duration",
                     " " + menu.durationTicks()), INFO_X, 27, TEXT, false);
         } else {
-            graphics.drawString(font, Component.translatable("gui.applied_more_machines.factory.parallel", ""),
+            graphics.drawString(font, Component.translatable("gui.ae2mm.factory.parallel", ""),
                     INFO_X, 10, TEXT, false);
-            graphics.drawString(font, Component.translatable("gui.applied_more_machines.factory.duration", ""),
+            graphics.drawString(font, Component.translatable("gui.ae2mm.factory.duration", ""),
                     INFO_X, 27, TEXT, false);
         }
-        graphics.drawString(font, Component.translatable("gui.applied_more_machines.factory.ae_status",
+        graphics.drawString(font, Component.translatable("gui.ae2mm.factory.ae_status",
                 Component.translatable(menu.isAeConnected()
-                        ? "gui.applied_more_machines.factory.connected"
-                        : "gui.applied_more_machines.factory.disconnected")),
+                        ? "gui.ae2mm.factory.connected"
+                        : "gui.ae2mm.factory.disconnected")),
                 INFO_X, 44, menu.isAeConnected() ? GOOD : MUTED, false);
 
         drawTaskText(graphics);
@@ -144,16 +144,16 @@ public final class FactoryControllerScreen extends AbstractContainerScreen<Facto
             default -> menu.queuedTasks() > 0 ? "collecting" : "idle";
         };
         graphics.drawString(font, font.plainSubstrByWidth(Component.translatable(
-                        "gui.applied_more_machines.factory." + stateKey).getString(), 155),
+                        "gui.ae2mm.factory." + stateKey).getString(), 155),
                 10, 64, TEXT, false);
         String outputs = menu.taskDisplay().stream().map(stack -> stack.what().getDisplayName().getString()
                 + " ×" + stack.amount()).collect(java.util.stream.Collectors.joining("，"));
         graphics.drawString(font, font.plainSubstrByWidth(outputs, 155), 10, 76, TEXT, false);
         if (menu.illegalPatterns() > 0) {
-            centeredTask(graphics, Component.translatable("gui.applied_more_machines.factory.illegal_pattern",
+            centeredTask(graphics, Component.translatable("gui.ae2mm.factory.illegal_pattern",
                     menu.illegalPatterns()), BAD);
         } else if (menu.chemicalPaused() > 0 && menu.actionStatus() == FactoryControllerBlockEntity.STATUS_IDLE) {
-            centeredTask(graphics, Component.translatable("gui.applied_more_machines.factory.waiting_chemical"), MUTED);
+            centeredTask(graphics, Component.translatable("gui.ae2mm.factory.waiting_chemical"), MUTED);
         }
     }
 
@@ -165,27 +165,27 @@ public final class FactoryControllerScreen extends AbstractContainerScreen<Facto
     private Component statusText() {
         return switch (menu.actionStatus()) {
             case FactoryControllerBlockEntity.STATUS_MATERIALS ->
-                    Component.translatable("gui.applied_more_machines.factory.not_enough",
+                    Component.translatable("gui.ae2mm.factory.not_enough",
                             Math.max(1, menu.actionAmount()));
             case FactoryControllerBlockEntity.STATUS_CONFLICT ->
-                    Component.translatable("gui.applied_more_machines.factory.conflict",
+                    Component.translatable("gui.ae2mm.factory.conflict",
                             Math.max(1, menu.actionAmount()));
             case FactoryControllerBlockEntity.STATUS_PLACED ->
-                    Component.translatable("gui.applied_more_machines.factory.place_done");
+                    Component.translatable("gui.ae2mm.factory.place_done");
             case FactoryControllerBlockEntity.STATUS_DISMANTLED ->
-                    Component.translatable("gui.applied_more_machines.factory.dismantle_done",
+                    Component.translatable("gui.ae2mm.factory.dismantle_done",
                             Math.max(0, menu.actionAmount()));
             case FactoryControllerBlockEntity.STATUS_ALREADY_FORMED ->
-                    Component.translatable("gui.applied_more_machines.factory.already_formed");
+                    Component.translatable("gui.ae2mm.factory.already_formed");
             case FactoryControllerBlockEntity.STATUS_RETURN_FULL ->
-                    Component.translatable("gui.applied_more_machines.factory.return_full");
+                    Component.translatable("gui.ae2mm.factory.return_full");
             case FactoryControllerBlockEntity.STATUS_NOT_FORMED ->
-                    Component.translatable("gui.applied_more_machines.factory.dismantle_unformed");
+                    Component.translatable("gui.ae2mm.factory.dismantle_unformed");
             case FactoryControllerBlockEntity.STATUS_DISMANTLE_PROGRESS ->
-                    Component.translatable("gui.applied_more_machines.factory.dismantle_progress",
+                    Component.translatable("gui.ae2mm.factory.dismantle_progress",
                             menu.dismantleClicks());
             case FactoryControllerBlockEntity.STATUS_PLACEMENT_FAILED ->
-                    Component.translatable("gui.applied_more_machines.factory.place_failed");
+                    Component.translatable("gui.ae2mm.factory.place_failed");
             default -> Component.empty();
         };
     }
@@ -213,7 +213,7 @@ public final class FactoryControllerScreen extends AbstractContainerScreen<Facto
         for (int i = 0; i < labels.length; i++) {
             final int action = 201 + i;
             var button = new appeng.client.gui.widgets.AE2Button(leftPos + BUTTON_X[i], topPos + BUTTON_Y,
-                    BUTTON_WIDTH, BUTTON_HEIGHT, Component.translatable("gui.applied_more_machines.factory." + labels[i]),
+                    BUTTON_WIDTH, BUTTON_HEIGHT, Component.translatable("gui.ae2mm.factory." + labels[i]),
                     b -> { if (menu.getCarried().isEmpty() && minecraft != null && minecraft.gameMode != null)
                         minecraft.gameMode.handleInventoryButtonClick(menu.containerId, action); });
             actionButtons.add(addRenderableWidget(button));
@@ -234,12 +234,12 @@ public final class FactoryControllerScreen extends AbstractContainerScreen<Facto
         if (MultiplicationScreen.tooltip(graphics, font, hoveredSlot, menu.getCarried(), mouseX, mouseY, this::getTooltipFromContainerItem)) return;
         if (isHovering(8, 61, 160, 34, mouseX, mouseY)) {
             List<Component> taskLines = new ArrayList<>();
-            taskLines.add(Component.translatable("gui.applied_more_machines.factory.task_counts",
+            taskLines.add(Component.translatable("gui.ae2mm.factory.task_counts",
                     menu.activeTasks(), menu.queuedTasks()));
             for (var stack : menu.taskDisplay()) taskLines.add(Component.literal(
                     stack.what().getDisplayName().getString() + " ×" + stack.amount()));
             if (menu.illegalPatterns() > 0) taskLines.add(Component.translatable(
-                    "gui.applied_more_machines.factory.illegal_pattern", menu.illegalPatterns()).withStyle(ChatFormatting.RED));
+                    "gui.ae2mm.factory.illegal_pattern", menu.illegalPatterns()).withStyle(ChatFormatting.RED));
             graphics.renderComponentTooltip(font, taskLines, mouseX, mouseY);
             return;
         }
@@ -250,8 +250,8 @@ public final class FactoryControllerScreen extends AbstractContainerScreen<Facto
                 lines.addAll(getTooltipFromContainerItem(hoveredSlot.getItem()));
                 lines.add(Component.empty());
             }
-            lines.add(Component.translatable("gui.applied_more_machines.factory.available_upgrades"));
-            lines.add(Component.translatable("gui.applied_more_machines.factory.merged_upgrades")
+            lines.add(Component.translatable("gui.ae2mm.factory.available_upgrades"));
+            lines.add(Component.translatable("gui.ae2mm.factory.merged_upgrades")
                     .withStyle(ChatFormatting.GRAY));
             for (FactoryUpgradeCards.Kind kind : FactoryUpgradeCards.Kind.values()) {
                 String requiredMod = switch (kind) {
@@ -261,7 +261,7 @@ public final class FactoryControllerScreen extends AbstractContainerScreen<Facto
                     case MEKANISM_STACK -> "mekanism_extras";
                 };
                 if (!ModList.get().isLoaded(requiredMod)) continue;
-                lines.add(Component.translatable("gui.applied_more_machines.factory.upgrade_limit",
+                lines.add(Component.translatable("gui.ae2mm.factory.upgrade_limit",
                         kind.label(), menu.combinedCount(kind), kind.limit()).withStyle(ChatFormatting.GRAY));
             }
             graphics.renderComponentTooltip(font, lines, mouseX, mouseY);

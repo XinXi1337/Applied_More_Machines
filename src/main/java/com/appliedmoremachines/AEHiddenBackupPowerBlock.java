@@ -24,7 +24,7 @@ public final class AEHiddenBackupPowerBlock extends Block implements EntityBlock
     @Override public void appendHoverText(ItemStack stack, net.minecraft.world.item.Item.TooltipContext context,
             List<net.minecraft.network.chat.Component> tooltip, net.minecraft.world.item.TooltipFlag flag) {
         super.appendHoverText(stack, context, tooltip, flag);
-        tooltip.add(net.minecraft.network.chat.Component.translatable("tooltip.applied_more_machines.ae_hidden_backup_power")
+        tooltip.add(net.minecraft.network.chat.Component.translatable("tooltip.ae2mm.ae_hidden_backup_power")
                 .withStyle(net.minecraft.ChatFormatting.GRAY));
     }
     @Override public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {

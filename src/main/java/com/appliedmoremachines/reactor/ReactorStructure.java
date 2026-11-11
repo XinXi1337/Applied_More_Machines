@@ -10,9 +10,9 @@ import net.minecraft.resources.ResourceLocation;
 
 /** Fixed block-ID pattern derived from the user schematic; never reads block-state properties. */
 public final class ReactorStructure {
-    public static final ResourceLocation CASING = id("applied_more_machines:ae_reactors_shell");
-    public static final ResourceLocation PATTERN = id("applied_more_machines:ae_reactors_pattern");
-    public static final ResourceLocation CONTROLLER = id("applied_more_machines:ae_reactors_controller");
+    public static final ResourceLocation CASING = id("ae2mm:ae_reactors_shell");
+    public static final ResourceLocation PATTERN = id("ae2mm:ae_reactors_pattern");
+    public static final ResourceLocation CONTROLLER = id("ae2mm:ae_reactors_controller");
     private final List<Cell> cells;
     private final List<BlockPos> controllers;
     private final List<BlockPos> casings;
@@ -93,7 +93,7 @@ public final class ReactorStructure {
 
     private static ReactorStructure load() {
         // Private schema: keep it outside data-pack directories scanned by other mods.
-        String path = "/applied_more_machines/structures/ae_reactors.json";
+        String path = "/ae2mm/structures/ae_reactors.json";
         try (var input = ReactorStructure.class.getResourceAsStream(path)) {
             if (input == null) throw new IllegalStateException("Missing factory structure: " + path);
             var root = JsonParser.parseReader(new InputStreamReader(input, StandardCharsets.UTF_8)).getAsJsonObject();

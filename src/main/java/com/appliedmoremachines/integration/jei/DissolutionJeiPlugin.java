@@ -60,7 +60,7 @@ public final class DissolutionJeiPlugin implements IModPlugin {
                         return new Rect2i(94, 36, 24, 18);
                     }
                     @Override public void getTooltip(ITooltipBuilder tooltip) {
-                        tooltip.add(Component.translatable("gui.applied_more_machines.show_recipes"));
+                        tooltip.add(Component.translatable("gui.ae2mm.show_recipes"));
                     }
                     @Override public void onClick(IFocusFactory focuses, IRecipesGui recipes) {
                         recipes.showTypes(List.of(TYPE));

@@ -65,7 +65,7 @@ public final class FluidLaserBaseBlockEntity extends BaseContainerBlockEntity
     @Override public int getContainerSize(){return FluidLaserSlots.SIZE;}
     @Override protected NonNullList<ItemStack> getItems(){return items;}
     @Override protected void setItems(NonNullList<ItemStack> value){items=value;}
-    @Override protected Component getDefaultName(){return Component.translatable("block.applied_more_machines.ae_fluid_laser_base");}
+    @Override protected Component getDefaultName(){return Component.translatable("block.ae2mm.ae_fluid_laser_base");}
     @Override protected AbstractContainerMenu createMenu(int id,Inventory inventory){return new FluidLaserBaseMenu(id,inventory,this);}
     public ContainerData getSettings(){return settings;}
     @Override public boolean canPlaceItem(int slot,ItemStack stack){return FluidLaserSlots.accepts(this,slot,stack);}

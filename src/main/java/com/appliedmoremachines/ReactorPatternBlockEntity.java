@@ -118,7 +118,7 @@ public final class ReactorPatternBlockEntity extends BaseContainerBlockEntity
     }
 
     @Override protected Component getDefaultName() {
-        return Component.translatable("block.applied_more_machines.ae_reactors_pattern");
+        return Component.translatable("block.ae2mm.ae_reactors_pattern");
     }
 
     @Override protected AbstractContainerMenu createMenu(int containerId, Inventory inventory) {

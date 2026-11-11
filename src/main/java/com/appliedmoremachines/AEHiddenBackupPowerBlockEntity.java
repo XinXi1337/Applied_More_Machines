@@ -117,7 +117,7 @@ public final class AEHiddenBackupPowerBlockEntity extends BaseContainerBlockEnti
     @Override public boolean canPlaceItemThroughFace(int slot, ItemStack stack, Direction side) { return false; }
     @Override public boolean canTakeItemThroughFace(int slot, ItemStack stack, Direction side) { return false; }
     @Override protected Component getDefaultName() {
-        return Component.translatable("block.applied_more_machines.ae_hidden_backup_power");
+        return Component.translatable("block.ae2mm.ae_hidden_backup_power");
     }
     @Override protected AbstractContainerMenu createMenu(int id, Inventory inventory) {
         return new AEHiddenBackupPowerMenu(id, inventory, this);

@@ -104,7 +104,7 @@ public final class AEFishBlockEntity extends BaseContainerBlockEntity implements
     @Override public void clearContent() { super.clearContent(); setChanged(); }
     @Override protected NonNullList<ItemStack> getItems() { return items; }
     @Override protected void setItems(NonNullList<ItemStack> value) { items = value; }
-    @Override protected Component getDefaultName() { return Component.translatable("block.applied_more_machines.ae_fish"); }
+    @Override protected Component getDefaultName() { return Component.translatable("block.ae2mm.ae_fish"); }
     @Override protected AbstractContainerMenu createMenu(int id, Inventory inventory) { return new AEFishMenu(id, inventory, this); }
     public ContainerData getSettings() { return settings; }
     public IItemHandler getAutomationInventory() { return automation; }

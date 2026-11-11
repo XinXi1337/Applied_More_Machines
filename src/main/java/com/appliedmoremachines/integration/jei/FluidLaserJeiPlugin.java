@@ -54,7 +54,7 @@ public final class FluidLaserJeiPlugin implements IModPlugin {
                 return List.of(new IGuiClickableArea() {
                     @Override public Rect2i getArea() { return new Rect2i(68, 94, 40, 30); }
                     @Override public void getTooltip(ITooltipBuilder tooltip) {
-                        tooltip.add(Component.translatable("gui.applied_more_machines.show_recipes"));
+                        tooltip.add(Component.translatable("gui.ae2mm.show_recipes"));
                     }
                     @Override public void onClick(IFocusFactory focuses, IRecipesGui recipes) {
                         recipes.showTypes(List.of(TYPE));

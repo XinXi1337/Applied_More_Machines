@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "north": "ae2mm:block/ae_fluid_laser_base",
+    "east": "ae2mm:block/ae_fluid_laser_base",
+    "south": "ae2mm:block/ae_fluid_laser_base",
+    "west": "ae2mm:block/ae_fluid_laser_base",
+    "up": "ae2:block/generics/top",
+    "down": "ae2:block/generics/bottom",
+    "particle": "ae2mm:block/ae_fluid_laser_base"
+  }
+}

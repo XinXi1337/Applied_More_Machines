@@ -29,7 +29,7 @@ public final class VirtueToolItem extends Item {
     }
     @Override public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
         super.appendHoverText(stack, context, lines, flag);
-        lines.add(Component.translatable("tooltip.applied_more_machines." +
+        lines.add(Component.translatable("tooltip.ae2mm." +
                 (blade ? "blade_of_benevolence" : "pickaxe_of_righteousness")).withStyle(ChatFormatting.GRAY));
     }
 }

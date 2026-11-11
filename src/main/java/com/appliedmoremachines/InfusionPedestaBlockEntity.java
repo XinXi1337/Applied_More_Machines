@@ -157,7 +157,7 @@ public final class InfusionPedestaBlockEntity extends BaseContainerBlockEntity
 
     @Override
     protected Component getDefaultName() {
-        return Component.translatable("block.applied_more_machines.ae_infusion_pedesta");
+        return Component.translatable("block.ae2mm.ae_infusion_pedesta");
     }
 
     @Override

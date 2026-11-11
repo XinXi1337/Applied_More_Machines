@@ -67,7 +67,7 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
     @Override public int getContainerSize() { return SIZE; }
     @Override protected NonNullList<ItemStack> getItems() { return items; }
     @Override protected void setItems(NonNullList<ItemStack> items) { this.items=items; }
-    @Override protected Component getDefaultName() { return Component.translatable("block.applied_more_machines.ae_adaptive_compact_factory"); }
+    @Override protected Component getDefaultName() { return Component.translatable("block.ae2mm.ae_adaptive_compact_factory"); }
     @Override protected AbstractContainerMenu createMenu(int id,Inventory inventory) { return new AdaptiveCompactFactoryMenu(id,inventory,this); }
     @Override public int getMaxStackSize() { return (kind()==AdaptiveKind.OVERLOAD?16384:64)*machines(); }
     @Override public int getMaxStackSize(ItemStack stack) { return itemLimit(stack); }

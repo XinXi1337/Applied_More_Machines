@@ -2,47 +2,47 @@
   "sources": [
     {
       "type": "minecraft:unstitch",
-      "resource": "applied_more_machines:block/ae_factory_pattern",
+      "resource": "ae2mm:block/ae_factory_pattern",
       "divisor_x": 64,
       "divisor_y": 64,
       "regions": [
         {
-          "sprite": "applied_more_machines:block/ae_factory_pattern/up",
+          "sprite": "ae2mm:block/ae_factory_pattern/up",
           "x": 16,
           "y": 0,
           "width": 16,
           "height": 16
         },
         {
-          "sprite": "applied_more_machines:block/ae_factory_pattern/west",
+          "sprite": "ae2mm:block/ae_factory_pattern/west",
           "x": 0,
           "y": 16,
           "width": 16,
           "height": 16
         },
         {
-          "sprite": "applied_more_machines:block/ae_factory_pattern/north",
+          "sprite": "ae2mm:block/ae_factory_pattern/north",
           "x": 16,
           "y": 16,
           "width": 16,
           "height": 16
         },
         {
-          "sprite": "applied_more_machines:block/ae_factory_pattern/east",
+          "sprite": "ae2mm:block/ae_factory_pattern/east",
           "x": 32,
           "y": 16,
           "width": 16,
           "height": 16
         },
         {
-          "sprite": "applied_more_machines:block/ae_factory_pattern/south",
+          "sprite": "ae2mm:block/ae_factory_pattern/south",
           "x": 48,
           "y": 16,
           "width": 16,
           "height": 16
         },
         {
-          "sprite": "applied_more_machines:block/ae_factory_pattern/down",
+          "sprite": "ae2mm:block/ae_factory_pattern/down",
           "x": 16,
           "y": 32,
           "width": 16,
@@ -52,47 +52,47 @@
     },
     {
       "type": "minecraft:unstitch",
-      "resource": "applied_more_machines:block/ae_factory_controller",
+      "resource": "ae2mm:block/ae_factory_controller",
       "divisor_x": 64,
       "divisor_y": 64,
       "regions": [
         {
-          "sprite": "applied_more_machines:block/ae_factory_controller/up",
+          "sprite": "ae2mm:block/ae_factory_controller/up",
           "x": 16,
           "y": 0,
           "width": 16,
           "height": 16
         },
         {
-          "sprite": "applied_more_machines:block/ae_factory_controller/west",
+          "sprite": "ae2mm:block/ae_factory_controller/west",
           "x": 0,
           "y": 16,
           "width": 16,
           "height": 16
         },
         {
-          "sprite": "applied_more_machines:block/ae_factory_controller/north",
+          "sprite": "ae2mm:block/ae_factory_controller/north",
           "x": 16,
           "y": 16,
           "width": 16,
           "height": 16
         },
         {
-          "sprite": "applied_more_machines:block/ae_factory_controller/east",
+          "sprite": "ae2mm:block/ae_factory_controller/east",
           "x": 32,
           "y": 16,
           "width": 16,
           "height": 16
         },
         {
-          "sprite": "applied_more_machines:block/ae_factory_controller/south",
+          "sprite": "ae2mm:block/ae_factory_controller/south",
           "x": 48,
           "y": 16,
           "width": 16,
           "height": 16
         },
         {
-          "sprite": "applied_more_machines:block/ae_factory_controller/down",
+          "sprite": "ae2mm:block/ae_factory_controller/down",
           "x": 16,
           "y": 32,
           "width": 16,
@@ -103,60 +103,60 @@
     {
       "type": "minecraft:filter",
       "pattern": {
-        "namespace": "applied_more_machines",
+        "namespace": "ae2mm",
         "path": "block/ae_factory_casing"
       }
     },
     {
       "type": "minecraft:unstitch",
-      "resource": "applied_more_machines:block/ae_factory_casing",
+      "resource": "ae2mm:block/ae_factory_casing",
       "divisor_x": 64,
       "divisor_y": 64,
       "regions": [
         {
-          "sprite": "applied_more_machines:block/ae_factory_casing/up",
+          "sprite": "ae2mm:block/ae_factory_casing/up",
           "x": 16,
           "y": 0,
           "width": 16,
           "height": 16
         },
         {
-          "sprite": "applied_more_machines:block/ae_factory_casing/west",
+          "sprite": "ae2mm:block/ae_factory_casing/west",
           "x": 0,
           "y": 16,
           "width": 16,
           "height": 16
         },
         {
-          "sprite": "applied_more_machines:block/ae_factory_casing/north",
+          "sprite": "ae2mm:block/ae_factory_casing/north",
           "x": 16,
           "y": 16,
           "width": 16,
           "height": 16
         },
         {
-          "sprite": "applied_more_machines:block/ae_factory_casing/east",
+          "sprite": "ae2mm:block/ae_factory_casing/east",
           "x": 32,
           "y": 16,
           "width": 16,
           "height": 16
         },
         {
-          "sprite": "applied_more_machines:block/ae_factory_casing/south",
+          "sprite": "ae2mm:block/ae_factory_casing/south",
           "x": 48,
           "y": 16,
           "width": 16,
           "height": 16
         },
         {
-          "sprite": "applied_more_machines:block/ae_factory_casing/down",
+          "sprite": "ae2mm:block/ae_factory_casing/down",
           "x": 16,
           "y": 32,
           "width": 16,
           "height": 16
         },
         {
-          "sprite": "applied_more_machines:ctm/ae_factory_casing",
+          "sprite": "ae2mm:ctm/ae_factory_casing",
           "x": 32,
           "y": 32,
           "width": 32,
@@ -166,47 +166,47 @@
     },
     {
       "type": "minecraft:unstitch",
-      "resource": "applied_more_machines:block/ae_reactors_controller",
+      "resource": "ae2mm:block/ae_reactors_controller",
       "divisor_x": 64,
       "divisor_y": 64,
       "regions": [
         {
-          "sprite": "applied_more_machines:block/ae_reactors_controller/up",
+          "sprite": "ae2mm:block/ae_reactors_controller/up",
           "x": 16,
           "y": 0,
           "width": 16,
           "height": 16
         },
         {
-          "sprite": "applied_more_machines:block/ae_reactors_controller/west",
+          "sprite": "ae2mm:block/ae_reactors_controller/west",
           "x": 0,
           "y": 16,
           "width": 16,
           "height": 16
         },
         {
-          "sprite": "applied_more_machines:block/ae_reactors_controller/north",
+          "sprite": "ae2mm:block/ae_reactors_controller/north",
           "x": 16,
           "y": 16,
           "width": 16,
           "height": 16
         },
         {
-          "sprite": "applied_more_machines:block/ae_reactors_controller/east",
+          "sprite": "ae2mm:block/ae_reactors_controller/east",
           "x": 32,
           "y": 16,
           "width": 16,
           "height": 16
         },
         {
-          "sprite": "applied_more_machines:block/ae_reactors_controller/south",
+          "sprite": "ae2mm:block/ae_reactors_controller/south",
           "x": 48,
           "y": 16,
           "width": 16,
           "height": 16
         },
         {
-          "sprite": "applied_more_machines:block/ae_reactors_controller/down",
+          "sprite": "ae2mm:block/ae_reactors_controller/down",
           "x": 16,
           "y": 32,
           "width": 16,
@@ -216,47 +216,47 @@
     },
     {
       "type": "minecraft:unstitch",
-      "resource": "applied_more_machines:block/ae_reactors_pattern",
+      "resource": "ae2mm:block/ae_reactors_pattern",
       "divisor_x": 64,
       "divisor_y": 64,
       "regions": [
         {
-          "sprite": "applied_more_machines:block/ae_reactors_pattern/up",
+          "sprite": "ae2mm:block/ae_reactors_pattern/up",
           "x": 16,
           "y": 0,
           "width": 16,
           "height": 16
         },
         {
-          "sprite": "applied_more_machines:block/ae_reactors_pattern/west",
+          "sprite": "ae2mm:block/ae_reactors_pattern/west",
           "x": 0,
           "y": 16,
           "width": 16,
           "height": 16
         },
         {
-          "sprite": "applied_more_machines:block/ae_reactors_pattern/north",
+          "sprite": "ae2mm:block/ae_reactors_pattern/north",
           "x": 16,
           "y": 16,
           "width": 16,
           "height": 16
         },
         {
-          "sprite": "applied_more_machines:block/ae_reactors_pattern/east",
+          "sprite": "ae2mm:block/ae_reactors_pattern/east",
           "x": 32,
           "y": 16,
           "width": 16,
           "height": 16
         },
         {
-          "sprite": "applied_more_machines:block/ae_reactors_pattern/south",
+          "sprite": "ae2mm:block/ae_reactors_pattern/south",
           "x": 48,
           "y": 16,
           "width": 16,
           "height": 16
         },
         {
-          "sprite": "applied_more_machines:block/ae_reactors_pattern/down",
+          "sprite": "ae2mm:block/ae_reactors_pattern/down",
           "x": 16,
           "y": 32,
           "width": 16,
@@ -266,47 +266,47 @@
     },
     {
       "type": "minecraft:unstitch",
-      "resource": "applied_more_machines:block/ae_reactors_fuelrod",
+      "resource": "ae2mm:block/ae_reactors_fuelrod",
       "divisor_x": 64,
       "divisor_y": 64,
       "regions": [
         {
-          "sprite": "applied_more_machines:block/ae_reactors_fuelrod/up",
+          "sprite": "ae2mm:block/ae_reactors_fuelrod/up",
           "x": 16,
           "y": 0,
           "width": 16,
           "height": 16
         },
         {
-          "sprite": "applied_more_machines:block/ae_reactors_fuelrod/west",
+          "sprite": "ae2mm:block/ae_reactors_fuelrod/west",
           "x": 0,
           "y": 16,
           "width": 16,
           "height": 16
         },
         {
-          "sprite": "applied_more_machines:block/ae_reactors_fuelrod/north",
+          "sprite": "ae2mm:block/ae_reactors_fuelrod/north",
           "x": 16,
           "y": 16,
           "width": 16,
           "height": 16
         },
         {
-          "sprite": "applied_more_machines:block/ae_reactors_fuelrod/east",
+          "sprite": "ae2mm:block/ae_reactors_fuelrod/east",
           "x": 32,
           "y": 16,
           "width": 16,
           "height": 16
         },
         {
-          "sprite": "applied_more_machines:block/ae_reactors_fuelrod/south",
+          "sprite": "ae2mm:block/ae_reactors_fuelrod/south",
           "x": 48,
           "y": 16,
           "width": 16,
           "height": 16
         },
         {
-          "sprite": "applied_more_machines:block/ae_reactors_fuelrod/down",
+          "sprite": "ae2mm:block/ae_reactors_fuelrod/down",
           "x": 16,
           "y": 32,
           "width": 16,
@@ -317,60 +317,60 @@
     {
       "type": "minecraft:filter",
       "pattern": {
-        "namespace": "applied_more_machines",
+        "namespace": "ae2mm",
         "path": "block/ae_factory_casing_ture"
       }
     },
     {
       "type": "minecraft:unstitch",
-      "resource": "applied_more_machines:block/ae_factory_casing_ture",
+      "resource": "ae2mm:block/ae_factory_casing_ture",
       "divisor_x": 64,
       "divisor_y": 64,
       "regions": [
         {
-          "sprite": "applied_more_machines:block/ae_factory_casing_ture/up",
+          "sprite": "ae2mm:block/ae_factory_casing_ture/up",
           "x": 16,
           "y": 0,
           "width": 16,
           "height": 16
         },
         {
-          "sprite": "applied_more_machines:block/ae_factory_casing_ture/west",
+          "sprite": "ae2mm:block/ae_factory_casing_ture/west",
           "x": 0,
           "y": 16,
           "width": 16,
           "height": 16
         },
         {
-          "sprite": "applied_more_machines:block/ae_factory_casing_ture/north",
+          "sprite": "ae2mm:block/ae_factory_casing_ture/north",
           "x": 16,
           "y": 16,
           "width": 16,
           "height": 16
         },
         {
-          "sprite": "applied_more_machines:block/ae_factory_casing_ture/east",
+          "sprite": "ae2mm:block/ae_factory_casing_ture/east",
           "x": 32,
           "y": 16,
           "width": 16,
           "height": 16
         },
         {
-          "sprite": "applied_more_machines:block/ae_factory_casing_ture/south",
+          "sprite": "ae2mm:block/ae_factory_casing_ture/south",
           "x": 48,
           "y": 16,
           "width": 16,
           "height": 16
         },
         {
-          "sprite": "applied_more_machines:block/ae_factory_casing_ture/down",
+          "sprite": "ae2mm:block/ae_factory_casing_ture/down",
           "x": 16,
           "y": 32,
           "width": 16,
           "height": 16
         },
         {
-          "sprite": "applied_more_machines:ctm/ae_factory_casing_ture",
+          "sprite": "ae2mm:ctm/ae_factory_casing_ture",
           "x": 32,
           "y": 32,
           "width": 32,

@@ -13,7 +13,7 @@ import net.neoforged.fml.ModList;
 @JeiPlugin
 public final class ParallelInscriberJeiPlugin implements IModPlugin {
     @Override public ResourceLocation getPluginUid() {
-        return ResourceLocation.fromNamespaceAndPath("applied_more_machines", "parallel_inscriber");
+        return ResourceLocation.fromNamespaceAndPath("ae2mm", "parallel_inscriber");
     }
 
     @Override public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {

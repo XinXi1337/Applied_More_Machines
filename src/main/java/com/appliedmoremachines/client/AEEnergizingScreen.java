@@ -37,14 +37,14 @@ public final class AEEnergizingScreen extends AbstractContainerScreen<AEEnergizi
     public boolean isRecipeAreaAvailable() {
         return !configurationOpen && menu.getCarried().isEmpty();
     }
-    private Component text(String suffix) { return Component.translatable("gui.applied_more_machines.latex." + suffix); }
+    private Component text(String suffix) { return Component.translatable("gui.ae2mm.latex." + suffix); }
     @Override protected void init() {
         imageWidth = configurationOpen ? CONFIG_WIDTH : MAIN_WIDTH;
         imageHeight = configurationOpen ? CONFIG_HEIGHT : MAIN_HEIGHT;
         super.init(); icons.clear(); controls.clear(); configuration = null;
         menu.setConfigurationOpen(configurationOpen);
         if (configurationOpen) {
-            icon(CONFIG_WIDTH - 24, 6, () -> Component.translatable("gui.applied_more_machines.return"), b -> changePage(false), () -> false, null, GuiIconSprites.RETURN);
+            icon(CONFIG_WIDTH - 24, 6, () -> Component.translatable("gui.ae2mm.return"), b -> changePage(false), () -> false, null, GuiIconSprites.RETURN);
             addSide(InfusionOutputSide.TOP, 70, 30);
             addSide(InfusionOutputSide.LEFT, 34, 62);
             addSide(InfusionOutputSide.FRONT, 70, 62);
@@ -57,7 +57,7 @@ public final class AEEnergizingScreen extends AbstractContainerScreen<AEEnergizi
             }, () -> false, () -> Icon.HELP, null);
             icon(-20, 24, () -> ButtonToolTips.AutoExport.text(), b -> send(0), menu::autoExport,
                     () -> menu.autoExport() ? Icon.AUTO_EXPORT_ON : Icon.AUTO_EXPORT_OFF, null);
-            configuration = icon(-20, 44, () -> Component.translatable("gui.applied_more_machines.output_configuration"), b -> changePage(true), () -> false, null, GuiIconSprites.DIRECTION);
+            configuration = icon(-20, 44, () -> Component.translatable("gui.ae2mm.output_configuration"), b -> changePage(true), () -> false, null, GuiIconSprites.DIRECTION);
 
         }
         updateConfiguration();
@@ -67,7 +67,7 @@ public final class AEEnergizingScreen extends AbstractContainerScreen<AEEnergizi
                 () -> menu.isOutputSideEnabled(side), null, null);
     }
     private Component sideText(InfusionOutputSide side) {
-        return Component.translatable("gui.applied_more_machines.output_side." + side.name().toLowerCase(Locale.ROOT));
+        return Component.translatable("gui.ae2mm.output_side." + side.name().toLowerCase(Locale.ROOT));
     }
     private AltarIconButton icon(int x, int y, Supplier<Component> label, Button.OnPress action,
             BooleanSupplier selected, Supplier<Icon> ae, GuiIconSprites sprite) {
@@ -108,7 +108,7 @@ public final class AEEnergizingScreen extends AbstractContainerScreen<AEEnergizi
     }
     @Override protected void renderLabels(GuiGraphics g, int mx, int my) {
         if (!configurationOpen) return;
-        g.drawString(font, Component.translatable("gui.applied_more_machines.output_configuration"), 8, 9, BORDER, false);
+        g.drawString(font, Component.translatable("gui.ae2mm.output_configuration"), 8, 9, BORDER, false);
         drawSideLabel(g, InfusionOutputSide.TOP, 78, 50);
         drawSideLabel(g, InfusionOutputSide.LEFT, 42, 82);
         drawSideLabel(g, InfusionOutputSide.FRONT, 78, 82);
@@ -153,10 +153,10 @@ public final class AEEnergizingScreen extends AbstractContainerScreen<AEEnergizi
                 lines.addAll(getTooltipFromContainerItem(hoveredSlot.getItem()));
                 lines.add(Component.empty());
             }
-            lines.add(Component.translatable("gui.applied_more_machines.available_upgrades"));
+            lines.add(Component.translatable("gui.ae2mm.available_upgrades"));
             addUpgradeLine(lines, Component.translatable("item.ae2.speed_card"), 4);
             if (ModList.get().isLoaded("ae2cs")) {
-                addUpgradeLine(lines, Component.translatable("gui.applied_more_machines.overload_card"), 4);
+                addUpgradeLine(lines, Component.translatable("gui.ae2mm.overload_card"), 4);
             }
             g.renderComponentTooltip(font, lines, mx, my);
             return;
@@ -164,7 +164,7 @@ public final class AEEnergizingScreen extends AbstractContainerScreen<AEEnergizi
         super.renderTooltip(g, mx, my);
     }
     private void addUpgradeLine(List<Component> lines, Component name, int limit) {
-        lines.add(Component.translatable("gui.applied_more_machines.upgrade_limit", name, limit)
+        lines.add(Component.translatable("gui.ae2mm.upgrade_limit", name, limit)
                 .withStyle(ChatFormatting.GRAY));
     }
 }

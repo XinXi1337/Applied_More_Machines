@@ -22,7 +22,7 @@ public final class FactoryMachineTiers {
             this.installer = ResourceLocation.parse("mekanism_extras:" + id + "_tier_installer");
         }
         public int cost() { return cost; }
-        public String translationKey() { return "gui.applied_more_machines.factory_tier." + id; }
+        public String translationKey() { return "gui.ae2mm.factory_tier." + id; }
         public ResourceLocation installer() { return installer; }
         public FactoryUpgradeMath.Metrics apply(FactoryUpgradeMath.Metrics base) {
             return switch (this) {

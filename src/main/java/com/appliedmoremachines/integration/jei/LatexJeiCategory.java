@@ -46,7 +46,7 @@ public final class LatexJeiCategory implements IRecipeCategory<LatexJeiRecipe> {
     }
 
     @Override public RecipeType<LatexJeiRecipe> getRecipeType() { return LatexJeiPlugin.TYPE; }
-    @Override public Component getTitle() { return Component.translatable("block.applied_more_machines.ae_latex_extraction_processor"); }
+    @Override public Component getTitle() { return Component.translatable("block.ae2mm.ae_latex_extraction_processor"); }
     @Override public IDrawable getIcon() { return icon; }
     @Override public int getWidth() { return 176; }
     @Override public int getHeight() { return 140; }
@@ -91,6 +91,6 @@ public final class LatexJeiCategory implements IRecipeCategory<LatexJeiRecipe> {
     }
 
     private static Component text(String key, Object... args) {
-        return Component.translatable("gui.applied_more_machines.latex.jei." + key, args);
+        return Component.translatable("gui.ae2mm.latex.jei." + key, args);
     }
 }

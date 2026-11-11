@@ -1,0 +1,18 @@
+{
+  "ctm": {
+    "ctm_version": 1,
+    "type": "CTM",
+    "layer": "SOLID",
+    "textures": [
+      "ae2mm:ctm/ae_factory_casing"
+    ],
+    "extra": {
+      "connect_to": [
+        {
+          "block": "ae2mm:ae_factory_casing"
+        }
+      ],
+      "connect_inside": true
+    }
+  }
+}

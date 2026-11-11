@@ -49,7 +49,7 @@ public final class FluidLaserJeiCategory implements IRecipeCategory<FluidLaserRe
         timer = gui.createTickTimer(BASE_TICKS, BASE_TICKS, false);
     }
     @Override public RecipeType<FluidLaserRecipes.Entry> getRecipeType() { return FluidLaserJeiPlugin.TYPE; }
-    @Override public Component getTitle() { return Component.translatable("block.applied_more_machines.ae_fluid_laser_base"); }
+    @Override public Component getTitle() { return Component.translatable("block.ae2mm.ae_fluid_laser_base"); }
     @Override public IDrawable getIcon() { return icon; }
     @Override public int getWidth() { return 176; }
     @Override public int getHeight() { return 140; }
@@ -74,9 +74,9 @@ public final class FluidLaserJeiCategory implements IRecipeCategory<FluidLaserRe
         builder.addSlot(RecipeIngredientRole.CATALYST, position[0], position[1]).setSlotName("equipment_" + slot)
                 .addItemStack(new ItemStack(BuiltInRegistries.ITEM.get(FluidLaserSlots.expected(slot))))
                 .addRichTooltipCallback((view, tooltip) -> {
-                    tooltip.add(Component.translatable("gui.applied_more_machines.fluid_laser.jei.retained"));
+                    tooltip.add(Component.translatable("gui.ae2mm.fluid_laser.jei.retained"));
                     if (slot >= FluidLaserSlots.DRILL)
-                        tooltip.add(Component.translatable("gui.applied_more_machines.fluid_laser.jei.drills"));
+                        tooltip.add(Component.translatable("gui.ae2mm.fluid_laser.jei.drills"));
                 });
     }
     @Override public void draw(FluidLaserRecipes.Entry recipe, IRecipeSlotsView slots,
@@ -88,9 +88,9 @@ public final class FluidLaserJeiCategory implements IRecipeCategory<FluidLaserRe
     @Override public void getTooltip(ITooltipBuilder tooltip, FluidLaserRecipes.Entry recipe,
             IRecipeSlotsView slots, double x, double y) {
         if (x >= 68 && x < 108 && y >= 94 && y < 124) {
-            tooltip.add(Component.translatable("gui.applied_more_machines.fluid_laser.jei.preview"));
-            tooltip.add(Component.translatable("gui.applied_more_machines.latex.jei.time", BASE_TICKS / 20));
-            tooltip.add(Component.translatable("gui.applied_more_machines.latex.jei.energy",
+            tooltip.add(Component.translatable("gui.ae2mm.fluid_laser.jei.preview"));
+            tooltip.add(Component.translatable("gui.ae2mm.latex.jei.time", BASE_TICKS / 20));
+            tooltip.add(Component.translatable("gui.ae2mm.latex.jei.energy",
                     NumberFormat.getIntegerInstance(Locale.ROOT).format(FluidLaserProcessor.COST)));
         }
     }

@@ -42,7 +42,7 @@ public final class ReactorJeiRecipeCategory implements IRecipeCategory<ReactorJe
     }
 
     @Override public RecipeType<ReactorJeiRecipe> getRecipeType() { return ReactorJeiPlugin.TYPE; }
-    @Override public Component getTitle() { return Component.translatable("gui.applied_more_machines.reactor_jei.title"); }
+    @Override public Component getTitle() { return Component.translatable("gui.ae2mm.reactor_jei.title"); }
     @Override public IDrawable getIcon() { return icon; }
     @Override public int getWidth() { return WIDTH; }
     @Override public int getHeight() { return HEIGHT; }

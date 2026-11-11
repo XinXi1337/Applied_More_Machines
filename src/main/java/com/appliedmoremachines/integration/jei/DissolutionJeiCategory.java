@@ -30,7 +30,7 @@ public final class DissolutionJeiCategory implements IRecipeCategory<Dissolution
         timer = gui.createTickTimer(160, 160, false);
     }
     @Override public RecipeType<DissolutionRecipes.Entry> getRecipeType() { return DissolutionJeiPlugin.TYPE; }
-    @Override public Component getTitle() { return Component.translatable("block.applied_more_machines.ae_dissolution_chamber_front"); }
+    @Override public Component getTitle() { return Component.translatable("block.ae2mm.ae_dissolution_chamber_front"); }
     @Override public IDrawable getIcon() { return icon; }
     @Override public int getWidth() { return 176; }
     @Override public int getHeight() { return 100; }
@@ -75,7 +75,7 @@ public final class DissolutionJeiCategory implements IRecipeCategory<Dissolution
         int width = 24 * timer.getValue() / 160;
         if (width > 0) graphics.blit(GUI, 94, 36, 184, 8, width, 18, 256, 256);
         var font = Minecraft.getInstance().font;
-        graphics.drawString(font, Component.translatable("gui.applied_more_machines.latex.jei.time", 8), 8, 83, 0xff413f54, false);
-        graphics.drawString(font, Component.translatable("gui.applied_more_machines.latex.jei.energy", "4,000"), 87, 83, 0xff413f54, false);
+        graphics.drawString(font, Component.translatable("gui.ae2mm.latex.jei.time", 8), 8, 83, 0xff413f54, false);
+        graphics.drawString(font, Component.translatable("gui.ae2mm.latex.jei.energy", "4,000"), 87, 83, 0xff413f54, false);
     }
 }

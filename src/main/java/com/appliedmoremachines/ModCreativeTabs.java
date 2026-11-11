@@ -15,7 +15,7 @@ public final class ModCreativeTabs {
 
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> MAIN = TABS.register(
             "main", () -> CreativeModeTab.builder()
-                    .title(Component.translatable("itemGroup.applied_more_machines"))
+                    .title(Component.translatable("itemGroup.ae2mm"))
                     .icon(() -> ModBlocks.AE_ENCHANTING_TABLE_ITEM.get().getDefaultInstance())
                     .displayItems((parameters, output) ->
                             ModBlocks.ITEMS.getEntries().forEach(item -> output.accept(item.get())))

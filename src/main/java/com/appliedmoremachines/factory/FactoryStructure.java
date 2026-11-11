@@ -14,9 +14,9 @@ import net.minecraft.resources.ResourceLocation;
 /** Fixed block-ID pattern derived from the user schematic; never reads block-state properties. */
 public final class FactoryStructure {
     public static final int SIZE_X = 10, SIZE_Y = 5, SIZE_Z = 10;
-    public static final ResourceLocation CASING = id("applied_more_machines:ae_factory_casing");
-    public static final ResourceLocation PATTERN = id("applied_more_machines:ae_factory_pattern");
-    public static final ResourceLocation CONTROLLER = id("applied_more_machines:ae_factory_controller");
+    public static final ResourceLocation CASING = id("ae2mm:ae_factory_casing");
+    public static final ResourceLocation PATTERN = id("ae2mm:ae_factory_pattern");
+    public static final ResourceLocation CONTROLLER = id("ae2mm:ae_factory_controller");
     public static final ResourceLocation MEKMM_OXIDIZER = id("mekmm:ultimate_oxidizing_factory");
     public static final ResourceLocation CHEMICAL_OXIDIZER = id("mekanism:chemical_oxidizer");
     public static final ResourceLocation MEKMM_CRYSTALLIZER = id("mekmm:ultimate_crystallizing_factory");
@@ -111,7 +111,7 @@ public final class FactoryStructure {
 
     private static FactoryStructure load() {
         // Private schema: keep it outside data-pack directories scanned by other mods.
-        String path = "/applied_more_machines/structures/ae_factory.json";
+        String path = "/ae2mm/structures/ae_factory.json";
         try (var input = FactoryStructure.class.getResourceAsStream(path)) {
             if (input == null) throw new IllegalStateException("Missing factory structure: " + path);
             var root = JsonParser.parseReader(new InputStreamReader(input, StandardCharsets.UTF_8)).getAsJsonObject();
