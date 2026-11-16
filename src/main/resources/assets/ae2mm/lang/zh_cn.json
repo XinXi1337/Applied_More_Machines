@@ -190,5 +190,18 @@
   "item.ae2mm.blade_of_benevolence": "仁之剑",
   "tooltip.ae2mm.blade_of_benevolence": "凝聚了所有玩家对混沌龙的憎恨",
   "item.ae2mm.pickaxe_of_righteousness": "义之镐",
-  "tooltip.ae2mm.pickaxe_of_righteousness": "凝聚了所有玩家对混沌水晶的逃课巧思"
+  "tooltip.ae2mm.pickaxe_of_righteousness": "凝聚了所有玩家对混沌水晶的逃课巧思",
+  "block.ae2mm.ae_container_protection": "AE容器保护",
+  "gui.ae2mm.container_protection.apply": "应用",
+  "gui.ae2mm.container_protection.protect": "保护",
+  "gui.ae2mm.container_protection.threshold": "容器物品数量阈值",
+  "gui.ae2mm.research.decrypt": "解密",
+  "gui.ae2mm.research.bookmark": "收藏",
+  "gui.ae2mm.research.decrypt_hint": "开始解密研究笔记",
+  "gui.ae2mm.research.bookmark_hint": "将材料收藏到jei",
+  "gui.ae2mm.fake.cost": "每份消耗4,000 AE，基础时间4秒",
+  "item.ae2mm.ae_flawed_fake": "AE瑕疵造假核心",
+  "item.ae2mm.ae_perfect_fake": "AE完美造假核心",
+  "item.ae2mm.ae_real": "AE造真核心",
+  "tooltip.ae2mm.ae_real": "以假乱真，再造乾坤"
 }

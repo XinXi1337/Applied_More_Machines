@@ -24,12 +24,19 @@ public final class AdaptiveCompactFactoryRenderer implements BlockEntityRenderer
             case AdaptiveCompactFactoryBlockEntity.ENERGY -> {text=chinese?"☹能量不足☹":"☹energy☹";color=0xFFFF5555;}
             case AdaptiveCompactFactoryBlockEntity.LIGHTNING -> {text=chinese?"☹闪电缺失☹":"☹lightning☹";color=0xFFFF88CC;}
             case AdaptiveCompactFactoryBlockEntity.RESIDUE -> {text=chinese?"残留":"residue";color=0xFFFFFF55;}
-            case AdaptiveCompactFactoryBlockEntity.RUNNING -> {text=(chinese?"运行中ing":"run")+".".repeat((int)(time/20%4));color=0xFF55FF55;}
+            case AdaptiveCompactFactoryBlockEntity.FAKE_LIMIT -> {text=chinese?"造假适可而止":"enough counterfeiting";color=0xFFFF5555;}
+            case AdaptiveCompactFactoryBlockEntity.RUNNING -> {
+                var kind=machine.displayKind();
+                text=(kind.isFake()?(kind==com.appliedmoremachines.adaptive.AdaptiveKind.REAL?(chinese?"造真中":"making real"):(chinese?"造假中":"counterfeiting")):(chinese?"运行中ing":"run"))
+                        +".".repeat((int)(time/20%4));
+                color=kind.isFake()?0xFFD5A9FF:0xFF55FF55;
+            }
             default -> {
                 var kind=machine.displayKind();
                 text=switch(kind){case CUTTER -> chinese?"电路切片器":"circuit_cutter";case ASSEMBLER -> chinese?"水晶装配器":"crystal_assembler";
                     case ETCHER -> chinese?"电路蚀刻器":"circuit_etcher";case OVERLOAD -> chinese?"过载处理工厂":"overload_processing_factory";
-                    case REACTION -> chinese?"反应仓":"reaction_chamber";default -> chinese?"待机中":"standby";};
+                    case REACTION -> chinese?"反应仓":"reaction_chamber";case FAKE -> chinese?"完美造假核心":"perfect_fake_core";
+                    case FLAWED_FAKE -> chinese?"瑕疵造假核心":"flawed_fake_core";case REAL -> chinese?"造真核心":"real_core";default -> chinese?"待机中":"standby";};
                 color=switch(kind){case CUTTER,ASSEMBLER -> 0xFF55FF55;case ETCHER -> 0xFFAA44CC;case OVERLOAD -> 0xFFFF88CC;case REACTION -> 0xFF5599FF;default -> color;};
             }
         }

@@ -92,6 +92,10 @@ public final class ModBlockEntities {
             BLOCK_ENTITIES.register("ae_adaptive_compact_factory", () -> BlockEntityType.Builder.of(
                     AdaptiveCompactFactoryBlockEntity::new, ModBlocks.AE_ADAPTIVE_COMPACT_FACTORY.get()).build(null));
 
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<AEContainerProtectionBlockEntity>> AE_CONTAINER_PROTECTION =
+            BLOCK_ENTITIES.register("ae_container_protection", () -> BlockEntityType.Builder.of(
+                    AEContainerProtectionBlockEntity::new, ModBlocks.AE_CONTAINER_PROTECTION.get()).build(null));
+
     private ModBlockEntities() {}
 
     public static void register(IEventBus modEventBus) {

@@ -1,0 +1,42 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "ABC",
+    "DEF",
+    "GHI"
+  ],
+  "key": {
+    "A": {
+      "item": "minecraft:red_dye"
+    },
+    "B": {
+      "item": "minecraft:nether_star"
+    },
+    "C": {
+      "item": "minecraft:blue_dye"
+    },
+    "D": {
+      "item": "minecraft:glow_ink_sac"
+    },
+    "E": {
+      "item": "ae2mm:ae_flawed_fake"
+    },
+    "F": {
+      "item": "minecraft:blaze_rod"
+    },
+    "G": {
+      "item": "minecraft:netherite_ingot"
+    },
+    "H": {
+      "item": "minecraft:yellow_dye"
+    },
+    "I": {
+      "item": "minecraft:rabbit_foot"
+    }
+  },
+  "result": {
+    "id": "ae2mm:ae_perfect_fake",
+    "count": 1
+  }
+}

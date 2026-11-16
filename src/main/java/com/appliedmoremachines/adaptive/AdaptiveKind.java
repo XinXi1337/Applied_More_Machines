@@ -11,7 +11,10 @@ public enum AdaptiveKind {
     ETCHER("ae2cs:circuit_etcher", "circuit_etcher", 3, 80000, 0, 76, 108),
     ASSEMBLER("extendedae:crystal_assembler", "crystal_assembler", 9, 8000, 16000, 104, 136),
     OVERLOAD("ae2lt:overload_processing_factory", "overload_processing_factory", 9, 0, 1024000, 94, 126),
-    REACTION("advanced_ae:reaction_chamber", "reaction_chamber", 9, 500000, 16000, 94, 126);
+    REACTION("advanced_ae:reaction_chamber", "reaction_chamber", 9, 500000, 16000, 94, 126),
+    FAKE("ae2mm:ae_perfect_fake", "reaction_chamber", 9, 512000, 16000, 94, 126),
+    FLAWED_FAKE("ae2mm:ae_flawed_fake", "reaction_chamber", 9, 256000, 16000, 94, 126),
+    REAL("ae2mm:ae_real", "reaction_chamber", 9, 1000000, 16000, 94, 126);
     public final String id, texture;
     public final int inputs, fluidCapacity, progressX, outputX;
     private final double energy;
@@ -19,6 +22,11 @@ public enum AdaptiveKind {
         this.id=id; this.texture=texture; this.inputs=inputs; this.energy=energy;
         this.fluidCapacity=fluidCapacity; this.progressX=progressX; this.outputX=outputX;
     }
+    public FakeTier fakeTier() {
+        return switch(this) { case FLAWED_FAKE -> FakeTier.FLAWED; case FAKE -> FakeTier.PERFECT; case REAL -> FakeTier.REAL; default -> null; };
+    }
+    public boolean isFake() { return fakeTier() != null; }
+    public AdaptiveKind layout() { return isFake() ? REACTION : this; }
     public static AdaptiveKind of(ItemStack stack) {
         if (!stack.isEmpty()) for (var kind : values()) if (kind.id.equals(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString())) return kind;
         return NONE;
@@ -27,8 +35,8 @@ public enum AdaptiveKind {
         return this == OVERLOAD ? PowerUnit.FE.convertTo(PowerUnit.AE, ((Number) NativeRecipes.staticCall(
                 "com.moakiee.ae2lt.config.AE2LTCommonConfig", "overloadFactoryEnergyCapacity")).doubleValue()) : energy;
     }
-    public int itemLimit(ItemStack stack) { return this == OVERLOAD ? 16384 : Math.min(64, stack.getMaxStackSize()); }
-    public boolean outputFluid() { return this == OVERLOAD || this == REACTION; }
+    public int itemLimit(ItemStack stack) { return this == OVERLOAD ? 16384 : isFake() ? 512 : Math.min(64, stack.getMaxStackSize()); }
+    public boolean outputFluid() { return this == OVERLOAD || this == REACTION || isFake(); }
     public int tankX(int tank) { return tank == 1 ? 148 : this == ASSEMBLER ? 24 : 14; }
     public int inputX(int slot) { return inputs < 9 ? 51 : (this == ASSEMBLER ? 43 : 33) + 18 * (slot % 3); }
     public int inputY(int slot) { return this == CUTTER ? 49 : 31 + 18 * (inputs < 9 ? slot : slot / 3); }

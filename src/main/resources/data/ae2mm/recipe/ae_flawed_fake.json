@@ -1,0 +1,42 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "ABC",
+    "DEF",
+    "GHI"
+  ],
+  "key": {
+    "A": {
+      "item": "minecraft:chest"
+    },
+    "B": {
+      "item": "minecraft:flint"
+    },
+    "C": {
+      "item": "minecraft:stick"
+    },
+    "D": {
+      "item": "minecraft:red_dye"
+    },
+    "E": {
+      "item": "minecraft:dirt"
+    },
+    "F": {
+      "item": "minecraft:yellow_dye"
+    },
+    "G": {
+      "item": "minecraft:brick"
+    },
+    "H": {
+      "item": "minecraft:blue_dye"
+    },
+    "I": {
+      "item": "minecraft:leather"
+    }
+  },
+  "result": {
+    "id": "ae2mm:ae_flawed_fake",
+    "count": 1
+  }
+}

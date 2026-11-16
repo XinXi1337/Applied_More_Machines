@@ -30,7 +30,7 @@ import net.minecraft.world.item.ItemStack;
 /** One loaded recipe per lens lane; equipment is retained and amounts reflect one drill without upgrades. */
 public final class FluidLaserJeiCategory implements IRecipeCategory<FluidLaserRecipes.Entry> {
     private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(
-            AppliedMoreMachines.MOD_ID, "textures/gui/ae_fluid_laser_base_jei.png");
+            AppliedMoreMachines.MOD_ID, "textures/gui/jei/ae_fluid_laser_base_jei.png");
     private static final ResourceLocation GUI = ResourceLocation.fromNamespaceAndPath(
             AppliedMoreMachines.MOD_ID, "textures/gui/ae_fluid_laser_base_gui.png");
     private static final int BASE_TICKS = new LatexUpgrades.Stats(0, 0, 0, 0, 0).ticks(true);

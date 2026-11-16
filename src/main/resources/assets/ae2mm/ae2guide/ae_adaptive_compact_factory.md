@@ -35,3 +35,27 @@ Right-click the input tank with a filled bucket on the cursor to pour it in. Shi
 Materials, products, fluids, a matrix, pending products or an active batch lock machine removal. Automation cannot access the machine or matrix slots. Breaking drops real items, cards, matrices, pending items and reserved input items in native stack sizes. Fluids are destroyed.
 
 The front uses Simplified Chinese only for zh_cn and English for every other locale. Long text scrolls. Status priority is offline, blockage, energy shortage, running, residue, installed machine/standby. The lower pattern breathes only with an active network channel.
+
+## Counterfeiting and real cores
+
+The upper-right slot also accepts the following cores, switching to the Reaction Chamber layout. Install up to eight cores of the same tier. Different tiers cannot be mixed.
+
+| Core | Capacity per core | Parallel operations per core | Available recipes | World-save limit per recipe |
+| --- | --- | --- | --- | --- |
+| [AE Flawed Fake Core](ae_flawed_fake.md) | 256,000 AE | 1 | 21 | 1,024 copies |
+| [AE Perfect Fake Core](ae_perfect_fake.md) | 512,000 AE | 2 | 42 | 8,192 copies |
+| [AE Real Core](ae_real.md) | 1,000,000 AE | 8 | 47 | Unlimited |
+
+Core processing requires an active channel and power. Each recipe copy costs 4,000 AE and has a four-second base duration. The four speed upgrade slots follow the rules above, without reducing energy per copy. Parallel copies process together, and batches shrink when inputs or output space are limited.
+
+All nine input slots use shapeless matching, with quantities summed across slots. In core mode, each item slot holds 512 times the installed core count, instead of the ordinary machine capacity rule. Click the central AE progress area to open recipes for the installed tier in JEI.
+
+Both fluid tanks hold 16,000 mB times the installed core count. The flawed-tier water-to-lava recipe uses 1,000 mB water and one Orange Dye per 1,000 mB lava, and is also available to higher tiers. Fluids use the existing input and output tank controls. Dismantling the factory discards fluids, including fluid reserved by incomplete work.
+
+Allowances are tracked independently for each recipe and the tier actually used. They are shared by all players, factories and dimensions in the world save. Adding cores increases capacity and parallelism without increasing the allowance. One recipe execution counts as one copy even if it produces eight items.
+
+The batch reserves its allowance when it starts and shrinks to the remaining allowance if needed. Power or channel loss and chunk unloading pause work. Saved work resumes without counting the batch twice. Dismantling the factory cancels incomplete work and returns its reserved input items and allowance. Completed copies are never refunded.
+
+Flawed and perfect cores display the purple status “> counterfeiting”. Real cores display “> making real”. Both retain the animated dots. An exhausted allowance displays the red status “> enough counterfeiting”.
+
+All three cores borrow appearances from vanilla mineral products, all 16 dyes and items in your inventory, excluding cores themselves. The appearance changes once per second normally and once per tick in the factory's upper-right slot. Identity, count and function are unaffected.

@@ -67,6 +67,9 @@ public final class ModMenus {
             ModBlocks.AE_HIDDEN_BACKUP_POWER == null ? null : MENUS.register("ae_hidden_backup_power", () ->
                     new MenuType<>(AEHiddenBackupPowerMenu::new, FeatureFlags.DEFAULT_FLAGS));
 
+    public static final DeferredHolder<MenuType<?>, MenuType<AEContainerProtectionMenu>> AE_CONTAINER_PROTECTION =
+            MENUS.register("ae_container_protection", () -> new MenuType<>(AEContainerProtectionMenu::new, FeatureFlags.DEFAULT_FLAGS));
+
     private ModMenus() {}
 
     public static void register(IEventBus modEventBus) {

@@ -42,6 +42,7 @@ public final class NativeRecipes {
     private static final Map<AdaptiveKind,List<Entry>> CACHE = new EnumMap<>(AdaptiveKind.class);
     public static synchronized void invalidate() { CACHE.clear(); manager=null; recipeCollection=null; }
     public static synchronized List<Entry> all(Level level, AdaptiveKind kind) {
+        if (kind.isFake()) return FakeRecipes.nativeEntries(kind.fakeTier());
         var current = level.getRecipeManager(); var collection = current.getRecipes();
         if (manager != current || recipeCollection != collection) { manager=current; recipeCollection=collection; CACHE.clear(); }
         if (kind == AdaptiveKind.NONE) return List.of();

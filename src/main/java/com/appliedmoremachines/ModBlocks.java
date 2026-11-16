@@ -140,6 +140,17 @@ public final class ModBlocks {
                     BlockBehaviour.Properties.of().strength(3.5F).sound(SoundType.METAL).noOcclusion()));
     public static final DeferredItem<BlockItem> AE_ADAPTIVE_COMPACT_FACTORY_ITEM = registerMachineItem(AE_ADAPTIVE_COMPACT_FACTORY);
 
+    public static final DeferredBlock<AEContainerProtectionBlock> AE_CONTAINER_PROTECTION = registerMachine(
+            "ae_container_protection", () -> new AEContainerProtectionBlock(BlockBehaviour.Properties.of().strength(3.5F).sound(SoundType.METAL)));
+    public static final DeferredItem<BlockItem> AE_CONTAINER_PROTECTION_ITEM = registerMachineItem(AE_CONTAINER_PROTECTION);
+
+    public static final DeferredItem<com.appliedmoremachines.items.FakeCoreItem> AE_FLAWED_FAKE =
+            ITEMS.register("ae_flawed_fake", () -> new com.appliedmoremachines.items.FakeCoreItem(com.appliedmoremachines.adaptive.FakeTier.FLAWED));
+    public static final DeferredItem<com.appliedmoremachines.items.FakeCoreItem> AE_PERFECT_FAKE =
+            ITEMS.register("ae_perfect_fake", () -> new com.appliedmoremachines.items.FakeCoreItem(com.appliedmoremachines.adaptive.FakeTier.PERFECT));
+    public static final DeferredItem<com.appliedmoremachines.items.FakeCoreItem> AE_REAL =
+            ITEMS.register("ae_real", () -> new com.appliedmoremachines.items.FakeCoreItem(com.appliedmoremachines.adaptive.FakeTier.REAL));
+
     private ModBlocks() {}
 
     private static <T extends Block> DeferredBlock<T> registerMachine(String id, Supplier<T> factory) {
@@ -151,6 +162,8 @@ public final class ModBlocks {
     }
 
     public static void register(IEventBus modEventBus) {
+        ITEMS.addAlias(net.minecraft.resources.ResourceLocation.parse("ae2mm:ae_fake"),
+                net.minecraft.resources.ResourceLocation.parse("ae2mm:ae_perfect_fake"));
         BLOCKS.register(modEventBus);
         ITEMS.register(modEventBus);
         modEventBus.addListener(ModBlocks::addCreativeTabContents);
@@ -164,6 +177,9 @@ public final class ModBlocks {
             event.accept(AE_FISH_ITEM.get());
             event.accept(AE_BREWING_ITEM.get());
             event.accept(AE_ADAPTIVE_COMPACT_FACTORY_ITEM.get());
+            event.accept(AE_FLAWED_FAKE.get());
+            event.accept(AE_PERFECT_FAKE.get());
+            event.accept(AE_REAL.get());
             if (AE_HIDDEN_BACKUP_POWER_ITEM != null) event.accept(AE_HIDDEN_BACKUP_POWER_ITEM.get());
             event.accept(INSCRIBER_X8_ITEM.get());
             event.accept(INSCRIBER_X64_ITEM.get());

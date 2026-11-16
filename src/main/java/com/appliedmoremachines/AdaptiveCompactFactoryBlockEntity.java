@@ -32,7 +32,7 @@ import net.neoforged.neoforge.items.*;
 public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockEntity
         implements IGridConnectedBlockEntity, IAEPowerStorage, WorldlyContainer, MultiplicationHost {
     public static final int OUTPUT=9, MACHINE=10, MATRIX=11, UPGRADE=12, SIZE=16;
-    public static final int IDLE=0, BLOCKAGE=1, ENERGY=2, RUNNING=3, RESIDUE=4, LIGHTNING=5;
+    public static final int IDLE=0, BLOCKAGE=1, ENERGY=2, RUNNING=3, RESIDUE=4, LIGHTNING=5, FAKE_LIMIT=6;
     private NonNullList<ItemStack> items=NonNullList.withSize(SIZE,ItemStack.EMPTY);
     private final MultiplicationUpgrade multiplication=new MultiplicationUpgrade(this);
     private final IEnergyStorage forgeEnergy=new InfusionForgeEnergyStorage(this);
@@ -44,6 +44,7 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
     private double stored;
     private boolean autoExport;
     private int outputSides,status,displayKind;
+    private final ResearchNoteDecoder research = new ResearchNoteDecoder();
     private Work work;
     private CompoundTag unresolvedWork;
     private int lastStatus=-1,lastKind=-1;
@@ -51,12 +52,20 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
     private final ContainerData settings=new ContainerData() {
         public int get(int i) { return switch(i) { case 0 -> autoExport?1:0; case 1 -> outputSides;
             case 2 -> work==null?0:work.ticks; case 3 -> work==null?0:work.duration;
-            case 4 -> machineLocked()?1:0; case 5 -> getAEMaxPower()>0?(int)Math.min(100,stored*100/getAEMaxPower()):0; default -> 0; }; }
+            case 4 -> machineLocked()?1:0; case 5 -> getAEMaxPower()>0?(int)Math.min(100,stored*100/getAEMaxPower()):0;
+            case 6 -> research().ticks(); case 7 -> research().running()?1:0; case 8 -> isNetworkOnline()?1:0; default -> 0; }; }
         public void set(int i,int value) { if(i==0)autoExport=value!=0; else if(i==1)outputSides=value&63; setChanged(); }
-        public int getCount() { return 6; }
+        public int getCount() { return 9; }
     };
     public AdaptiveCompactFactoryBlockEntity(BlockPos pos,BlockState state) { super(ModBlockEntities.AE_ADAPTIVE_COMPACT_FACTORY.get(),pos,state); }
     public AdaptiveKind kind() { return AdaptiveKind.of(getItem(MACHINE)); }
+    public ResearchNoteDecoder research() { research.bind(getItem(MACHINE)); return research; }
+    public static boolean acceptsMachine(ItemStack stack) { return com.appliedmoremachines.items.FakeCoreItem.isCore(stack) || AdaptiveKind.of(stack)!=AdaptiveKind.NONE || !ResearchNotes.read(stack.copyWithCount(1)).isEmpty(); }
+    public static int machineLimit(ItemStack stack) { return ResearchNotes.isNote(stack)?1:8; }
+    public boolean startResearch() {
+        if (!research().start(isNetworkOnline())) return false;
+        setChanged(); return true;
+    }
     public AdaptiveKind displayKind() { return AdaptiveKind.values()[Math.clamp(displayKind,0,AdaptiveKind.values().length-1)]; }
     public int status() { return status; }
     public int machines() { return Math.min(8,getItem(MACHINE).getCount()); }
@@ -69,11 +78,11 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
     @Override protected void setItems(NonNullList<ItemStack> items) { this.items=items; }
     @Override protected Component getDefaultName() { return Component.translatable("block.ae2mm.ae_adaptive_compact_factory"); }
     @Override protected AbstractContainerMenu createMenu(int id,Inventory inventory) { return new AdaptiveCompactFactoryMenu(id,inventory,this); }
-    @Override public int getMaxStackSize() { return (kind()==AdaptiveKind.OVERLOAD?16384:64)*machines(); }
-    @Override public int getMaxStackSize(ItemStack stack) { return itemLimit(stack); }
-    @Override public void setItem(int slot,ItemStack stack) { items.set(slot,stack); if(slot==MACHINE)stored=Math.min(stored,getAEMaxPower()); setChanged(); }
-    @Override public ItemStack removeItem(int slot,int count) { var removed=super.removeItem(slot,count); if(slot==MACHINE)stored=Math.min(stored,getAEMaxPower()); return removed; }
-    @Override public ItemStack removeItemNoUpdate(int slot) { var removed=super.removeItemNoUpdate(slot); if(slot==MACHINE)stored=Math.min(stored,getAEMaxPower()); return removed; }
+    @Override public int getMaxStackSize() { return (kind()==AdaptiveKind.OVERLOAD?16384:kind().isFake()?512:64)*machines(); }
+    @Override public int getMaxStackSize(ItemStack stack) { return ResearchNotes.isNote(stack)?1:itemLimit(stack); }
+    @Override public void setItem(int slot,ItemStack stack) { items.set(slot,stack); if(slot==MACHINE){research.reset(stack);stored=Math.min(stored,getAEMaxPower());} setChanged(); }
+    @Override public ItemStack removeItem(int slot,int count) { var removed=super.removeItem(slot,count); if(slot==MACHINE){research.reset(getItem(MACHINE));stored=Math.min(stored,getAEMaxPower());} return removed; }
+    @Override public ItemStack removeItemNoUpdate(int slot) { var removed=super.removeItemNoUpdate(slot); if(slot==MACHINE){research.reset(getItem(MACHINE));stored=Math.min(stored,getAEMaxPower());} return removed; }
     public static boolean matrix(ItemStack stack) { return !stack.isEmpty() && BuiltInRegistries.ITEM.getKey(stack.getItem()).equals(ResourceLocation.parse("ae2lt:lightning_collapse_matrix")); }
     public static int card(ItemStack stack) {
         if(stack.isEmpty())return 0;
@@ -82,7 +91,7 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
     @Override public boolean canPlaceItem(int slot,ItemStack stack) {
         if(stack.isEmpty())return false;
         if(slot>=0 && slot<kind().inputs)return true;
-        if(slot==MACHINE)return AdaptiveKind.of(stack)!=AdaptiveKind.NONE && (!machineLocked() || ItemStack.isSameItemSameComponents(getItem(MACHINE),stack));
+        if(slot==MACHINE)return acceptsMachine(stack) && (!machineLocked() || ItemStack.isSameItemSameComponents(getItem(MACHINE),stack));
         if(slot==MATRIX)return kind()==AdaptiveKind.OVERLOAD && matrix(stack);
         return slot>=UPGRADE && slot<SIZE && card(stack)>0;
     }
@@ -100,6 +109,7 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
     public int duration() { int result=80;for(int i=UPGRADE;i<SIZE;i++)result-=card(getItem(i));return Math.max(1,result); }
     private int parallel() {
         int count=machines();
+        if(kind().isFake())count*=kind().fakeTier().parallel;
         if(kind()==AdaptiveKind.OVERLOAD && matrix(getItem(MATRIX)))count=Math.toIntExact(Math.min(Integer.MAX_VALUE,(long)count+Math.max(0,
                 ((Number)NativeRecipes.staticCall("com.moakiee.ae2lt.machine.overloadfactory.OverloadProcessingFactoryInventory","getMaxParallelForMatrixCount",Math.min(32,getItem(MATRIX).getCount()))).intValue()-1)));
         return count;
@@ -116,7 +126,7 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
         private void check(int slot){if(slot<0||slot>OUTPUT)throw new IndexOutOfBoundsException(slot);}
         public int getSlots(){return 10;}
         public ItemStack getStackInSlot(int slot){check(slot);return getItem(slot).copy();}
-        public int getSlotLimit(int slot){check(slot);return (kind()==AdaptiveKind.OVERLOAD?16384:64)*machines();}
+        public int getSlotLimit(int slot){check(slot);return getMaxStackSize();}
         public boolean isItemValid(int slot,ItemStack stack){check(slot);return slot<kind().inputs&&!stack.isEmpty();}
         public ItemStack insertItem(int slot,ItemStack stack,boolean simulate){
             check(slot);if(stack.isEmpty()||!isItemValid(slot,stack))return stack;
@@ -174,10 +184,13 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
         if(!mainNode.isReady())mainNode.create(level,worldPosition);
         boolean online=isNetworkOnline();var state=getBlockState();
         if(state.getValue(AdaptiveCompactFactoryBlock.ONLINE)!=online)level.setBlock(worldPosition,state.setValue(AdaptiveCompactFactoryBlock.ONLINE,online),Block.UPDATE_CLIENTS);
-        if(online)charge();
+        boolean noteMode=research().valid();
+        if(online&&!noteMode)charge();
         if(level.getGameTime()%4==0)pushAdjacent();
         status=IDLE;
-        if(online){
+        if(noteMode){
+            if(research.tick(online)){setChanged();status=RUNNING;}
+        }else if(online){
             try {if(!multiplication.tick())status=BLOCKAGE;else process();}
             catch(RuntimeException | LinkageError error){status=ENERGY;NativeRecipes.report(kind().id,error);}
         }
@@ -196,8 +209,12 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
             var inputs=items.subList(0,kind().inputs);boolean found=false;
             for(var recipe:NativeRecipes.all(level,kind())){
                 if(recipe.match(inputs,inputFluid,1)==null)continue;found=true;
-                if(!fits(products(recipe,1),recipe.fluidOutput(),1,false)){status=BLOCKAGE;continue;}
-                int low=1,high=parallel(),best=0;int[] consumed=null;Map<AEKey,Long> lightning=null;
+                FakeTier tier=kind().fakeTier();
+                FakeQuotaData quotas=tier==null?null:FakeQuotaData.get(level.getServer());
+                int remaining=quotas==null?Integer.MAX_VALUE:quotas.remaining(tier,recipe.id());
+                if(remaining==0){status=FAKE_LIMIT;return;}
+                if(!fits(products(recipe,1),recipe.fluidOutput(),1,false)){status=BLOCKAGE;if(tier!=null)return;continue;}
+                int low=1,high=Math.min(parallel(),remaining),best=0;int[] consumed=null;Map<AEKey,Long> lightning=null;
                 while(low<=high){int mid=low+(high-low)/2;var used=recipe.match(inputs,inputFluid,mid);
                     Map<AEKey,Long> candidate=used==null?null:lightningPlan(recipe,mid);
                     if(used!=null&&candidate!=null&&fits(products(recipe,mid),recipe.fluidOutput(),mid,false)){best=mid;consumed=used;lightning=candidate;low=mid+1;}else high=mid-1;}
@@ -206,6 +223,10 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
                 next.fluid=recipe.fluidOutput().isEmpty()?FluidStack.EMPTY:recipe.fluidOutput().copyWithAmount(Math.toIntExact(MultiplicationUpgrade.amount(this,recipe.fluidOutput().getAmount(),best)));
                 next.lightning=lightning;
                 if(next.lightning==null){status=LIGHTNING;continue;}
+                if(quotas!=null){
+                    if(!quotas.reserve(tier,recipe.id(),best)){status=FAKE_LIMIT;continue;}
+                    if(tier.limit!=0){next.quotaKey=FakeQuotaData.key(tier,recipe.id());next.quotaCopies=best;}
+                }
                 for(int i=0;i<consumed.length;i++)if(consumed[i]>0){next.reserved.add(getItem(i).copyWithCount(consumed[i]));getItem(i).shrink(consumed[i]);}
                 next.reservedFluid=inputFluid.copyWithAmount(recipe.fluidAmount()*best);inputFluid.shrink(next.reservedFluid.getAmount());
                 work=next;setChanged();break;
@@ -275,7 +296,23 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
             if(paid>0){w.lightningPaid.merge(entry.getKey(),paid,Math::addExact);setChanged();}if(paid==entry.getValue())it.remove();else entry.setValue(entry.getValue()-paid);}
         return w.lightning.isEmpty();
     }
-    public List<ItemStack> takeExtraDrops(){var result=new ArrayList<>(multiplication.takeDrops());if(work!=null){result.addAll(work.reserved);work=null;}if(unresolvedWork!=null){for(var entry:unresolvedWork.getList("Reserved",Tag.TAG_COMPOUND))result.add(loadStack((CompoundTag)entry,level.registryAccess()));unresolvedWork=null;}return result;}
+    public List<ItemStack> takeExtraDrops(){
+        var result=new ArrayList<>(multiplication.takeDrops());
+        if(work!=null){
+            result.addAll(work.reserved);
+            releaseQuota(work.quotaKey,work.quotaCopies);
+            work=null;
+        }
+        if(unresolvedWork!=null){
+            for(var entry:unresolvedWork.getList("Reserved",Tag.TAG_COMPOUND))result.add(loadStack((CompoundTag)entry,level.registryAccess()));
+            releaseQuota(unresolvedWork.getString("QuotaKey"),unresolvedWork.getInt("QuotaCopies"));
+            unresolvedWork=null;
+        }
+        return result;
+    }
+    private void releaseQuota(String key,int copies){
+        if(!key.isEmpty()&&level!=null&&!level.isClientSide)FakeQuotaData.get(level.getServer()).release(key,copies);
+    }
     @Override public IManagedGridNode getMainNode(){return mainNode;}
     @Override public void saveChanges(){setChanged();}
     @Override public void setRemoved(){mainNode.destroy();super.setRemoved();}
@@ -304,6 +341,7 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
     @Override protected void saveAdditional(CompoundTag tag,HolderLookup.Provider lookup){
         super.saveAdditional(tag,lookup);var list=new ListTag();for(var stack:items)list.add(saveStack(stack,lookup));tag.put("AdaptiveItems",list);
         tag.put("InputFluid",inputFluid.saveOptional(lookup));tag.put("OutputFluid",outputFluid.saveOptional(lookup));
+        tag.put("ResearchDecode",research().save(lookup));
         tag.putBoolean("AutoExport",autoExport);tag.putInt("OutputSides",outputSides);tag.putDouble("StoredAE",stored);
         if(work!=null)tag.put("AdaptiveWork",work.save(lookup));else if(unresolvedWork!=null)tag.put("AdaptiveWork",unresolvedWork.copy());multiplication.save(tag,lookup);mainNode.saveToNBT(tag);
     }
@@ -314,15 +352,18 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
         autoExport=tag.getBoolean("AutoExport");outputSides=tag.getInt("OutputSides")&63;stored=tag.getDouble("StoredAE");if(!Double.isFinite(stored)||stored<0)stored=0;
         work=null;unresolvedWork=null;
         if(tag.contains("AdaptiveWork"))try{work=new Work(tag.getCompound("AdaptiveWork"),lookup);}catch(RuntimeException error){unresolvedWork=tag.getCompound("AdaptiveWork").copy();NativeRecipes.report("saved work",error);}
+        research.load(tag.getCompound("ResearchDecode"),getItem(MACHINE),lookup);
         multiplication.load(tag,lookup);mainNode.loadFromNBT(tag);displayKind=kind().ordinal();
     }
     private final class Work {
         int ticks,duration;double paid,total;boolean boosted=MultiplicationUpgrade.active(AdaptiveCompactFactoryBlockEntity.this);
+        String quotaKey="";int quotaCopies;
         List<ItemStack> reserved=new ArrayList<>(),products=new ArrayList<>();FluidStack reservedFluid=FluidStack.EMPTY,fluid=FluidStack.EMPTY;
         Map<AEKey,Long> lightning=new LinkedHashMap<>(),lightningPaid=new LinkedHashMap<>();
         Work(){}
         Work(CompoundTag tag,HolderLookup.Provider lookup){
             ticks=tag.getInt("Ticks");duration=Math.max(1,tag.getInt("Duration"));paid=tag.getDouble("Paid");total=tag.getDouble("Total");boosted=tag.getBoolean("Boosted");
+            quotaKey=tag.getString("QuotaKey");quotaCopies=Math.max(0,tag.getInt("QuotaCopies"));
             for(var entry:tag.getList("Reserved",Tag.TAG_COMPOUND))reserved.add(loadStack((CompoundTag)entry,lookup));
             for(var entry:tag.getList("Products",Tag.TAG_COMPOUND))products.add(loadStack((CompoundTag)entry,lookup));
             reservedFluid=FluidStack.parseOptional(lookup,tag.getCompound("ReservedFluid"));fluid=FluidStack.parseOptional(lookup,tag.getCompound("Fluid"));
@@ -332,6 +373,7 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
             lightning=new LinkedHashMap<>(lightning);lightningPaid=new LinkedHashMap<>(lightningPaid);
         }
         CompoundTag save(HolderLookup.Provider lookup){var tag=new CompoundTag();tag.putInt("Ticks",ticks);tag.putInt("Duration",duration);tag.putDouble("Paid",paid);tag.putDouble("Total",total);tag.putBoolean("Boosted",boosted);
+            tag.putString("QuotaKey",quotaKey);tag.putInt("QuotaCopies",quotaCopies);
             var r=new ListTag();for(var stack:reserved)r.add(saveStack(stack,lookup));tag.put("Reserved",r);var p=new ListTag();for(var stack:products)p.add(saveStack(stack,lookup));tag.put("Products",p);
             tag.put("ReservedFluid",reservedFluid.saveOptional(lookup));tag.put("Fluid",fluid.saveOptional(lookup));
             tag.put("Lightning",com.appliedmoremachines.factory.FactoryAmounts.save(lightning,lookup));tag.put("LightningPaid",com.appliedmoremachines.factory.FactoryAmounts.save(lightningPaid,lookup));return tag;}

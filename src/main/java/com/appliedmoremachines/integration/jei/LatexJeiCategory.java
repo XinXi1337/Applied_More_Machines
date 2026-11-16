@@ -26,7 +26,7 @@ import net.minecraft.world.level.material.Fluids;
 /** The user's 176x140 inventory-free panel, drawn at its native pixel size. */
 public final class LatexJeiCategory implements IRecipeCategory<LatexJeiRecipe> {
     private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(
-            AppliedMoreMachines.MOD_ID, "textures/gui/ae_latex_extraction_processor_jei.png");
+            AppliedMoreMachines.MOD_ID, "textures/gui/jei/ae_latex_extraction_processor_jei.png");
     private static final IDrawable GRADUATIONS = new IDrawable() {
         @Override public int getWidth() { return 14; }
         @Override public int getHeight() { return 56; }

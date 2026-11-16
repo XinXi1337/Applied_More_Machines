@@ -16,6 +16,12 @@ public final class ClientModEvents {
     private ClientModEvents() {}
 
     @SubscribeEvent
+    public static void bindProtectionClient(net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent event) {
+        com.appliedmoremachines.protection.ProtectionNetwork.bindClient(
+                ContainerProtectionClient::state, ContainerProtectionClient::reply);
+    }
+
+    @SubscribeEvent
     public static void registerGeometryLoaders(ModelEvent.RegisterGeometryLoaders event) {
         event.register(ResourceLocation.fromNamespaceAndPath(AppliedMoreMachines.MOD_ID, "factory_casing"),
                 FactoryCasingModel.LOADER);
@@ -32,6 +38,7 @@ public final class ClientModEvents {
 
     @SubscribeEvent
     public static void registerScreens(RegisterMenuScreensEvent event) {
+        event.register(ModMenus.AE_CONTAINER_PROTECTION.get(), AEContainerProtectionScreen::new);
         event.register(ModMenus.AE_ADAPTIVE_COMPACT_FACTORY.get(), AdaptiveCompactFactoryScreen::new);
         if (ModMenus.AE_INFUSION_PEDESTA != null)
             event.register(ModMenus.AE_INFUSION_PEDESTA.get(), InfusionPedestaScreen::new);

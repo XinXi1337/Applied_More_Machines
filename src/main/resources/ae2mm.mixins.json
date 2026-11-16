@@ -19,12 +19,19 @@
     "MultiplicationMenuAccess",
     "ParallelInscriberDataOutputMixin",
     "VirtueChaosCrystalMixin",
-    "VirtueChaosTileMixin"
+    "VirtueChaosTileMixin",
+    "ProtectionPlayerBreakMixin",
+    "ProtectionContainerDropsMixin",
+    "ProtectionItemSpawnMixin",
+    "ProtectionNetworkStorageAccess",
+    "ProtectionCellAccess",
+    "ProtectionWandNormalBreakMixin"
   ],
   "injectors": {
     "defaultRequire": 1
   },
   "client": [
+    "FakeCoreItemRendererMixin",
     "MultiplicationScreenMixin",
     "MultiplicationAeTooltipMixin",
     "MultiplicationUpgradePanelMixin",

@@ -25,7 +25,7 @@ import net.neoforged.neoforge.fluids.FluidStack;
 /** Uses the user's unscaled 209x167 panel inside the 256x256 atlas. */
 public final class ReactorProcessingJeiCategory implements IRecipeCategory<ReactorProcessingJeiRecipe> {
     private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(
-            AppliedMoreMachines.MOD_ID, "textures/gui/ae_factory_jei.png");
+            AppliedMoreMachines.MOD_ID, "textures/gui/jei/ae_factory_jei.png");
     public static final int INPUT_X = 13, OUTPUT_X = 144, SLOT_Y = 57, SLOT_SPACING = 18;
     private final IDrawable icon;
     private final ITickTimer timer;

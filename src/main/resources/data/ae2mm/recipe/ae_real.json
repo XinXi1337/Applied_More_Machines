@@ -1,0 +1,42 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "ABC",
+    "DEF",
+    "GHI"
+  ],
+  "key": {
+    "A": {
+      "item": "minecraft:red_dye"
+    },
+    "B": {
+      "item": "minecraft:dragon_head"
+    },
+    "C": {
+      "item": "minecraft:blue_dye"
+    },
+    "D": {
+      "item": "minecraft:elytra"
+    },
+    "E": {
+      "item": "ae2mm:ae_perfect_fake"
+    },
+    "F": {
+      "item": "minecraft:dragon_egg"
+    },
+    "G": {
+      "item": "minecraft:heavy_core"
+    },
+    "H": {
+      "item": "minecraft:yellow_dye"
+    },
+    "I": {
+      "item": "minecraft:bedrock"
+    }
+  },
+  "result": {
+    "id": "ae2mm:ae_real",
+    "count": 1
+  }
+}

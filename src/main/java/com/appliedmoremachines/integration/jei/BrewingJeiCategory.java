@@ -18,7 +18,7 @@ import net.minecraft.resources.ResourceLocation;
 /** Display three real bottle slots; the encoding bridge aggregates their amount to three. */
 public final class BrewingJeiCategory implements IRecipeCategory<BrewingRecipes.Entry> {
     private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(
-            AppliedMoreMachines.MOD_ID, "textures/gui/ae_brewing_jei.png");
+            AppliedMoreMachines.MOD_ID, "textures/gui/jei/ae_brewing_jei.png");
     private final IDrawable icon;
     private final ITickTimer timer;
     public BrewingJeiCategory(IGuiHelper gui) {

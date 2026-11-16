@@ -19,6 +19,13 @@ public final class AppliedMoreMachines {
     public static final Logger LOGGER = LogUtils.getLogger();
     public AppliedMoreMachines(IEventBus modEventBus) {
         ModBlocks.register(modEventBus);
+        modEventBus.addListener(com.appliedmoremachines.protection.ProtectionNetwork::register);
+        NeoForge.EVENT_BUS.addListener(com.appliedmoremachines.protection.ProtectionNetwork::tick);
+        NeoForge.EVENT_BUS.addListener(com.appliedmoremachines.protection.ProtectionNetwork::logout);
+        NeoForge.EVENT_BUS.addListener(com.appliedmoremachines.protection.ProtectionNetwork::stopped);
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, com.appliedmoremachines.protection.ProtectionService::leftClick);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, com.appliedmoremachines.protection.ProtectionService::breaking);
+        NeoForge.EVENT_BUS.addListener(com.appliedmoremachines.protection.ProtectionService::stopped);
         if (ModBlocks.BLADE_OF_BENEVOLENCE != null) {
             NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, com.appliedmoremachines.items.VirtueTools::attack);
             NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, com.appliedmoremachines.items.VirtueTools::leftClick);
@@ -53,6 +60,8 @@ public final class AppliedMoreMachines {
     }
 
     private static void registerCapabilities(RegisterCapabilitiesEvent event) {
+        event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST, ModBlockEntities.AE_CONTAINER_PROTECTION.get(), (machine, side) -> machine);
+        event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, ModBlockEntities.AE_CONTAINER_PROTECTION.get(), (machine, side) -> machine.getForgeEnergyStorage());
         event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST,
                 ModBlockEntities.AE_ADAPTIVE_COMPACT_FACTORY.get(), (machine, side) -> machine);
         event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, ModBlockEntities.AE_ADAPTIVE_COMPACT_FACTORY.get(), (machine, side) -> machine.getAutomationInventory(side));

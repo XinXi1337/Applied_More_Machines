@@ -190,5 +190,18 @@
   "item.ae2mm.blade_of_benevolence": "Blade of Benevolence",
   "tooltip.ae2mm.blade_of_benevolence": "Forged from every player's hatred of the Chaos Guardian",
   "item.ae2mm.pickaxe_of_righteousness": "Pickaxe of Righteousness",
-  "tooltip.ae2mm.pickaxe_of_righteousness": "Forged from every player's ingenuity in bypassing the Chaos Crystal"
+  "tooltip.ae2mm.pickaxe_of_righteousness": "Forged from every player's ingenuity in bypassing the Chaos Crystal",
+  "block.ae2mm.ae_container_protection": "AE Container Protection",
+  "gui.ae2mm.container_protection.apply": "Apply",
+  "gui.ae2mm.container_protection.protect": "Protect",
+  "gui.ae2mm.container_protection.threshold": "Container item threshold",
+  "gui.ae2mm.research.decrypt": "Decode",
+  "gui.ae2mm.research.bookmark": "Save",
+  "gui.ae2mm.research.decrypt_hint": "Start decoding the research note",
+  "gui.ae2mm.research.bookmark_hint": "Bookmark the materials in JEI",
+  "gui.ae2mm.fake.cost": "4,000 AE per recipe, base duration: 4 seconds",
+  "item.ae2mm.ae_flawed_fake": "AE Flawed Fake Core",
+  "item.ae2mm.ae_perfect_fake": "AE Perfect Fake Core",
+  "item.ae2mm.ae_real": "AE Real Core",
+  "tooltip.ae2mm.ae_real": "Make the false seem real, and recreate the world."
 }

@@ -62,6 +62,7 @@
       "id": "ae2mm:ae_hidden_backup_power",
       "required": false
     },
-    "ae2mm:ae_adaptive_compact_factory"
+    "ae2mm:ae_adaptive_compact_factory",
+    "ae2mm:ae_container_protection"
   ]
 }

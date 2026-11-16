@@ -43,11 +43,14 @@ public final class FactoryProgressMask {
     }
 
     public void draw(GuiGraphics graphics, int left, int top, float progress) {
+        draw(graphics, left, top, progress, 0xffffffff);
+    }
+    public void draw(GuiGraphics graphics, int left, int top, float progress, int color) {
         if (runs.isEmpty()) return;
         int filled = minX + (int) Math.floor((maxX - minX) * Math.clamp(progress, 0, 1));
         for (Run run : runs) {
             int end = Math.min(run.end(), filled);
-            if (end > run.x()) graphics.fill(left + run.x(), top + run.y(), left + end, top + run.y() + 1, 0xffffffff);
+            if (end > run.x()) graphics.fill(left + run.x(), top + run.y(), left + end, top + run.y() + 1, color);
         }
     }
 }

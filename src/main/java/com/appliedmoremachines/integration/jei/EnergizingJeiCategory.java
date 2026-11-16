@@ -14,7 +14,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 public final class EnergizingJeiCategory implements IRecipeCategory<EnergizingRecipes.Entry> {
- private static final ResourceLocation TEXTURE=ResourceLocation.fromNamespaceAndPath(AppliedMoreMachines.MOD_ID,"textures/gui/ae_energizing_orb_jei.png");
+ private static final ResourceLocation TEXTURE=ResourceLocation.fromNamespaceAndPath(AppliedMoreMachines.MOD_ID,"textures/gui/jei/ae_energizing_orb_jei.png");
  private final IDrawable icon;private final ITickTimer timer;
  public EnergizingJeiCategory(IGuiHelper gui){icon=gui.createDrawableItemLike(ModBlocks.AE_ENERGIZING_ORB.get());timer=gui.createTickTimer(100,100,false);}
  public RecipeType<EnergizingRecipes.Entry> getRecipeType(){return EnergizingJeiPlugin.TYPE;}

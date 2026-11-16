@@ -12,6 +12,7 @@ public final class MachineAvailability {
             Map.entry("ae_enchanting_table", Set.of()),
             Map.entry("ae_fish", Set.of()),
             Map.entry("ae_brewing", Set.of()),
+            Map.entry("ae_container_protection", Set.of()),
             Map.entry("ae_adaptive_compact_factory", Set.of()),
             Map.entry("ae_hidden_backup_power", Set.of("appflux")),
             Map.entry("blade_of_benevolence", Set.of("draconicevolution")),

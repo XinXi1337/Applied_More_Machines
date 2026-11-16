@@ -22,9 +22,9 @@ import net.minecraft.world.item.ItemStack;
 /** Interactive 3D view of the complete AE factory and its aggregated block costs. */
 public final class FactoryJeiRecipeCategory implements IRecipeCategory<FactoryJeiRecipe> {
     private static final ResourceLocation BACKGROUND = ResourceLocation.fromNamespaceAndPath(
-            AppliedMoreMachines.MOD_ID, "textures/gui/ae_factory_jei_1.png");
+            AppliedMoreMachines.MOD_ID, "textures/gui/jei/ae_factory_jei_1.png");
     private static final ResourceLocation MATERIALS = ResourceLocation.fromNamespaceAndPath(
-            AppliedMoreMachines.MOD_ID, "textures/gui/ae_factory_jei_2.png");
+            AppliedMoreMachines.MOD_ID, "textures/gui/jei/ae_factory_jei_2.png");
     private static final int WIDTH = 183;
     private static final int HEIGHT = 126;
     private static final int MATERIAL_X = 116;

@@ -20,7 +20,7 @@ import net.neoforged.neoforge.fluids.FluidStack;
 /** Native-sized inventory-free user panel. Quantities/components come from the processing bridge. */
 public final class DissolutionJeiCategory implements IRecipeCategory<DissolutionRecipes.Entry> {
     private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(
-            AppliedMoreMachines.MOD_ID, "textures/gui/ae_dissolution_chamber_jei.png");
+            AppliedMoreMachines.MOD_ID, "textures/gui/jei/ae_dissolution_chamber_jei.png");
     private static final ResourceLocation GUI = ResourceLocation.fromNamespaceAndPath(
             AppliedMoreMachines.MOD_ID, "textures/gui/ae_dissolution_chamber_gui.png");
     private final IDrawable icon;

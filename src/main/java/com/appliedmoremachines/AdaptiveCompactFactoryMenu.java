@@ -11,22 +11,22 @@ import net.minecraft.world.Container;
 import net.neoforged.neoforge.fluids.*;
 
 public final class AdaptiveCompactFactoryMenu extends AbstractContainerMenu {
-    public static final int MAIN_PAGE=100,CONFIG_PAGE=101;
+    public static final int MAIN_PAGE=100,CONFIG_PAGE=101,DECRYPT=140;
     public final AdaptiveCompactFactoryBlockEntity machine;
     private final ContainerData data;
     private boolean configurationOpen;
     public final int playerStart,playerEnd,hotbarStart,upgradeStart;
     public AdaptiveCompactFactoryMenu(int id,Inventory inventory,AdaptiveCompactFactoryBlockEntity machine){
         super(ModMenus.AE_ADAPTIVE_COMPACT_FACTORY.get(),id);this.machine=machine;
-        data=inventory.player.level().isClientSide?new SimpleContainerData(6):machine.getSettings();addDataSlots(data);
+        data=inventory.player.level().isClientSide?new SimpleContainerData(9):machine.getSettings();addDataSlots(data);
         addSlot(new FactorySlot(machine,AdaptiveCompactFactoryBlockEntity.MACHINE,151,7,null){
             @Override public boolean mayPickup(Player player){return super.mayPickup(player)&&!machineLocked();}
-            @Override public boolean mayPlace(ItemStack stack){return isActive()&&AdaptiveKind.of(stack)!=AdaptiveKind.NONE&&(!machineLocked()||ItemStack.isSameItemSameComponents(getItem(),stack));}
-            @Override public int getMaxStackSize(){return 8;}
-            @Override public int getMaxStackSize(ItemStack stack){return 8;}
+            @Override public boolean mayPlace(ItemStack stack){return isActive()&&AdaptiveCompactFactoryBlockEntity.acceptsMachine(stack)&&(!machineLocked()||ItemStack.isSameItemSameComponents(getItem(),stack));}
+            @Override public int getMaxStackSize(){return hasItem()?AdaptiveCompactFactoryBlockEntity.machineLimit(getItem()):8;}
+            @Override public int getMaxStackSize(ItemStack stack){return AdaptiveCompactFactoryBlockEntity.machineLimit(stack);}
         });
         // Fixed vanilla coordinates, with only the current machine's slots active.
-        for(var kind:AdaptiveKind.values())if(kind!=AdaptiveKind.NONE){
+        for(var kind:AdaptiveKind.values())if(kind!=AdaptiveKind.NONE&&kind.layout()==kind){
             for(int i=0;i<kind.inputs;i++)addSlot(new FactorySlot(machine,i,kind.inputX(i),kind.inputY(i),kind));
             addSlot(new FactorySlot(machine,AdaptiveCompactFactoryBlockEntity.OUTPUT,kind.outputX+1,49,kind){@Override public boolean mayPlace(ItemStack stack){return false;}});
         }
@@ -49,7 +49,7 @@ public final class AdaptiveCompactFactoryMenu extends AbstractContainerMenu {
     private class FactorySlot extends Slot{
         private final AdaptiveKind variant;
         FactorySlot(Container container,int index,int x,int y,AdaptiveKind variant){super(container,index,x,y);this.variant=variant;}
-        @Override public boolean isActive(){return !configurationOpen&&(variant==null||kind()==variant);}
+        @Override public boolean isActive(){return !configurationOpen&&(variant==null||kind().layout()==variant);}
         @Override public boolean mayPickup(Player player){return isActive();}
         @Override public boolean mayPlace(ItemStack stack){return isActive()&&super.mayPlace(stack);}
         @Override public int getMaxStackSize(){return container==machine?131072:64;}
@@ -63,6 +63,12 @@ public final class AdaptiveCompactFactoryMenu extends AbstractContainerMenu {
         }
     }
     public AdaptiveKind kind(){return machine.kind();}
+    public boolean researchMode(){return machine.research().valid();}
+    public int researchTicks(){return Math.clamp(data.get(6),0,ResearchNoteDecoder.DURATION);}
+    public boolean researchRunning(){return data.get(7)!=0;}
+    public boolean canDecrypt(){return researchMode()&&!researchRunning()&&researchTicks()<ResearchNoteDecoder.DURATION&&data.get(8)!=0;}
+    public boolean researchComplete(){return researchMode()&&researchTicks()==ResearchNoteDecoder.DURATION;}
+    public List<ItemStack> researchMaterials(){return machine.research().revealed(researchTicks());}
     public boolean machineLocked(){return data.get(4)!=0;}
     public boolean autoExport(){return data.get(0)!=0;}
     public boolean isOutputSideEnabled(InfusionOutputSide side){return (data.get(1)&side.mask())!=0;}
@@ -78,7 +84,9 @@ public final class AdaptiveCompactFactoryMenu extends AbstractContainerMenu {
         if(id==MAIN_PAGE||id==CONFIG_PAGE){if(id==CONFIG_PAGE&&!autoExport())return false;configurationOpen=id==CONFIG_PAGE;}
         else if(id==0){data.set(0,autoExport()?0:1);if(!autoExport())configurationOpen=false;}
         else if(id>=1&&id<=6){if(!configurationOpen||!autoExport())return false;data.set(1,data.get(1)^InfusionOutputSide.fromButtonId(id).mask());}
-        else if(id==120){
+        else if(id==DECRYPT){
+            if(configurationOpen||!getCarried().isEmpty()||!machine.startResearch())return false;
+        }else if(id==120){
             if(configurationOpen||capacity()==0||getCarried().isEmpty())return false;
             var one=getCarried().copyWithCount(1);
             var action=FluidUtil.tryEmptyContainer(one,machine.getGuiTank(),Integer.MAX_VALUE,player,true);
@@ -98,7 +106,7 @@ public final class AdaptiveCompactFactoryMenu extends AbstractContainerMenu {
         Slot slot=slots.get(index);if(!slot.isActive()||!slot.hasItem()||!slot.mayPickup(player))return ItemStack.EMPTY;
         var stack=slot.getItem();var before=stack.copy();
         if(index<playerStart||index>=playerEnd)AltarTransfers.move(stack,slots.subList(playerStart,playerEnd).reversed());
-        else if(AdaptiveKind.of(stack)!=AdaptiveKind.NONE)AltarTransfers.move(stack,List.of(slots.getFirst()));
+        else if(AdaptiveCompactFactoryBlockEntity.acceptsMachine(stack))AltarTransfers.move(stack,List.of(slots.getFirst()));
         else if(AdaptiveCompactFactoryBlockEntity.card(stack)>0)AltarTransfers.move(stack,slots.subList(upgradeStart,upgradeStart+4));
         else if(AdaptiveCompactFactoryBlockEntity.matrix(stack)&&kind()==AdaptiveKind.OVERLOAD)AltarTransfers.move(stack,List.of(slots.get(playerStart-1)));
         else if(!AltarTransfers.move(stack,slots.subList(1,playerStart-1)))AltarTransfers.move(stack,index<hotbarStart?slots.subList(hotbarStart,playerEnd):slots.subList(playerStart,hotbarStart));

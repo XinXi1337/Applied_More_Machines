@@ -1,6 +1,9 @@
 package com.appliedmoremachines.client;
 
 import appeng.client.gui.Icon;
+import appeng.client.gui.widgets.AE2Button;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.world.item.ItemStack;
 import appeng.core.localization.ButtonToolTips;
 import appeng.items.tools.GuideItem;
 import com.appliedmoremachines.*;
@@ -32,6 +35,10 @@ public final class AdaptiveCompactFactoryScreen extends AbstractContainerScreen<
     private final List<AltarIconButton> icons = new ArrayList<>();
     private final List<Button> controls = new ArrayList<>();
     private AltarIconButton configuration;
+    private AE2Button decrypt, bookmark;
+    private FactoryProgressMask researchProgress;
+    private static final ResourceLocation RESEARCH_GHOST = ResourceLocation.fromNamespaceAndPath(AppliedMoreMachines.MOD_ID, "textures/gui/jei/ae_factory_jei.png");
+    public static final int RESEARCH_X=14, RESEARCH_Y=19, RESEARCH_SPACING=18;
     private boolean configurationOpen, controlPress;
     public AdaptiveCompactFactoryScreen(AdaptiveCompactFactoryMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title); imageWidth = MAIN_WIDTH; imageHeight = MAIN_HEIGHT;
@@ -45,7 +52,7 @@ public final class AdaptiveCompactFactoryScreen extends AbstractContainerScreen<
     @Override protected void init() {
         imageWidth = configurationOpen ? CONFIG_WIDTH : MAIN_WIDTH;
         imageHeight = configurationOpen ? CONFIG_HEIGHT : MAIN_HEIGHT;
-        super.init(); icons.clear(); controls.clear(); configuration = null;
+        super.init(); icons.clear(); controls.clear(); configuration = null; decrypt = bookmark = null;
         menu.setConfigurationOpen(configurationOpen);
         if (configurationOpen) {
             icon(CONFIG_WIDTH - 24, 6, () -> Component.translatable("gui.ae2mm.return"), b -> changePage(false), () -> false, null, GuiIconSprites.RETURN);
@@ -62,6 +69,15 @@ public final class AdaptiveCompactFactoryScreen extends AbstractContainerScreen<
             icon(-20, 24, () -> ButtonToolTips.AutoExport.text(), b -> send(0), menu::autoExport,
                     () -> menu.autoExport() ? Icon.AUTO_EXPORT_ON : Icon.AUTO_EXPORT_OFF, null);
             configuration = icon(-20, 44, () -> Component.translatable("gui.ae2mm.output_configuration"), b -> changePage(true), () -> false, null, GuiIconSprites.DIRECTION);
+            decrypt = addRenderableWidget(new AE2Button(leftPos+76, topPos+73, 34, 18,
+                    Component.translatable("gui.ae2mm.research.decrypt"), b -> send(AdaptiveCompactFactoryMenu.DECRYPT)));
+            bookmark = addRenderableWidget(new AE2Button(leftPos+116, topPos+73, 34, 18,
+                    Component.translatable("gui.ae2mm.research.bookmark"), b -> {
+                        if(menu.researchComplete()&&menu.getCarried().isEmpty())ResearchJeiBridge.bookmark(menu.researchMaterials());
+                    }));
+            decrypt.setTooltip(Tooltip.create(Component.translatable("gui.ae2mm.research.decrypt_hint")));
+            bookmark.setTooltip(Tooltip.create(Component.translatable("gui.ae2mm.research.bookmark_hint")));
+            controls.add(decrypt); controls.add(bookmark);
 
         }
         updateConfiguration();
@@ -89,6 +105,11 @@ public final class AdaptiveCompactFactoryScreen extends AbstractContainerScreen<
     private void updateConfiguration() {
         if (configurationOpen && !menu.autoExport()) changePage(false);
         if (configuration != null) { configuration.visible = menu.autoExport(); configuration.active = menu.autoExport(); }
+        if (decrypt != null) {
+            decrypt.visible=bookmark.visible=menu.researchMode();
+            decrypt.active=menu.canDecrypt()&&menu.getCarried().isEmpty();
+            bookmark.active=menu.researchComplete()&&menu.getCarried().isEmpty()&&ResearchJeiBridge.available();
+        }
     }
     @Override protected void renderBg(GuiGraphics g, float tick, int mx, int my) {
         if (configurationOpen) {
@@ -96,6 +117,7 @@ public final class AdaptiveCompactFactoryScreen extends AbstractContainerScreen<
             return;
         }
         g.blit(texture(), leftPos, topPos, 0, 0, imageWidth, imageHeight, 256, 256);
+        if(menu.researchMode())drawResearch(g);
         if (menu.kind().fluidCapacity > 0) drawFluid(g, 0, menu.kind().tankX(0), 32, 14, 50);
         if (menu.kind().outputFluid()) drawFluid(g, 1, menu.kind().tankX(1), 32, 14, 50);
         int progress = (int) (24 * menu.progress());
@@ -108,6 +130,31 @@ public final class AdaptiveCompactFactoryScreen extends AbstractContainerScreen<
             if (!menu.getSlot(menu.upgradeStart + i).hasItem())
                 Icon.BACKGROUND_UPGRADE.getBlitter().dest(x, y).blit(g);
         }
+    }
+    @Override protected void renderSlot(GuiGraphics graphics, net.minecraft.world.inventory.Slot slot) {
+        if (slot == menu.slots.getFirst() && com.appliedmoremachines.items.FakeCoreItem.isCore(slot.getItem())) {
+            FakeCoreAppearance.inFactorySlot(() -> super.renderSlot(graphics, slot));
+        } else super.renderSlot(graphics, slot);
+    }
+    private void drawResearch(GuiGraphics g) {
+        var materials=menu.researchMaterials();
+        for(int i=0;i<materials.size();i++)g.renderItem(materials.get(i),leftPos+RESEARCH_X+i%3*RESEARCH_SPACING,topPos+RESEARCH_Y+i/3*RESEARCH_SPACING);
+        if(researchProgress==null)researchProgress=new FactoryProgressMask(RESEARCH_GHOST,80,65,48,36);
+        researchProgress.draw(g,leftPos+2,topPos-37,1,0xff989bad);
+        researchProgress.draw(g,leftPos+2,topPos-37,menu.researchTicks()/120F);
+    }
+    public int researchIndexAt(double mouseX,double mouseY) {
+        if(configurationOpen||!menu.researchMode()||!menu.getCarried().isEmpty())return -1;
+        var materials=menu.researchMaterials();
+        for(int i=0;i<materials.size();i++) {
+            double x=leftPos+RESEARCH_X+i%3*RESEARCH_SPACING,y=topPos+RESEARCH_Y+i/3*RESEARCH_SPACING;
+            if(mouseX>=x&&mouseX<x+16&&mouseY>=y&&mouseY<y+16)return i;
+        }
+        return -1;
+    }
+    public ItemStack researchIngredientAt(double mouseX,double mouseY) {
+        int index=researchIndexAt(mouseX,mouseY);
+        return index<0?ItemStack.EMPTY:menu.researchMaterials().get(index);
     }
     private void panel(GuiGraphics g, int x, int y, int w, int h) {
         g.fill(x, y, x + w, y + h, BORDER); g.fill(x + 1, y + 1, x + w - 1, y + h - 1, LIGHT);
@@ -175,6 +222,8 @@ public final class AdaptiveCompactFactoryScreen extends AbstractContainerScreen<
     @Override public void render(GuiGraphics g, int mx, int my, float tick) {
         updateConfiguration(); super.render(g, mx, my, tick); renderTooltip(g, mx, my);
         if (configurationOpen) return;
+        var material=researchIngredientAt(mx,my);
+        if(!material.isEmpty())g.renderTooltip(font,getTooltipFromContainerItem(material),material.getTooltipImage(),material,mx,my);
         // JEI owns the progress-area tooltip; drawing another here overlays its recipe hint.
         for (int tank = 0; tank < 2; tank++) if (tankHover(tank, mx, my)) {
             FluidStack stack = fluid(tank);

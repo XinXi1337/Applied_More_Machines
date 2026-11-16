@@ -1,0 +1,126 @@
+package com.appliedmoremachines.adaptive;
+
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.*;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.fluids.FluidStack;
+
+/** The user's fixed, shapeless counterfeiting catalogue, quantities may span input slots. */
+public final class FakeRecipes {
+    public static final int ENERGY = 4000;
+    public record Entry(ResourceLocation id, FakeTier tier, List<ItemStack> inputs, ItemStack output,
+            FluidStack fluidInput, FluidStack fluidOutput) {
+        public Entry {
+            inputs = inputs.stream().map(ItemStack::copy).toList(); output = output.copy();
+            fluidInput = fluidInput.copy(); fluidOutput = fluidOutput.copy();
+        }
+        public Entry(ResourceLocation id, FakeTier tier, List<ItemStack> inputs, ItemStack output) {
+            this(id, tier, inputs, output, FluidStack.EMPTY, FluidStack.EMPTY);
+        }
+        @Override public List<ItemStack> inputs() { return inputs.stream().map(ItemStack::copy).toList(); }
+        @Override public ItemStack output() { return output.copy(); }
+        @Override public FluidStack fluidInput() { return fluidInput.copy(); }
+        @Override public FluidStack fluidOutput() { return fluidOutput.copy(); }
+        public List<ItemStack> displayInputs() {
+            if (output.is(Items.BEDROCK)) {
+                var grid = new ArrayList<ItemStack>();
+                for (int i = 0; i < 9; i++) grid.add(s(i == 4 ? Items.DEEPSLATE : Items.STONE, 512));
+                return List.copyOf(grid);
+            }
+            return inputs.stream().map(ItemStack::copy).toList();
+        }
+        public NativeRecipes.Entry nativeEntry() {
+            return new NativeRecipes.Entry(id, this,
+                    inputs.stream().map(s -> new NativeRecipes.Need(stack -> stack.is(s.getItem())
+                            && (!s.has(DataComponents.POTION_CONTENTS) || java.util.Objects.equals(
+                                    s.get(DataComponents.POTION_CONTENTS), stack.get(DataComponents.POTION_CONTENTS))), s.getCount())).toList(),
+                    f -> FluidStack.isSameFluidSameComponents(f, fluidInput), fluidInput.getAmount(),
+                    output.isEmpty() ? List.of() : List.of(output.copy()), fluidOutput.copy(), ENERGY, 0, null);
+        }
+    }
+    private static final class Catalog {
+        private static final List<Entry> ALL = create();
+    }
+    public static List<Entry> all() { return Catalog.ALL; }
+    public static List<Entry> available(FakeTier tier) { return all().stream().filter(r -> tier.supports(r.tier())).toList(); }
+    public static List<NativeRecipes.Entry> nativeEntries(FakeTier tier) {
+        // Prefer the fuller recipe before a single-dye recipe can consume its ingredients.
+        return available(tier).stream().sorted(java.util.Comparator
+                .<Entry>comparingInt(r -> r.inputs.size()).reversed()
+                .thenComparing(java.util.Comparator.<Entry>comparingInt(
+                        r -> r.inputs.stream().mapToInt(ItemStack::getCount).sum()).reversed()))
+                .map(Entry::nativeEntry).toList();
+    }
+    private static ItemStack s(Item item, int count) { return new ItemStack(item, count); }
+    private static ItemStack ponder() {
+        return InstrumentItem.create(Items.GOAT_HORN, BuiltInRegistries.INSTRUMENT.getHolderOrThrow(Instruments.PONDER_GOAT_HORN));
+    }
+    private static ItemStack water() { return PotionContents.createItemStack(Items.POTION, Potions.WATER); }
+    private static void add(List<Entry> list, FakeTier tier, String path, ItemStack output, ItemStack... inputs) {
+        list.add(new Entry(ResourceLocation.fromNamespaceAndPath("ae2mm", "fake/" + path), tier, List.of(inputs), output));
+    }
+    private static List<Entry> create() {
+        var certusId = ResourceLocation.parse("ae2:certus_quartz_crystal");
+        if (!BuiltInRegistries.ITEM.containsKey(certusId)) throw new IllegalStateException("Missing required AE2 certus crystal");
+        var certus = BuiltInRegistries.ITEM.get(certusId);
+        var result = new ArrayList<Entry>();
+        add(result, FakeTier.FLAWED, "clay_from_1", s(Items.CLAY, 8), s(Items.DIRT, 8), s(Items.SUGAR, 1));
+        add(result, FakeTier.FLAWED, "clay_from_2", s(Items.CLAY, 64), s(Items.DIRT, 64), s(Items.SLIME_BALL, 1));
+        add(result, FakeTier.FLAWED, "gravel_from_3", s(Items.GRAVEL, 64), s(Items.COBBLESTONE, 64), s(Items.GRAY_DYE, 8));
+        add(result, FakeTier.FLAWED, "sand_from_4", s(Items.SAND, 64), s(Items.GRAVEL, 64), s(Items.YELLOW_DYE, 8));
+        add(result, FakeTier.FLAWED, "dirt_from_5", s(Items.DIRT, 64), s(Items.GRAVEL, 64), s(Items.BROWN_DYE, 8));
+        add(result, FakeTier.FLAWED, "slime_ball_from_6", s(Items.SLIME_BALL, 16), s(Items.CLAY_BALL, 64), s(Items.LIME_DYE, 8));
+        add(result, FakeTier.FLAWED, "coal_from_7", s(Items.COAL, 8), s(Items.FLINT, 8), s(Items.BLACK_DYE, 8));
+        add(result, FakeTier.PERFECT, "emerald_from_8", s(Items.EMERALD, 1), s(Items.SLIME_BALL, 8), s(Items.LIME_DYE, 8));
+        add(result, FakeTier.FLAWED, "lapis_lazuli_from_9", s(Items.LAPIS_LAZULI, 16), s(Items.BLUE_DYE, 8), s(Items.GREEN_DYE, 8));
+        add(result, FakeTier.PERFECT, "diamond_from_10", s(Items.DIAMOND, 8), s(Items.COAL, 64), s(Items.LIGHT_BLUE_DYE, 8), s(Items.BLUE_DYE, 8));
+        add(result, FakeTier.FLAWED, "quartz_from_11", s(Items.QUARTZ, 16), new ItemStack(certus, 8), s(Items.LIGHT_GRAY_DYE, 8));
+        add(result, FakeTier.PERFECT, "amethyst_shard_from_12", s(Items.AMETHYST_SHARD, 1), s(Items.STICK, 8), s(Items.PURPLE_DYE, 8));
+        add(result, FakeTier.PERFECT, "turtle_scute_from_13", s(Items.TURTLE_SCUTE, 1), s(Items.LIME_DYE, 8));
+        add(result, FakeTier.PERFECT, "armadillo_scute_from_14", s(Items.ARMADILLO_SCUTE, 1), s(Items.BROWN_DYE, 8));
+        add(result, FakeTier.FLAWED, "prismarine_shard_from_15", s(Items.PRISMARINE_SHARD, 8), s(Items.FLINT, 8), s(Items.GLOW_INK_SAC, 8));
+        add(result, FakeTier.FLAWED, "glow_ink_sac_from_16", s(Items.GLOW_INK_SAC, 8), s(Items.INK_SAC, 8), s(Items.GLOWSTONE_DUST, 1));
+        add(result, FakeTier.FLAWED, "ink_sac_from_17", s(Items.INK_SAC, 8), s(Items.LEATHER, 1), s(Items.BLACK_DYE, 8));
+        add(result, FakeTier.FLAWED, "prismarine_crystals_from_18", s(Items.PRISMARINE_CRYSTALS, 8), s(Items.NETHER_WART, 8), s(Items.GLOW_INK_SAC, 8));
+        add(result, FakeTier.FLAWED, "iron_ingot_from_19", s(Items.IRON_INGOT, 8), s(Items.BRICK, 8), s(Items.WHITE_DYE, 8));
+        add(result, FakeTier.FLAWED, "copper_ingot_from_20", s(Items.COPPER_INGOT, 8), s(Items.BRICK, 8), s(Items.BROWN_DYE, 8));
+        add(result, FakeTier.FLAWED, "gold_ingot_from_21", s(Items.GOLD_INGOT, 8), s(Items.BRICK, 8), s(Items.YELLOW_DYE, 8));
+        add(result, FakeTier.PERFECT, "netherite_scrap_from_22", s(Items.NETHERITE_SCRAP, 1), s(Items.FIRE_CHARGE, 1), s(Items.BROWN_DYE, 1), s(Items.NETHER_BRICK, 1));
+        add(result, FakeTier.PERFECT, "netherite_ingot_from_23", s(Items.NETHERITE_INGOT, 1), s(Items.IRON_INGOT, 64), s(Items.BLACK_DYE, 64));
+        add(result, FakeTier.PERFECT, "nautilus_shell_from_24", s(Items.NAUTILUS_SHELL, 1), s(Items.CHEST, 8), s(Items.PUFFERFISH, 1));
+        add(result, FakeTier.PERFECT, "heart_of_the_sea_from_25", s(Items.HEART_OF_THE_SEA, 1), s(Items.CHEST, 8), s(Items.GLOW_INK_SAC, 1));
+        add(result, FakeTier.FLAWED, "blaze_rod_from_26", s(Items.BLAZE_ROD, 1), s(Items.STICK, 8), s(Items.ORANGE_DYE, 8));
+        add(result, FakeTier.PERFECT, "breeze_rod_from_27", s(Items.BREEZE_ROD, 1), s(Items.STICK, 8), s(Items.LIGHT_BLUE_DYE, 8));
+        add(result, FakeTier.PERFECT, "heavy_core_from_28", s(Items.HEAVY_CORE, 1), s(Items.IRON_BLOCK, 512), s(Items.GRAY_DYE, 64));
+        add(result, FakeTier.PERFECT, "nether_star_from_29", s(Items.NETHER_STAR, 1), s(Items.PRISMARINE_SHARD, 64), s(Items.WHITE_DYE, 512));
+        add(result, FakeTier.PERFECT, "shulker_shell_from_30", s(Items.SHULKER_SHELL, 8), s(Items.CHEST, 8), s(Items.PURPLE_DYE, 8));
+        add(result, FakeTier.PERFECT, "echo_shard_from_31", s(Items.ECHO_SHARD, 1), s(Items.AMETHYST_SHARD, 1), s(Items.BLACK_DYE, 8));
+        add(result, FakeTier.PERFECT, "ponder_from_32", ponder(), s(Items.BONE, 8), s(Items.BLACK_DYE, 8));
+        add(result, FakeTier.FLAWED, "leather_from_33", s(Items.LEATHER, 1), s(Items.BROWN_DYE, 1), s(Items.PAPER, 1));
+        add(result, FakeTier.PERFECT, "phantom_membrane_from_34", s(Items.PHANTOM_MEMBRANE, 1), s(Items.LEATHER, 1), s(Items.LIGHT_GRAY_DYE, 1));
+        add(result, FakeTier.PERFECT, "netherite_upgrade_smithing_template_from_35", s(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE, 1), s(Items.NETHERRACK, 1), s(Items.DIAMOND, 1), s(Items.LIGHT_BLUE_STAINED_GLASS_PANE, 1), s(Items.NETHERITE_INGOT, 1));
+        add(result, FakeTier.FLAWED, "rabbit_foot", s(Items.RABBIT_FOOT, 16), s(Items.RABBIT_HIDE, 8), s(Items.LEATHER_BOOTS, 1));
+        add(result, FakeTier.PERFECT, "bedrock", s(Items.BEDROCK, 1), s(Items.DEEPSLATE, 512), s(Items.STONE, 4096));
+        add(result, FakeTier.PERFECT, "ghast_tear", s(Items.GHAST_TEAR, 8), s(Items.NETHER_WART, 8), s(Items.SUGAR, 8));
+        add(result, FakeTier.PERFECT, "dragon_breath", s(Items.DRAGON_BREATH, 1), water(), s(Items.GLOW_INK_SAC, 8));
+        add(result, FakeTier.REAL, "dragon_egg", s(Items.DRAGON_EGG, 1), s(Items.EGG, 1), s(Items.BLACK_DYE, 8));
+        add(result, FakeTier.REAL, "end_portal_frame", s(Items.END_PORTAL_FRAME, 1), s(Items.ENDER_EYE, 1), s(Items.END_STONE, 1), s(Items.ENCHANTING_TABLE, 1));
+        add(result, FakeTier.REAL, "reinforced_deepslate", s(Items.REINFORCED_DEEPSLATE, 1), s(Items.BEDROCK, 1), s(Items.BONE_BLOCK, 1), s(Items.DEEPSLATE, 1));
+        add(result, FakeTier.REAL, "elytra", s(Items.ELYTRA, 1), s(Items.PHANTOM_MEMBRANE, 2), s(Items.STICK, 1));
+        add(result, FakeTier.REAL, "dragon_head", s(Items.DRAGON_HEAD, 1), s(Items.DRAGON_EGG, 1), s(Items.BLACK_DYE, 1), s(Items.BONE_BLOCK, 1));
+        result.add(new Entry(ResourceLocation.parse("ae2mm:fake/lava"), FakeTier.FLAWED,
+                List.of(s(Items.ORANGE_DYE, 1)), ItemStack.EMPTY,
+                new FluidStack(Fluids.WATER, 1000), new FluidStack(Fluids.LAVA, 1000)));
+        add(result, FakeTier.FLAWED, "obsidian", s(Items.OBSIDIAN, 1), s(Items.COBBLESTONE, 1), s(Items.BLACK_DYE, 1));
+        add(result, FakeTier.PERFECT, "crying_obsidian", s(Items.CRYING_OBSIDIAN, 1),
+                s(Items.OBSIDIAN, 1), s(Items.PURPLE_DYE, 1), s(Items.GHAST_TEAR, 1));
+        return List.copyOf(result);
+    }
+    private FakeRecipes() {}
+}

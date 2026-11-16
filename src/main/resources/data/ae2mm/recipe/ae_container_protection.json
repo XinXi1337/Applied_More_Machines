@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SES",
+    "TCT",
+    "SMS"
+  ],
+  "key": {
+    "S": {
+      "item": "ae2:storage_bus"
+    },
+    "E": {
+      "item": "ae2:level_emitter"
+    },
+    "T": {
+      "item": "ae2:fluix_upgrade_smithing_template"
+    },
+    "C": {
+      "item": "minecraft:chest"
+    },
+    "M": {
+      "item": "ae2:controller"
+    }
+  },
+  "result": {
+    "id": "ae2mm:ae_container_protection",
+    "count": 1
+  }
+}
