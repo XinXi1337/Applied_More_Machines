@@ -11,10 +11,10 @@
   ],
   "key": {
     "F": {
-      "item": "ae2:fluix_block"
+      "item": "ae2:quartz_block"
     },
     "S": {
-      "item": "ae2:sky_stone_block"
+      "item": "ae2mm:ae_factory_casing"
     },
     "C": {
       "item": "ae2:pattern_provider"

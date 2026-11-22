@@ -14,6 +14,7 @@ import net.neoforged.neoforge.fluids.FluidStack;
 /** The user's fixed, shapeless counterfeiting catalogue, quantities may span input slots. */
 public final class FakeRecipes {
     public static final int ENERGY = 4000;
+    private static final String PATH_PREFIX = "fake/";
     public record Entry(ResourceLocation id, FakeTier tier, List<ItemStack> inputs, ItemStack output,
             FluidStack fluidInput, FluidStack fluidOutput) {
         public Entry {
@@ -34,10 +35,10 @@ public final class FakeRecipes {
                 return List.copyOf(grid);
             }
             return switch (id.getPath()) {
-                case "matter_ball_nugget" -> ring(Items.IRON_NUGGET, Items.WHITE_DYE);
-                case "matter_ball_ingot" -> ring(Items.IRON_INGOT, Items.WHITE_DYE);
-                case "matter_ball_block" -> ring(Items.IRON_BLOCK, Items.WHITE_DYE);
-                case "singularity" -> ring(item("ae2:fluix_pearl"), item("ae2:matter_ball"));
+                case PATH_PREFIX + "matter_ball_nugget" -> ring(Items.IRON_NUGGET, Items.WHITE_DYE);
+                case PATH_PREFIX + "matter_ball_ingot" -> ring(Items.IRON_INGOT, Items.WHITE_DYE);
+                case PATH_PREFIX + "matter_ball_block" -> ring(Items.IRON_BLOCK, Items.WHITE_DYE);
+                case PATH_PREFIX + "singularity" -> ring(item("ae2:fluix_pearl"), item("ae2:matter_ball"));
                 default -> inputs.stream().map(ItemStack::copy).toList();
             };
         }
@@ -85,7 +86,7 @@ public final class FakeRecipes {
     }
     private static ItemStack water() { return PotionContents.createItemStack(Items.POTION, Potions.WATER); }
     private static void add(List<Entry> list, FakeTier tier, String path, ItemStack output, ItemStack... inputs) {
-        list.add(new Entry(ResourceLocation.fromNamespaceAndPath("ae2mm", "fake/" + path), tier, List.of(inputs), output));
+        list.add(new Entry(ResourceLocation.fromNamespaceAndPath("ae2mm", PATH_PREFIX + path), tier, List.of(inputs), output));
     }
     private static List<Entry> create() {
         var certusId = ResourceLocation.parse("ae2:certus_quartz_crystal");

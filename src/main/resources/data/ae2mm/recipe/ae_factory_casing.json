@@ -8,10 +8,10 @@
   ],
   "key": {
     "F": {
-      "item": "ae2:fluix_block"
+      "item": "ae2:quartz_block"
     },
     "S": {
-      "item": "ae2:sky_stone_block"
+      "item": "ae2:quartz_glass"
     },
     "C": {
       "item": "mekanism:block_steel"

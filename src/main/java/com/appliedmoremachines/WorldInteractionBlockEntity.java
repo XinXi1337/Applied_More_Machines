@@ -46,6 +46,7 @@ import static com.appliedmoremachines.world.WorldInteractionItems.*;
 
 public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
         implements IGridConnectedBlockEntity, IAEPowerStorage, WorldlyContainer {
+    private static final int FLUX_EFFECT_COOLDOWN_TICKS = 80;
     private NonNullList<ItemStack> items = NonNullList.withSize(SIZE, ItemStack.EMPTY);
     private java.util.List<ItemStack> pending = new java.util.ArrayList<>(), reserved = new java.util.ArrayList<>();
     private com.appliedmoremachines.world.WorldRecipes.Kind kind;
@@ -356,9 +357,13 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
             }
         }
         for (int i = 0; i < after.size(); i++) items.set(OUTPUT + i, after.get(i));
-        completedAt = level.getGameTime();
-        lastEffect = kind;
-        playCompletionSound();
+        long now = level.getGameTime();
+        if (kind != Kind.FLUX || now >= fluxReadyAt) {
+            completedAt = now;
+            lastEffect = kind;
+            if (kind == Kind.FLUX) fluxReadyAt = now + FLUX_EFFECT_COOLDOWN_TICKS;
+            playCompletionSound();
+        }
         reserved.clear(); pending.clear(); kind = null; beeEgg = ItemStack.EMPTY;
         duration = ticks = 0; fireToolSlot = -1; animating = false; syncDisplay();
     }
