@@ -17,7 +17,7 @@ public record CoreRecipe(ResourceLocation id, Ingredient catalyst, int catalystC
         long energyFE, List<Part> parts, ResultFactory factory) {
     public CoreRecipe { parts = List.copyOf(parts); }
     public record Part(Ingredient ingredient, int count, boolean consume) {}
-    public record Plan(ItemStack result, List<ItemStack> materialsAfter) {}
+    public record Plan(ItemStack result, List<ItemStack> materialsAfter, ItemStack centerAfter) {}
     @FunctionalInterface public interface ResultFactory {
         ItemStack assemble(Level level, HolderLookup.Provider registries, ItemStack center, List<ItemStack> materials, int tier);
     }
@@ -113,10 +113,8 @@ public record CoreRecipe(ResourceLocation id, Ingredient catalyst, int catalystC
                 if (!returnRemainder(after, center.copyWithCount(1).getCraftingRemainingItem(), unlocked)) return null;
             }
         }
-        // The shared center becomes the product. Reserve space for unused catalyst first.
-        ItemStack surplus = center.copyWithCount(center.getCount() - catalystCount);
-        if (!surplus.isEmpty() && !returnRemainder(after, surplus, unlocked)) return null;
-        return new Plan(result.copy(), List.copyOf(after));
+        ItemStack centerAfter = center.copyWithCount(center.getCount() - catalystCount);
+        return new Plan(result.copy(), List.copyOf(after), centerAfter);
     }
 
     /** Resolve an automatic batch, not the first globally known catalyst (which may be another recipe's material). */

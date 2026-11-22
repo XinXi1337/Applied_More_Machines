@@ -1,5 +1,7 @@
 package com.appliedmoremachines;
 
+import com.appliedmoremachines.automation.BulkItemExport;
+
 import com.appliedmoremachines.production.*;
 
 import appeng.api.config.*;
@@ -232,7 +234,7 @@ public final class LatexExtractionProcessorBlockEntity extends BaseContainerBloc
             if (enabled(RUBBER_OUTPUT, direction) && !output().isEmpty()) {
                 var target = level.getCapability(Capabilities.ItemHandler.BLOCK, pos, direction.getOpposite());
                 if (target != null) {
-                    ItemStack rest = ItemHandlerHelper.insertItemStacked(target, output().copy(), false);
+                    ItemStack rest = BulkItemExport.insert(target, output());
                     if (rest.getCount() < output().getCount()) setItem(1, rest);
                 }
             }

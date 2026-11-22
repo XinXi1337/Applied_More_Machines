@@ -2,7 +2,7 @@
   "parent": "minecraft:block/block",
   "textures": {
     "particle": "ae2:block/generics/side",
-    "atlas": "ae2mm:block/ae_enchanting_table_body"
+    "atlas": "ae2mm:block/ae_amm/ae_enchanting_table_body"
   },
   "elements": [
     {

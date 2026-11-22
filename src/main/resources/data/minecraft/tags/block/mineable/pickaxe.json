@@ -1,6 +1,8 @@
 {
   "replace": false,
   "values": [
+    "ae2mm:ae_world_interaction_machine",
+    {"id":"ae2mm:ae_salvaging_table","required":false},
     {
       "id": "ae2mm:ae_infusion_pedesta",
       "required": false
@@ -63,6 +65,10 @@
       "required": false
     },
     "ae2mm:ae_adaptive_compact_factory",
-    "ae2mm:ae_container_protection"
+    "ae2mm:ae_container_protection",
+    {
+      "id": "ae2mm:ae_time_crystal_grower",
+      "required": false
+    }
   ]
 }

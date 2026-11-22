@@ -18,7 +18,9 @@ Install this core in the upper-right slot of the [AE Adaptive Compact Factory](a
 
 Each core provides **256,000 AE** of energy capacity and **one parallel operation**. Up to eight cores fit in one factory, providing **2,048,000 AE and eight parallel operations**.
 
-Unlocks 21 flawed-tier recipes for clay, gravel, sand, basic mineral products, prismarine materials, lava, obsidian, blaze rods, leather, rabbit's feet and more. Each recipe copy takes four seconds before upgrades and costs 4,000 AE. Check JEI for exact ingredients and yields.
+Unlocks 22 flawed-tier recipes for clay, gravel, sand, basic mineral products, prismarine materials, lava, obsidian, blaze rods, leather, rabbit's feet, matter balls and more. Each recipe copy takes four seconds before upgrades and costs 4,000 AE. Check JEI for exact ingredients and yields.
+
+The matter-ball recipe converts **eight White Dyes and one Iron Nugget into one Matter Ball**.
 
 The lava recipe converts **1 B of water (1,000 mB) and one Orange Dye into 1 B of lava (1,000 mB)**. Put water in the left input tank. Lava enters the right output tank.
 

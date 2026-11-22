@@ -35,7 +35,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.ItemHandlerHelper;
+import com.appliedmoremachines.automation.BulkItemExport;
 
 public final class AEFishBlockEntity extends BaseContainerBlockEntity implements IGridConnectedBlockEntity, IAEPowerStorage, WorldlyContainer, MultiplicationHost {
     private final MultiplicationUpgrade multiplicationUpgrade = new MultiplicationUpgrade(this);
@@ -152,7 +152,7 @@ public final class AEFishBlockEntity extends BaseContainerBlockEntity implements
                 for (int slot = 0; slot < OUTPUT_COUNT; slot++) {
                     ItemStack stack = getItem(slot);
                     if (stack.isEmpty()) continue;
-                    ItemStack rest = ItemHandlerHelper.insertItemStacked(target, stack.copy(), false);
+                    ItemStack rest = BulkItemExport.insert(target, stack);
                     if (rest.getCount() < stack.getCount()) setItem(slot, rest);
                 }
             }

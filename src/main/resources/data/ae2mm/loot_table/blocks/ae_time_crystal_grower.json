@@ -1,0 +1,11 @@
+{
+  "neoforge:conditions": [{ "type": "neoforge:mod_loaded", "modid": "justdirethings" }],
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [{ "type": "minecraft:item", "name": "ae2mm:ae_time_crystal_grower" }],
+      "conditions": [{ "condition": "minecraft:survives_explosion" }]
+    }
+  ]
+}

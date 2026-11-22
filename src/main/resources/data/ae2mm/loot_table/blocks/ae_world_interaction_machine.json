@@ -1,0 +1,28 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "ae2mm:ae_world_interaction_machine",
+          "functions": [
+            {
+              "function": "minecraft:copy_state",
+              "block": "ae2mm:ae_world_interaction_machine",
+              "properties": [
+                "rod"
+              ]
+            }
+          ]
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ]
+    }
+  ]
+}

@@ -80,6 +80,19 @@ public final class ModBlocks {
     public static final DeferredItem<BlockItem> AE_FLUID_LASER_BASE_ITEM =
             registerMachineItem(AE_FLUID_LASER_BASE);
 
+    public static final DeferredBlock<SalvagingTableBlock> AE_SALVAGING_TABLE = registerMachine(
+            SalvagingTableBlock.ID,
+            () -> new SalvagingTableBlock(BlockBehaviour.Properties.of().strength(3.5F).sound(SoundType.METAL).noOcclusion()));
+    public static final DeferredItem<BlockItem> AE_SALVAGING_TABLE_ITEM = registerMachineItem(AE_SALVAGING_TABLE);
+    public static final DeferredBlock<TimeCrystalGrowerBlock> AE_TIME_CRYSTAL_GROWER = registerMachine(
+            com.appliedmoremachines.grower.TimeCrystalGrowerItems.ID,
+            () -> new TimeCrystalGrowerBlock(BlockBehaviour.Properties.of().strength(3.5F).sound(SoundType.METAL).noOcclusion()));
+    public static final DeferredItem<BlockItem> AE_TIME_CRYSTAL_GROWER_ITEM = registerMachineItem(AE_TIME_CRYSTAL_GROWER);
+    public static final DeferredBlock<WorldInteractionBlock> AE_WORLD_INTERACTION_MACHINE = registerMachine(
+            com.appliedmoremachines.world.WorldInteractionItems.ID,
+            () -> new WorldInteractionBlock(BlockBehaviour.Properties.of().strength(-1F, 3_600_000F).sound(SoundType.METAL).noOcclusion().pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK).lightLevel(state -> state.getValue(WorldInteractionBlock.LAMP) == WorldInteractionBlock.Lamp.GREEN ? 8 : 0)));
+    public static final DeferredItem<BlockItem> AE_WORLD_INTERACTION_MACHINE_ITEM = ITEMS.register("ae_world_interaction_machine", () -> new WorldInteractionBlock.MachineItem(AE_WORLD_INTERACTION_MACHINE.get()));
+
     public static final DeferredBlock<Block> AE_REACTORS_SHELL =
             registerMachine(
                     "ae_reactors_shell",
@@ -190,6 +203,9 @@ public final class ModBlocks {
             if (AE_LATEX_EXTRACTION_PROCESSOR_ITEM != null) event.accept(AE_LATEX_EXTRACTION_PROCESSOR_ITEM.get());
             if (AE_DISSOLUTION_CHAMBER_FRONT_ITEM != null) event.accept(AE_DISSOLUTION_CHAMBER_FRONT_ITEM.get());
             if (AE_FLUID_LASER_BASE_ITEM != null) event.accept(AE_FLUID_LASER_BASE_ITEM.get());
+            if (AE_SALVAGING_TABLE_ITEM != null) event.accept(AE_SALVAGING_TABLE_ITEM.get());
+            event.accept(AE_WORLD_INTERACTION_MACHINE_ITEM.get());
+            if (AE_TIME_CRYSTAL_GROWER_ITEM != null) event.accept(AE_TIME_CRYSTAL_GROWER_ITEM.get());
             if (AE_REACTORS_SHELL_ITEM != null) event.accept(AE_REACTORS_SHELL_ITEM.get());
             if (AE_REACTORS_FUELROD_ITEM != null) event.accept(AE_REACTORS_FUELROD_ITEM.get());
             if (AE_REACTORS_PATTERN_ITEM != null) event.accept(AE_REACTORS_PATTERN_ITEM.get());

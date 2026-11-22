@@ -32,7 +32,7 @@ Inputs accept insertion from every face and reject pipe extraction. Outputs reje
 
 Right-click the input tank with a filled bucket on the cursor to pour it in. Shift-right-click either tank with an empty cursor to send its contents to ME. Any amount the network cannot accept is immediately destroyed.
 
-Materials, products, fluids, a matrix, pending products or an active batch lock machine removal. Automation cannot access the machine or matrix slots. Breaking drops real items, cards, matrices, pending items and reserved input items in native stack sizes. Fluids are destroyed.
+The native machine can be removed manually while contents remain. Before removal, the server checks that the network can receive all materials, products, pending products and fluids. If the network is full, removal is refused. The Lightning Collapse Matrix goes to the player's inventory first and only its remainder uses the network. Speed Cards and Multiplication Cards stay installed. Automation cannot access the machine or matrix slots. Breaking still drops real items, cards, matrices, pending items and reserved input items in native stack sizes. Fluids are destroyed.
 
 The front uses Simplified Chinese only for zh_cn and English for every other locale. Long text scrolls. Status priority is offline, blockage, energy shortage, running, residue, installed machine/standby. The lower pattern breathes only with an active network channel.
 
@@ -42,13 +42,15 @@ The upper-right slot also accepts the following cores, switching to the Reaction
 
 | Core | Capacity per core | Parallel operations per core | Available recipes | World-save limit per recipe |
 | --- | --- | --- | --- | --- |
-| [AE Flawed Fake Core](ae_flawed_fake.md) | 256,000 AE | 1 | 21 | 1,024 copies |
-| [AE Perfect Fake Core](ae_perfect_fake.md) | 512,000 AE | 2 | 42 | 8,192 copies |
-| [AE Real Core](ae_real.md) | 1,000,000 AE | 8 | 47 | Unlimited |
+| [AE Flawed Fake Core](ae_flawed_fake.md) | 256,000 AE | 1 | 22 | 1,024 copies |
+| [AE Perfect Fake Core](ae_perfect_fake.md) | 512,000 AE | 2 | 45 | 8,192 copies |
+| [AE Real Core](ae_real.md) | 1,000,000 AE | 8 | 51 | Unlimited |
 
 Core processing requires an active channel and power. Each recipe copy costs 4,000 AE and has a four-second base duration. The four speed upgrade slots follow the rules above, without reducing energy per copy. Parallel copies process together, and batches shrink when inputs or output space are limited.
 
 All nine input slots use shapeless matching, with quantities summed across slots. In core mode, each item slot holds 512 times the installed core count, instead of the ordinary machine capacity rule. Click the central AE progress area to open recipes for the installed tier in JEI.
+
+For fake-core processing, placing a recipe output in the product slot selects that recipe. Extra unrelated items in the nine material slots are ignored when the selected recipe can take one complete copy. Completed products are inserted into the AE network directly, while the selector remains a normal item stack.
 
 Both fluid tanks hold 16,000 mB times the installed core count. The flawed-tier water-to-lava recipe uses 1,000 mB water and one Orange Dye per 1,000 mB lava, and is also available to higher tiers. Fluids use the existing input and output tank controls. Dismantling the factory discards fluids, including fluid reserved by incomplete work.
 

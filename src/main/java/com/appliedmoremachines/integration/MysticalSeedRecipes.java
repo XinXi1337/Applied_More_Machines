@@ -19,6 +19,10 @@ import net.minecraft.world.level.Level;
 
 /** All optional mod types stay in this bridge. Reads loaded recipes, never fabricates crop materials. */
 public final class MysticalSeedRecipes {
+    // Native InfusionCategory positions for one to eight occupied pedestals, in ingredient order.
+    private static final int[][] RING = {{}, {1}, {1,7}, {3,1,5}, {1,5,7,3}, {0,1,2,8,6},
+            {0,1,2,8,7,6}, {3,0,1,2,5,8,6}, {0,1,2,5,8,7,6,3}};
+
     private MysticalSeedRecipes() {}
 
     public static List<SeedRecipe> read(Level level) {
@@ -40,7 +44,14 @@ public final class MysticalSeedRecipes {
                 List<Ingredient> ingredients = new ArrayList<>();
                 ingredients.add(original.getAltarIngredient());
                 ingredients.addAll(original.getIngredients());
-                infusion.add(new SeedRecipe(holder.id(), original, List.copyOf(ingredients), ingredients.size(), 1));
+                var cells = new ArrayList<Integer>();
+                cells.add(4);
+                int count = (int) original.getIngredients().stream().filter(i -> !i.isEmpty()).count();
+                int next = 0;
+                if (count > 8) continue;
+                for (var i : original.getIngredients()) cells.add(i.isEmpty() ? -1 : RING[count][next++]);
+                infusion.add(new SeedRecipe(holder.id(), original, ingredients, ingredients.size(), 1,
+                        ingredients.stream().map(i -> i.isEmpty() ? 0 : 1).toList(), cells));
             } else if (recipe instanceof IAwakeningRecipe original) {
                 if (original.getAltarIngredient().hasNoItems()) continue;
                 List<Ingredient> ingredients = new ArrayList<>();
@@ -56,7 +67,7 @@ public final class MysticalSeedRecipes {
                     ingredients.add(DataComponentIngredient.of(true, essence));
                     quantities.add(essence.getCount());
                 }
-                infusion.add(new SeedRecipe(holder.id(), original, ingredients, 9, 1, quantities));
+                infusion.add(new SeedRecipe(holder.id(), original, ingredients, 9, 1, quantities, List.of(4,1,5,7,3,0,2,8,6)));
             } else if (recipe instanceof CraftingRecipe original && isSupportedSeed(result)) {
                 // Includes inferium seeds, which have a crafting recipe rather than an infusion recipe.
                 int width = original instanceof ShapedRecipe shaped ? shaped.getWidth() : original.getIngredients().size();

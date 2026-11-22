@@ -14,6 +14,29 @@ import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 @EventBusSubscriber(modid = AppliedMoreMachines.MOD_ID, value = Dist.CLIENT)
 public final class ClientModEvents {
     private ClientModEvents() {}
+    private static final int WORLD_MACHINE_TRIM = 0xB7E1E8;
+
+    @SubscribeEvent public static void worldMachineEffects(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent event) {
+        event.enqueueWork(() -> {
+            com.appliedmoremachines.WorldInteractionBlockEntity.setClientEffects(WorldMachineBeeSound::update);
+            net.minecraft.client.renderer.item.ItemProperties.register(com.appliedmoremachines.ModBlocks.AE_WORLD_INTERACTION_MACHINE_ITEM.get(),
+                    ResourceLocation.parse("ae2mm:no_rod"), (stack, level, entity, seed) ->
+                            com.appliedmoremachines.WorldInteractionBlock.itemHasRod(stack) ? 0 : 1);
+        });
+    }
+
+    @SubscribeEvent public static void worldMachineWater(net.neoforged.neoforge.client.event.RegisterColorHandlersEvent.Block event) {
+        event.register((state, world, pos, index) -> switch (index) {
+                    case 0 -> world != null && pos != null ? net.minecraft.client.renderer.BiomeColors.getAverageWaterColor(world,pos) : 0x3f76e4;
+                    case 1 -> WORLD_MACHINE_TRIM;
+                    default -> -1;
+                },
+                com.appliedmoremachines.ModBlocks.AE_WORLD_INTERACTION_MACHINE.get());
+    }
+    @SubscribeEvent public static void worldMachineItemWater(net.neoforged.neoforge.client.event.RegisterColorHandlersEvent.Item event) {
+        event.register((stack,index) -> index == 0 ? 0x3f76e4 : index == 1 ? WORLD_MACHINE_TRIM : -1,
+                com.appliedmoremachines.ModBlocks.AE_WORLD_INTERACTION_MACHINE_ITEM.get());
+    }
 
     @SubscribeEvent
     public static void bindProtectionClient(net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent event) {
@@ -29,6 +52,7 @@ public final class ClientModEvents {
 
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerBlockEntityRenderer(ModBlockEntities.AE_WORLD_INTERACTION_MACHINE.get(), WorldInteractionRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.AE_ADAPTIVE_COMPACT_FACTORY.get(), AdaptiveCompactFactoryRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.INSCRIBER_X8.get(), appeng.client.render.tesr.InscriberTESR::new);
         event.registerBlockEntityRenderer(ModBlockEntities.INSCRIBER_X64.get(), appeng.client.render.tesr.InscriberTESR::new);
@@ -51,6 +75,12 @@ public final class ClientModEvents {
         if (ModMenus.AE_HIDDEN_BACKUP_POWER != null) event.register(ModMenus.AE_HIDDEN_BACKUP_POWER.get(), AEHiddenBackupPowerScreen::new);
         if (ModMenus.AE_FLUID_LASER_BASE != null)
             event.register(ModMenus.AE_FLUID_LASER_BASE.get(), FluidLaserBaseScreen::new);
+        if (ModMenus.AE_SALVAGING_TABLE != null)
+            event.register(ModMenus.AE_SALVAGING_TABLE.get(), SalvagingTableScreen::new);
+        if (ModMenus.AE_TIME_CRYSTAL_GROWER != null)
+            event.register(ModMenus.AE_TIME_CRYSTAL_GROWER.get(), TimeCrystalGrowerScreen::new);
+        if (ModMenus.AE_WORLD_INTERACTION_MACHINE != null)
+            event.register(ModMenus.AE_WORLD_INTERACTION_MACHINE.get(), WorldInteractionScreen::new);
         if (ModMenus.AE_DISSOLUTION_CHAMBER_FRONT != null)
             event.register(ModMenus.AE_DISSOLUTION_CHAMBER_FRONT.get(), DissolutionChamberScreen::new);
         if (ModMenus.AE_LATEX_EXTRACTION_PROCESSOR != null)

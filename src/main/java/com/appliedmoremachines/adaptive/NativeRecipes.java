@@ -25,6 +25,8 @@ public final class NativeRecipes {
             FluidStack fluidOutput, double energy, int lightning, Object tier) {
         public int[] match(List<ItemStack> slots, FluidStack fluid, int copies) {
             if (copies < 1 || (long) fluidAmount * copies > fluid.getAmount() || fluidAmount > 0 && !fluidTest.test(fluid)) return null;
+            if (nativeRecipe.getClass().getName().equals(SimulationRoomNative.RECIPE_CLASS))
+                return SimulationRoomNative.match(nativeRecipe, slots, copies);
             if (nativeRecipe.getClass().getSimpleName().equals("OverloadProcessingRecipe")) {
                 var stacks = new ArrayList<Object>();
                 for (int i=0;i<slots.size();i++) if (!slots.get(i).isEmpty())
@@ -47,6 +49,7 @@ public final class NativeRecipes {
         if (manager != current || recipeCollection != collection) { manager=current; recipeCollection=collection; CACHE.clear(); }
         if (kind == AdaptiveKind.NONE) return List.of();
         return CACHE.computeIfAbsent(kind, k -> {
+            if (k == AdaptiveKind.SIMULATION) return SimulationRoomNative.recipes(current);
             List<Entry> result = new ArrayList<>();
             Collection<?> recipes = k == AdaptiveKind.OVERLOAD
                     ? (Collection<?>) staticCall(LT+"recipe.OverloadProcessingRecipeCatalog", "recipes", current) : collection;

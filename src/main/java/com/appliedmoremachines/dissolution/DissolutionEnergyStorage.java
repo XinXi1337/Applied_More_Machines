@@ -11,21 +11,27 @@ public final class DissolutionEnergyStorage implements IAEPowerStorage {
     public static final double CAPACITY = 256_000;
 
     private final Runnable onChanged;
+    private final double capacity;
     private double stored;
 
     public DissolutionEnergyStorage(Runnable onChanged) {
+        this(onChanged, CAPACITY);
+    }
+
+    public DissolutionEnergyStorage(Runnable onChanged, double capacity) {
+        this.capacity = capacity;
         this.onChanged = Objects.requireNonNull(onChanged);
     }
 
     /** Restore saved energy without introducing negative, over-capacity or NaN values. */
     public void load(double amount) {
-        stored = Double.isNaN(amount) ? 0 : Math.clamp(amount, 0, CAPACITY);
+        stored = Double.isNaN(amount) ? 0 : Math.clamp(amount, 0, capacity);
     }
 
     @Override
     public double injectAEPower(double amount, Actionable mode) {
         if (!Double.isFinite(amount) || amount <= 0) return amount;
-        double accepted = Math.min(amount, CAPACITY - stored);
+        double accepted = Math.min(amount, capacity - stored);
         if (mode == Actionable.MODULATE && accepted > 0) {
             stored += accepted;
             onChanged.run();
@@ -54,7 +60,7 @@ public final class DissolutionEnergyStorage implements IAEPowerStorage {
 
     @Override
     public double getAEMaxPower() {
-        return CAPACITY;
+        return capacity;
     }
 
     @Override

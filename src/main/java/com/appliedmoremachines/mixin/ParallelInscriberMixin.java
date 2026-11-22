@@ -14,6 +14,21 @@ import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(value = InscriberBlockEntity.class, remap = false)
 public abstract class ParallelInscriberMixin {
+    @com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod(method = "pushOutResult")
+    private boolean amm$exportEntireOutput(Operation<Boolean> original) {
+        if (!((Object) this instanceof ParallelInscriberBlockEntity machine)) return original.call();
+        var inventory = machine.getInternalInventory();
+        int before = inventory.getStackInSlot(3).getCount();
+        boolean changed = false;
+        while (before > 0 && original.call()) {
+            changed = true;
+            int after = inventory.getStackInSlot(3).getCount();
+            if (after >= before) break;
+            before = after;
+        }
+        return changed;
+    }
+
     @WrapOperation(method = "<init>", at = @At(value = "NEW", target =
             "(Lappeng/util/inv/InternalInventoryHost;IILappeng/util/inv/filter/IAEItemFilter;)Lappeng/util/inv/AppEngInternalInventory;"), require = 3, allow = 3)
     private AppEngInternalInventory amm$bulkOutput(appeng.util.inv.InternalInventoryHost host, int size,

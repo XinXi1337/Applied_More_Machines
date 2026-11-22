@@ -5,6 +5,8 @@
   "plugin": "com.appliedmoremachines.compat.mixin.AcceleratedRenderingMixinPlugin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "WorldRodMixin",
+    "WorldNearbyLightningMixin",
     "HiddenPowerEnergyMixin",
     "FactoryCpuMixin",
     "FactoryAdvancedCpuMixin",
@@ -25,6 +27,7 @@
     "ProtectionItemSpawnMixin",
     "ProtectionNetworkStorageAccess",
     "ProtectionCellAccess",
+    "ProviderReturnAccess",
     "ProtectionWandNormalBreakMixin"
   ],
   "injectors": {

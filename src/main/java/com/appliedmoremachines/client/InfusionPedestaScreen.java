@@ -25,20 +25,19 @@ public final class InfusionPedestaScreen extends AbstractContainerScreen<Infusio
     private static final int TEXTURE_SIZE = 256;
     private static final int TOOLBAR_WIDTH = 24;
     private static final int TOOLBAR_HEIGHT = 44;
-    private static final int PROGRESS_BAR_X = 132;
+    private static final int PROGRESS_BAR_X = 132 + InfusionPedestaMenu.WORK_OFFSET_X;
     private static final int PROGRESS_BAR_Y = 40;
     private static final int PROGRESS_BAR_WIDTH = 6;
     private static final int PROGRESS_BAR_HEIGHT = 18;
-    public static final int RECIPE_AREA_X = 78;
+    public static final int RECIPE_AREA_X = 78 + InfusionPedestaMenu.WORK_OFFSET_X;
     public static final int RECIPE_AREA_Y = 34;
     public static final int RECIPE_AREA_WIDTH = 21;
     public static final int RECIPE_AREA_HEIGHT = 32;
-    private static final int PANEL_COLOR = 0xffcbccd4;
     private static final int BORDER_COLOR = 0xff413f54;
-    private static final int LIGHT_COLOR = 0xfff2f2f2;
     private final List<AltarIconButton> iconButtons = new ArrayList<>();
     private AltarIconButton outputConfigurationButton;
     private boolean configurationOpen;
+    private boolean controlPress;
 
     public InfusionPedestaScreen(InfusionPedestaMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -48,20 +47,23 @@ public final class InfusionPedestaScreen extends AbstractContainerScreen<Infusio
 
     @Override
     protected void init() {
+        configurationOpen &= menu.isAutoExportEnabled();
+        imageWidth = configurationOpen ? 136 : InfusionPedestaMenu.IMAGE_WIDTH;
+        imageHeight = configurationOpen ? 136 : InfusionPedestaMenu.IMAGE_HEIGHT;
         super.init();
         iconButtons.clear();
         outputConfigurationButton = null;
         menu.setConfigurationOpen(configurationOpen);
         if (configurationOpen) {
-            addIcon(leftPos + 152, topPos + 6,
+            addIcon(leftPos + 112, topPos + 6,
                     () -> Component.translatable("gui.ae2mm.return"),
                     button -> changePage(false), () -> false, null, GuiIconSprites.RETURN);
-            addSide(InfusionOutputSide.TOP, 80, 36);
-            addSide(InfusionOutputSide.LEFT, 44, 72);
-            addSide(InfusionOutputSide.FRONT, 80, 72);
-            addSide(InfusionOutputSide.RIGHT, 116, 72);
-            addSide(InfusionOutputSide.BOTTOM, 80, 108);
-            addSide(InfusionOutputSide.BACK, 116, 108);
+            addSide(InfusionOutputSide.TOP, 60, 30);
+            addSide(InfusionOutputSide.LEFT, 28, 62);
+            addSide(InfusionOutputSide.FRONT, 60, 62);
+            addSide(InfusionOutputSide.RIGHT, 92, 62);
+            addSide(InfusionOutputSide.BOTTOM, 60, 94);
+            addSide(InfusionOutputSide.BACK, 92, 94);
         } else {
             addIcon(leftPos - 20, topPos + 4,
                     () -> ButtonToolTips.OpenGuide.text(), button -> AltarGuide.open(minecraft.player),
@@ -136,30 +138,16 @@ public final class InfusionPedestaScreen extends AbstractContainerScreen<Infusio
 
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
-        // Atlas sprites at x >= 176 are sampled into the panel only.
-        graphics.blit(TEXTURE, leftPos, topPos, 0.0F, 0.0F,
-                imageWidth, imageHeight, TEXTURE_SIZE, TEXTURE_SIZE);
-        if (configurationOpen) {
-            // Reuse the supplied panel border, clearing only its interior on this page.
-            graphics.fill(leftPos + 2, topPos + 2, leftPos + imageWidth - 2,
-                    topPos + imageHeight - 3, PANEL_COLOR);
-        } else {
-            graphics.fill(leftPos + 14, topPos + 18, leftPos + 72, topPos + 78, PANEL_COLOR);
-            for (int row = 0; row < 3; row++) {
-                for (int column = 0; column < 3; column++) {
-                    graphics.blit(TEXTURE, leftPos + 16 + column * 18, topPos + 21 + row * 18,
-                            52.0F, 21.0F, 18, 18, TEXTURE_SIZE, TEXTURE_SIZE);
-                }
-            }
-            drawProgress(graphics);
-            int toolbarHeight = toolbarHeight();
-            graphics.fill(leftPos - TOOLBAR_WIDTH, topPos, leftPos, topPos + toolbarHeight, BORDER_COLOR);
-            graphics.fill(leftPos - TOOLBAR_WIDTH + 1, topPos + 1,
-                    leftPos, topPos + toolbarHeight - 1, LIGHT_COLOR);
-            graphics.fill(leftPos - TOOLBAR_WIDTH + 2, topPos + 2,
-                    leftPos, topPos + toolbarHeight - 2, PANEL_COLOR);
-            drawUpgradePanel(graphics);
+        MachineGuiFrame.panel(graphics, leftPos, topPos, imageWidth, imageHeight);
+        if (configurationOpen) return;
+        MachineGuiFrame.playerInventory(graphics, leftPos, topPos + InfusionPedestaMenu.PLAYER_Y - 1, topPos + InfusionPedestaMenu.HOTBAR_Y - 1);
+        for (int column = 0; column < 3; column++) {
+            for (int row = 0; row < 3; row++) MachineGuiFrame.slot(graphics, leftPos + InfusionPedestaMenu.WORK_OFFSET_X + 17 + 18 * column, topPos + 22 + 18 * row);
         }
+        graphics.blit(TEXTURE, leftPos + RECIPE_AREA_X, topPos + 34, 78, 34, 60, 32, TEXTURE_SIZE, TEXTURE_SIZE);
+        drawProgress(graphics);
+        MachineGuiFrame.panel(graphics, leftPos - TOOLBAR_WIDTH, topPos, TOOLBAR_WIDTH, toolbarHeight());
+        drawUpgradePanel(graphics);
     }
 
     private void drawProgress(GuiGraphics graphics) {
@@ -167,7 +155,7 @@ public final class InfusionPedestaScreen extends AbstractContainerScreen<Infusio
         // Crop the cell's padding so even early progress lights part of the crystal.
         int crystalWidth = (int) (13 * progress);
         if (crystalWidth > 0) {
-            graphics.blit(TEXTURE, leftPos + 82, topPos + 39, 204.0F, 5.0F,
+            graphics.blit(TEXTURE, leftPos + InfusionPedestaMenu.WORK_OFFSET_X + 82, topPos + 39, 204.0F, 5.0F,
                     crystalWidth, 23, TEXTURE_SIZE, TEXTURE_SIZE);
         }
         int filled = (int) (PROGRESS_BAR_HEIGHT * progress);
@@ -181,12 +169,9 @@ public final class InfusionPedestaScreen extends AbstractContainerScreen<Infusio
 
     private void drawUpgradePanel(GuiGraphics graphics) {
         int x = leftPos + imageWidth;
-        int y = topPos;
         int width = InfusionPedestaMenu.UPGRADE_PANEL_WIDTH;
         int height = MultiplicationScreen.panelHeight(menu, InfusionPedestaMenu.UPGRADE_PANEL_HEIGHT);
-        graphics.fill(x, y, x + width, y + height, BORDER_COLOR);
-        graphics.fill(x, y + 1, x + width - 1, y + height - 1, LIGHT_COLOR);
-        graphics.fill(x, y + 2, x + width - 2, y + height - 2, PANEL_COLOR);
+        MachineGuiFrame.panel(graphics, x, topPos, width, height);
         for (int upgrade = 0; upgrade < InfusionPedestaBlockEntity.UPGRADE_COUNT; upgrade++) {
             int slotX = leftPos + InfusionPedestaMenu.UPGRADE_X;
             int slotY = topPos + InfusionPedestaMenu.UPGRADE_Y + upgrade * InfusionPedestaMenu.SLOT_SPACING;
@@ -202,12 +187,12 @@ public final class InfusionPedestaScreen extends AbstractContainerScreen<Infusio
         if (configurationOpen) {
             graphics.drawString(font, Component.translatable("gui.ae2mm.output_configuration"),
                     8, 9, BORDER_COLOR, false);
-            drawSideLabel(graphics, InfusionOutputSide.TOP, 88, 56);
-            drawSideLabel(graphics, InfusionOutputSide.LEFT, 52, 92);
-            drawSideLabel(graphics, InfusionOutputSide.FRONT, 88, 92);
-            drawSideLabel(graphics, InfusionOutputSide.RIGHT, 124, 92);
-            drawSideLabel(graphics, InfusionOutputSide.BOTTOM, 88, 128);
-            drawSideLabel(graphics, InfusionOutputSide.BACK, 124, 128);
+            drawSideLabel(graphics, InfusionOutputSide.TOP, 68, 50);
+            drawSideLabel(graphics, InfusionOutputSide.LEFT, 36, 82);
+            drawSideLabel(graphics, InfusionOutputSide.FRONT, 68, 82);
+            drawSideLabel(graphics, InfusionOutputSide.RIGHT, 100, 82);
+            drawSideLabel(graphics, InfusionOutputSide.BOTTOM, 68, 114);
+            drawSideLabel(graphics, InfusionOutputSide.BACK, 100, 114);
         }
     }
 
@@ -232,12 +217,24 @@ public final class InfusionPedestaScreen extends AbstractContainerScreen<Infusio
     }
 
     @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        for (var icon : iconButtons) {
+            if (icon.mouseClicked(mouseX, mouseY, button)) {
+                controlPress = true;
+                return true;
+            }
+        }
+        return configurationOpen || super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        boolean wasButtonPress = false;
+        boolean wasButtonPress = controlPress;
+        controlPress = false;
         for (AltarIconButton iconButton : iconButtons) {
             wasButtonPress |= iconButton.releasePress();
         }
-        if (wasButtonPress) {
+        if (wasButtonPress || configurationOpen) {
             setDragging(false);
             return true;
         }

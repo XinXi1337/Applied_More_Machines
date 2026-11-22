@@ -51,6 +51,19 @@ public final class ModBlockEntities {
                     BlockEntityType.Builder.of(FluidLaserBaseBlockEntity::new,
                             ModBlocks.AE_FLUID_LASER_BASE.get()).build(null));
 
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SalvagingTableBlockEntity>> AE_SALVAGING_TABLE =
+            ModBlocks.AE_SALVAGING_TABLE == null ? null : BLOCK_ENTITIES.register(
+                    SalvagingTableBlock.ID, () -> BlockEntityType.Builder.of(
+                            SalvagingTableBlockEntity::new, ModBlocks.AE_SALVAGING_TABLE.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<TimeCrystalGrowerBlockEntity>> AE_TIME_CRYSTAL_GROWER =
+            ModBlocks.AE_TIME_CRYSTAL_GROWER == null ? null : BLOCK_ENTITIES.register(
+                    com.appliedmoremachines.grower.TimeCrystalGrowerItems.ID, () -> BlockEntityType.Builder.of(
+                            TimeCrystalGrowerBlockEntity::new, ModBlocks.AE_TIME_CRYSTAL_GROWER.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<WorldInteractionBlockEntity>> AE_WORLD_INTERACTION_MACHINE =
+            ModBlocks.AE_WORLD_INTERACTION_MACHINE == null ? null : BLOCK_ENTITIES.register(
+                    com.appliedmoremachines.world.WorldInteractionItems.ID, () -> BlockEntityType.Builder.of(
+                            WorldInteractionBlockEntity::new, ModBlocks.AE_WORLD_INTERACTION_MACHINE.get()).build(null));
+
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ReactorControllerBlockEntity>> AE_REACTORS_CONTROLLER =
             ModBlocks.AE_REACTORS_CONTROLLER == null ? null : BLOCK_ENTITIES.register("ae_reactors_controller", () ->
                     BlockEntityType.Builder.of(ReactorControllerBlockEntity::new, ModBlocks.AE_REACTORS_CONTROLLER.get()).build(null));

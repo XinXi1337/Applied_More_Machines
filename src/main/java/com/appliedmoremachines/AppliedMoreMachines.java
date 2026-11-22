@@ -18,8 +18,11 @@ public final class AppliedMoreMachines {
     public static final String MOD_ID = "ae2mm";
     public static final Logger LOGGER = LogUtils.getLogger();
     public AppliedMoreMachines(IEventBus modEventBus) {
+        com.appliedmoremachines.world.AnvilRecipe.register(modEventBus);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, WorldInteractionUpgradeInteraction::onRightClickBlock);
         ModBlocks.register(modEventBus);
         modEventBus.addListener(com.appliedmoremachines.protection.ProtectionNetwork::register);
+        modEventBus.addListener(com.appliedmoremachines.adaptive.CatalyzerSelectionPacket::register);
         NeoForge.EVENT_BUS.addListener(com.appliedmoremachines.protection.ProtectionNetwork::tick);
         NeoForge.EVENT_BUS.addListener(com.appliedmoremachines.protection.ProtectionNetwork::logout);
         NeoForge.EVENT_BUS.addListener(com.appliedmoremachines.protection.ProtectionNetwork::stopped);
@@ -42,10 +45,14 @@ public final class AppliedMoreMachines {
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, BrewingUpgradeInteraction::onRightClickBlock);
         if (ModBlocks.AE_ENERGIZING_ORB != null) NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, EnergizingUpgradeInteraction::onRightClickBlock);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, FluidLaserUpgradeInteraction::onRightClickBlock);
+        if (ModBlocks.AE_SALVAGING_TABLE != null) SalvageProgress.registerEvents();
+        if (ModBlocks.AE_TIME_CRYSTAL_GROWER != null)
+            NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, TimeCrystalGrowerUpgradeInteraction::onRightClickBlock);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, LatexUpgradeInteraction::onRightClickBlock);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, FactoryTierUpgradeInteraction::onRightClickBlock);
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.TagsUpdatedEvent event) -> {
             com.appliedmoremachines.adaptive.NativeRecipes.invalidate();
+            com.appliedmoremachines.world.WorldRecipes.invalidate();
             SeedRecipes.invalidate();
             com.appliedmoremachines.brewing.BrewingRecipes.invalidate();
             com.appliedmoremachines.laser.FluidLaserRecipes.invalidate();
@@ -105,6 +112,24 @@ public final class AppliedMoreMachines {
                     ModBlockEntities.AE_FLUID_LASER_BASE.get(), (machine, side) -> machine.getForgeEnergyStorage());
             event.registerBlockEntity(Capabilities.FluidHandler.BLOCK,
                     ModBlockEntities.AE_FLUID_LASER_BASE.get(), (machine, side) -> machine.getFluidHandler(side));
+        }
+        if (ModBlockEntities.AE_SALVAGING_TABLE != null) {
+            var grower = ModBlockEntities.AE_SALVAGING_TABLE.get();
+            event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST, grower, (machine, side) -> machine);
+            event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, grower, SalvagingTableBlockEntity::getAutomationInventory);
+            event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, grower, (machine, side) -> machine.getForgeEnergyStorage());
+        }
+        if (ModBlockEntities.AE_TIME_CRYSTAL_GROWER != null) {
+            var grower = ModBlockEntities.AE_TIME_CRYSTAL_GROWER.get();
+            event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST, grower, (machine, side) -> machine);
+            event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, grower, TimeCrystalGrowerBlockEntity::getAutomationInventory);
+            event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, grower, (machine, side) -> machine.getForgeEnergyStorage());
+        }
+        if (ModBlockEntities.AE_WORLD_INTERACTION_MACHINE != null) {
+            var grower = ModBlockEntities.AE_WORLD_INTERACTION_MACHINE.get();
+            event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST, grower, (machine, side) -> machine);
+            event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, grower, WorldInteractionBlockEntity::getAutomationInventory);
+            event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, grower, (machine, side) -> machine.getForgeEnergyStorage());
         }
         if (ModBlockEntities.AE_DISSOLUTION_CHAMBER_FRONT != null) {
             event.registerBlockEntity(Capabilities.ItemHandler.BLOCK,

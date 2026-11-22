@@ -15,7 +15,12 @@ import net.minecraft.world.level.Level;
 
 /** Adapter retaining the loaded source recipe's tags, components, result and crafting remainders. */
 public record SeedRecipe(ResourceLocation id, Recipe<CraftingInput> source,
-                         List<Ingredient> ingredients, int width, int height, List<Integer> quantities) {
+                         List<Ingredient> ingredients, int width, int height, List<Integer> quantities, List<Integer> displayCells) {
+    public SeedRecipe(ResourceLocation id, Recipe<CraftingInput> source, List<Ingredient> ingredients,
+                      int width, int height, List<Integer> quantities) {
+        this(id, source, ingredients, width, height, quantities, java.util.stream.IntStream.range(0, ingredients.size())
+                .map(i -> width <= 3 && height <= 3 ? 3 * (i / width) + i % width : i).boxed().toList());
+    }
     public SeedRecipe(ResourceLocation id, Recipe<CraftingInput> source,
             List<Ingredient> ingredients, int width, int height) {
         this(id, source, ingredients, width, height,
@@ -25,6 +30,8 @@ public record SeedRecipe(ResourceLocation id, Recipe<CraftingInput> source,
     public SeedRecipe {
         ingredients = List.copyOf(ingredients);
         quantities = List.copyOf(quantities);
+        displayCells = List.copyOf(displayCells);
+        if (displayCells.size() != ingredients.size()) throw new IllegalArgumentException("Invalid display layout: " + id);
         if (ingredients.size() != width * height || quantities.size() != ingredients.size()
                 || quantities.stream().anyMatch(count -> count < 0)) {
             throw new IllegalArgumentException("Invalid altar recipe dimensions or quantities: " + id);
@@ -33,11 +40,10 @@ public record SeedRecipe(ResourceLocation id, Recipe<CraftingInput> source,
 
     /** Keep source positions separate, including repeated unstackable materials. */
     public List<DisplayIngredient> displayInputs() {
-        List<DisplayIngredient> inputs = new ArrayList<>(AltarInputs.COUNT);
-        for (int i = 0; i < AltarInputs.COUNT; i++) {
-            inputs.add(i < ingredients.size()
-                    ? new DisplayIngredient(ingredients.get(i), quantities.get(i))
-                    : new DisplayIngredient(Ingredient.EMPTY, 0));
+        List<DisplayIngredient> inputs = new ArrayList<>(java.util.Collections.nCopies(AltarInputs.COUNT, new DisplayIngredient(Ingredient.EMPTY, 0)));
+        for (int i = 0; i < ingredients.size(); i++) {
+            int cell = displayCells.get(i);
+            if (cell >= 0 && cell < AltarInputs.COUNT) inputs.set(cell, new DisplayIngredient(ingredients.get(i), quantities.get(i)));
         }
         return List.copyOf(inputs);
     }

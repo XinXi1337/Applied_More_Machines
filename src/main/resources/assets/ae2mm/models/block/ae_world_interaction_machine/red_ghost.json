@@ -1,0 +1,7 @@
+{
+  "parent": "ae2mm:block/ae_world_interaction_machine/housing",
+  "textures": {
+    "lamp": "ae2mm:block/ae_world_interaction_machine/ae_world_interaction_machine_lamp_red",
+    "pane": "ae2mm:block/ae_world_interaction_machine/ae_world_interaction_machine_ghost_glass"
+  }
+}

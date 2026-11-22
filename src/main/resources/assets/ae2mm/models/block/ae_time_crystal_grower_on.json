@@ -1,0 +1,334 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "front": "ae2mm:block/ae_jdt/ae_time_crystal_grower_on/north",
+    "left": "ae2mm:block/ae_jdt/ae_time_crystal_grower_on/west",
+    "right": "ae2mm:block/ae_jdt/ae_time_crystal_grower_on/east",
+    "back": "ae2mm:block/ae_jdt/ae_time_crystal_grower/south",
+    "top": "ae2mm:block/ae_jdt/ae_time_crystal_grower/up",
+    "bottom": "ae2mm:block/ae_jdt/ae_time_crystal_grower/down",
+    "lip": "ae2mm:block/ae_jdt/ae_time_crystal_grower/north",
+    "particle": "ae2mm:block/ae_jdt/ae_time_crystal_grower/south"
+  },
+  "elements": [
+    {
+      "name": "Lower metal collar",
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        5,
+        16
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            11,
+            16,
+            16
+          ],
+          "texture": "#front",
+          "cullface": "north"
+        },
+        "west": {
+          "uv": [
+            0,
+            11,
+            16,
+            16
+          ],
+          "texture": "#left",
+          "cullface": "west"
+        },
+        "east": {
+          "uv": [
+            0,
+            11,
+            16,
+            16
+          ],
+          "texture": "#right",
+          "cullface": "east"
+        },
+        "south": {
+          "uv": [
+            0,
+            11,
+            16,
+            16
+          ],
+          "texture": "#back",
+          "cullface": "south"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#bottom",
+          "cullface": "down"
+        },
+        "up": {
+          "uv": [
+            1,
+            4,
+            15,
+            5
+          ],
+          "texture": "#lip"
+        }
+      }
+    },
+    {
+      "name": "Upper metal collar",
+      "from": [
+        0,
+        11,
+        0
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            5
+          ],
+          "texture": "#front",
+          "cullface": "north"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            5
+          ],
+          "texture": "#left",
+          "cullface": "west"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            5
+          ],
+          "texture": "#right",
+          "cullface": "east"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            5
+          ],
+          "texture": "#back",
+          "cullface": "south"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#top",
+          "cullface": "up"
+        },
+        "down": {
+          "uv": [
+            1,
+            4,
+            15,
+            5
+          ],
+          "texture": "#lip"
+        }
+      }
+    },
+    {
+      "name": "Recessed glass belt",
+      "from": [
+        1,
+        5,
+        1
+      ],
+      "to": [
+        15,
+        11,
+        14
+      ],
+      "shade": false,
+      "faces": {
+        "north": {
+          "uv": [
+            1,
+            5,
+            15,
+            11
+          ],
+          "texture": "#front",
+          "neoforge_data": {
+            "block_light": 15,
+            "sky_light": 15,
+            "ambient_occlusion": false
+          }
+        },
+        "west": {
+          "uv": [
+            1,
+            5,
+            14,
+            11
+          ],
+          "texture": "#left",
+          "neoforge_data": {
+            "block_light": 15,
+            "sky_light": 15,
+            "ambient_occlusion": false
+          }
+        },
+        "east": {
+          "uv": [
+            2,
+            5,
+            15,
+            11
+          ],
+          "texture": "#right",
+          "neoforge_data": {
+            "block_light": 15,
+            "sky_light": 15,
+            "ambient_occlusion": false
+          }
+        }
+      }
+    },
+    {
+      "name": "Rear metal web",
+      "from": [
+        1,
+        5,
+        14
+      ],
+      "to": [
+        15,
+        11,
+        16
+      ],
+      "faces": {
+        "south": {
+          "uv": [
+            1,
+            5,
+            15,
+            11
+          ],
+          "texture": "#back",
+          "cullface": "south"
+        }
+      }
+    },
+    {
+      "name": "Left rear return",
+      "from": [
+        0,
+        5,
+        14
+      ],
+      "to": [
+        1,
+        11,
+        16
+      ],
+      "faces": {
+        "south": {
+          "uv": [
+            0,
+            5,
+            1,
+            11
+          ],
+          "texture": "#back",
+          "cullface": "south"
+        },
+        "west": {
+          "uv": [
+            14,
+            5,
+            16,
+            11
+          ],
+          "texture": "#left",
+          "cullface": "west"
+        },
+        "north": {
+          "uv": [
+            1,
+            4,
+            15,
+            5
+          ],
+          "texture": "#lip"
+        }
+      }
+    },
+    {
+      "name": "Right rear return",
+      "from": [
+        15,
+        5,
+        14
+      ],
+      "to": [
+        16,
+        11,
+        16
+      ],
+      "faces": {
+        "south": {
+          "uv": [
+            15,
+            5,
+            16,
+            11
+          ],
+          "texture": "#back",
+          "cullface": "south"
+        },
+        "east": {
+          "uv": [
+            0,
+            5,
+            2,
+            11
+          ],
+          "texture": "#right",
+          "cullface": "east"
+        },
+        "north": {
+          "uv": [
+            1,
+            4,
+            15,
+            5
+          ],
+          "texture": "#lip"
+        }
+      }
+    }
+  ]
+}

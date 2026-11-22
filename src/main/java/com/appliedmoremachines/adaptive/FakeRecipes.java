@@ -33,7 +33,18 @@ public final class FakeRecipes {
                 for (int i = 0; i < 9; i++) grid.add(s(i == 4 ? Items.DEEPSLATE : Items.STONE, 512));
                 return List.copyOf(grid);
             }
-            return inputs.stream().map(ItemStack::copy).toList();
+            return switch (id.getPath()) {
+                case "matter_ball_nugget" -> ring(Items.IRON_NUGGET, Items.WHITE_DYE);
+                case "matter_ball_ingot" -> ring(Items.IRON_INGOT, Items.WHITE_DYE);
+                case "matter_ball_block" -> ring(Items.IRON_BLOCK, Items.WHITE_DYE);
+                case "singularity" -> ring(item("ae2:fluix_pearl"), item("ae2:matter_ball"));
+                default -> inputs.stream().map(ItemStack::copy).toList();
+            };
+        }
+        private static List<ItemStack> ring(Item center, Item surround) {
+            var grid = new ArrayList<ItemStack>(9);
+            for (int i = 0; i < 9; i++) grid.add(s(i == 4 ? center : surround, 1));
+            return List.copyOf(grid);
         }
         public NativeRecipes.Entry nativeEntry() {
             return new NativeRecipes.Entry(id, this,
@@ -49,6 +60,17 @@ public final class FakeRecipes {
     }
     public static List<Entry> all() { return Catalog.ALL; }
     public static List<Entry> available(FakeTier tier) { return all().stream().filter(r -> tier.supports(r.tier())).toList(); }
+    public static boolean isOutput(FakeTier tier, ItemStack stack) {
+        return !stack.isEmpty() && available(tier).stream().anyMatch(recipe ->
+                ItemStack.isSameItemSameComponents(recipe.output(), stack));
+    }
+    public static List<NativeRecipes.Entry> selectedNativeEntries(FakeTier tier, ItemStack selector) {
+        var matches = nativeEntries(tier).stream().filter(recipe -> recipe.outputs().stream().anyMatch(output ->
+                ItemStack.isSameItemSameComponents(output, selector))).toList();
+        if (matches.size() <= 1) return matches;
+        return matches.stream().filter(recipe -> recipe.outputs().stream().anyMatch(output ->
+                output.getCount() == selector.getCount())).toList();
+    }
     public static List<NativeRecipes.Entry> nativeEntries(FakeTier tier) {
         // Prefer the fuller recipe before a single-dye recipe can consume its ingredients.
         return available(tier).stream().sorted(java.util.Comparator
@@ -120,7 +142,19 @@ public final class FakeRecipes {
         add(result, FakeTier.FLAWED, "obsidian", s(Items.OBSIDIAN, 1), s(Items.COBBLESTONE, 1), s(Items.BLACK_DYE, 1));
         add(result, FakeTier.PERFECT, "crying_obsidian", s(Items.CRYING_OBSIDIAN, 1),
                 s(Items.OBSIDIAN, 1), s(Items.PURPLE_DYE, 1), s(Items.GHAST_TEAR, 1));
+        var matterBall = item("ae2:matter_ball");
+        var singularity = item("ae2:singularity");
+        var fluixPearl = item("ae2:fluix_pearl");
+        add(result, FakeTier.FLAWED, "matter_ball_nugget", s(matterBall, 1), s(Items.IRON_NUGGET, 1), s(Items.WHITE_DYE, 8));
+        add(result, FakeTier.PERFECT, "matter_ball_ingot", s(matterBall, 8), s(Items.IRON_INGOT, 1), s(Items.WHITE_DYE, 8));
+        add(result, FakeTier.REAL, "matter_ball_block", s(matterBall, 64), s(Items.IRON_BLOCK, 1), s(Items.WHITE_DYE, 8));
+        add(result, FakeTier.PERFECT, "singularity", s(singularity, 8), s(matterBall, 8), s(fluixPearl, 1));
         return List.copyOf(result);
+    }
+    private static Item item(String id) {
+        var key = ResourceLocation.parse(id);
+        if (!BuiltInRegistries.ITEM.containsKey(key)) throw new IllegalStateException("Missing required item " + id);
+        return BuiltInRegistries.ITEM.get(key);
     }
     private FakeRecipes() {}
 }

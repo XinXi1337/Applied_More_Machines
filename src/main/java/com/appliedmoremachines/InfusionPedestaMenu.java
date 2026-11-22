@@ -18,9 +18,10 @@ import net.minecraft.world.item.ItemStack;
 public final class InfusionPedestaMenu extends AbstractContainerMenu {
     public static final int IMAGE_WIDTH = 176;
     public static final int IMAGE_HEIGHT = 178;
-    public static final int INPUT_X = 53;
+    public static final int WORK_OFFSET_X = 11;
+    public static final int INPUT_X = 53 + WORK_OFFSET_X;
     public static final int INPUT_Y = 22;
-    public static final int OUTPUT_X = 109;
+    public static final int OUTPUT_X = 109 + WORK_OFFSET_X;
     public static final int OUTPUT_Y = 41;
     public static final int PLAYER_X = 8;
     public static final int PLAYER_Y = 94;

@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "ae2mm:block/ae_salvaging_table/north",
+    "north": "ae2mm:block/ae_salvaging_table/north",
+    "south": "ae2mm:block/ae_salvaging_table/south",
+    "east": "ae2mm:block/ae_salvaging_table/east",
+    "west": "ae2mm:block/ae_salvaging_table/west",
+    "up": "ae2mm:block/ae_salvaging_table/up",
+    "down": "ae2mm:block/ae_salvaging_table/down"
+  }
+}

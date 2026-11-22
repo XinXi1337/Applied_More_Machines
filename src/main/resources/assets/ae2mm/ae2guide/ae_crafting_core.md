@@ -22,8 +22,8 @@ Draconic Evolution is optional: without it, the machine remains registered, but 
 
 1. Put fusion injectors in the **top center slot**. Each injector unlocks one of the sixteen side slots. Equipment stacks contain one tier only, up to **16 injectors**; they are not consumed.
 2. Put the recipe's central catalyst in the **bottom center slot**. Put the other ingredients in unlocked side slots, in any order.
-3. Supply AE through an active ME connection or FE through any face. The shared buffer starts empty and holds **256,000,000 AE (256 M AE)**.
-4. When complete, the catalyst is replaced by the product in the same bottom center slot. Remove that product before starting another recipe.
+3. Connect the core to a working ME network for product delivery. Supply power through ME or through FE on any face. The shared buffer starts empty and holds **256,000,000 AE (256 M AE)**.
+4. On completion, only the required amount of catalyst is consumed. Any unused catalyst stays in the bottom center slot. The core sends the product to ME storage and pauses new batches until any undelivered output is accepted.
 
 ## Injectors and material slots
 
@@ -39,7 +39,6 @@ If the inventory cannot hold all of them, the removal is cancelled; items are no
 Take equipment into your inventory rather than using the drop key on its slot.
 
 The central catalyst and side ingredients may be stacked up to their native item limits. Matching requires enough of each ingredient; each operation consumes only one recipe's required quantities.
-The center still becomes the product. Unused catalyst is returned to unlocked side slots, preserving its components. If there is insufficient space, crafting waits without consuming materials or discarding the surplus.
 Side ingredients and products retain their native stack limits and components. Non-consumed ingredients remain; crafting container remainders need free unlocked space.
 
 ## Energy and progress
@@ -56,9 +55,9 @@ The machine consumes **one ME channel** and has zero idle usage. ME charging dra
 All six faces accept FE into the same private AE buffer, independently of ME charging. The FE interface only receives energy.
 Jade, when installed, shows real stored AE, maximum capacity and network state.
 
-Inventory, settings, energy and unfinished paid work are saved. Reloading does not charge the saved work again.
+Inventory, settings, energy, unfinished paid work and undelivered products are saved. Reloading does not charge the saved work again.
 Changing recipe inputs cancels the current job; already spent work energy is not refunded. Changing speed resets elapsed time but preserves payment for the same job.
-Breaking the machine drops its items, but the dropped block does not retain its energy or unfinished work.
+Breaking the machine drops its items, including undelivered products, but the dropped block does not retain its energy or unfinished work.
 
 ## Upgrades
 
@@ -70,25 +69,22 @@ Shift-click cards from your inventory or hold them and Shift + right-click any f
 ## Item transport and automatic output
 
 All six faces accept recipe materials from item pipes and pattern providers. Automation tries the recognized central catalyst first, then unlocked side slots.
-It does not install or extract equipment or upgrade cards, and can extract only completed products.
+Item pipes cannot install or extract equipment or upgrade cards. Newly crafted products go to ME storage, not to the item pipe output.
 Shift-clicking an injector prioritizes the equipment slot; to use an injector as a recipe catalyst, place it manually in the bottom center slot.
 Manual placement does not rearrange your materials. If an automatic batch initially reserves the center for another recipe's catalyst,
 the completed set of ingredients is checked against real recipes and the correct catalyst is moved into place without losing the other materials.
-Use processing patterns and send one job at a time; retrieve products through suitable ME item transport.
+Use processing patterns and send one job at a time. Products return directly to ME storage.
 
-Enable automatic output in the left toolbar, then open the output configuration button that appears.
-All six output faces default to disabled. Enable the desired adjacent containers; front/back/left/right follow machine orientation, while top/bottom remain vertical.
-Only accepted products move; full, missing or rejecting containers leave the rest in the center slot.
-Return or Escape leaves configuration. The guide button opens this page.
+The automatic output control and its direction settings apply only to old finished products already stored in the center slot before this change. They do not affect ME delivery.
 
 ## Crafting and troubleshooting
 
 <RecipeFor id="ae2mm:ae_crafting_core" />
 
-- **No progress:** verify the central catalyst and sufficient quantity, space for unused catalyst, enough unlocked slots, the required injector tier, complete materials and available energy.
+- **No progress:** check the central catalyst, material quantities, unlocked slots, required injector tier and available energy. Crafting container remainders also need room in the unlocked slots.
 - **Injectors will not come out:** processing is active or paused for energy, or your inventory cannot hold the materials that would be returned.
 - **Pipes reject materials:** install injectors first, check the loaded recipe, central-slot occupancy and native stack limits. Automation cannot insert into locked slots.
-- **No automatic output:** enable both the master switch and a side, and place an accepting container directly beside it.
+- **Products not arriving in ME:** verify that the core has an active ME connection and that storage can accept the product. Unaccepted items are kept for retry rather than placed in the center slot.
 - **No recipe without Draconic Evolution:** this is expected; AE2 is the only directly required content mod.
 
 ## Multiplication Card

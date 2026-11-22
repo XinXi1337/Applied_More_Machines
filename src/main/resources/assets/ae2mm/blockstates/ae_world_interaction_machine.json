@@ -1,0 +1,124 @@
+{
+  "variants": {
+    "facing=north,lamp=black,window=panel": {
+      "model": "ae2mm:block/ae_world_interaction_machine/black_panel"
+    },
+    "facing=east,lamp=black,window=panel": {
+      "model": "ae2mm:block/ae_world_interaction_machine/black_panel",
+      "y": 90
+    },
+    "facing=south,lamp=black,window=panel": {
+      "model": "ae2mm:block/ae_world_interaction_machine/black_panel",
+      "y": 180
+    },
+    "facing=west,lamp=black,window=panel": {
+      "model": "ae2mm:block/ae_world_interaction_machine/black_panel",
+      "y": 270
+    },
+    "facing=north,lamp=black,window=ghost": {
+      "model": "ae2mm:block/ae_world_interaction_machine/black_ghost"
+    },
+    "facing=east,lamp=black,window=ghost": {
+      "model": "ae2mm:block/ae_world_interaction_machine/black_ghost",
+      "y": 90
+    },
+    "facing=south,lamp=black,window=ghost": {
+      "model": "ae2mm:block/ae_world_interaction_machine/black_ghost",
+      "y": 180
+    },
+    "facing=west,lamp=black,window=ghost": {
+      "model": "ae2mm:block/ae_world_interaction_machine/black_ghost",
+      "y": 270
+    },
+    "facing=north,lamp=green,window=panel": {
+      "model": "ae2mm:block/ae_world_interaction_machine/green_panel"
+    },
+    "facing=east,lamp=green,window=panel": {
+      "model": "ae2mm:block/ae_world_interaction_machine/green_panel",
+      "y": 90
+    },
+    "facing=south,lamp=green,window=panel": {
+      "model": "ae2mm:block/ae_world_interaction_machine/green_panel",
+      "y": 180
+    },
+    "facing=west,lamp=green,window=panel": {
+      "model": "ae2mm:block/ae_world_interaction_machine/green_panel",
+      "y": 270
+    },
+    "facing=north,lamp=green,window=ghost": {
+      "model": "ae2mm:block/ae_world_interaction_machine/green_ghost"
+    },
+    "facing=east,lamp=green,window=ghost": {
+      "model": "ae2mm:block/ae_world_interaction_machine/green_ghost",
+      "y": 90
+    },
+    "facing=south,lamp=green,window=ghost": {
+      "model": "ae2mm:block/ae_world_interaction_machine/green_ghost",
+      "y": 180
+    },
+    "facing=west,lamp=green,window=ghost": {
+      "model": "ae2mm:block/ae_world_interaction_machine/green_ghost",
+      "y": 270
+    },
+    "facing=north,lamp=red,window=panel": {
+      "model": "ae2mm:block/ae_world_interaction_machine/red_panel"
+    },
+    "facing=east,lamp=red,window=panel": {
+      "model": "ae2mm:block/ae_world_interaction_machine/red_panel",
+      "y": 90
+    },
+    "facing=south,lamp=red,window=panel": {
+      "model": "ae2mm:block/ae_world_interaction_machine/red_panel",
+      "y": 180
+    },
+    "facing=west,lamp=red,window=panel": {
+      "model": "ae2mm:block/ae_world_interaction_machine/red_panel",
+      "y": 270
+    },
+    "facing=north,lamp=red,window=ghost": {
+      "model": "ae2mm:block/ae_world_interaction_machine/red_ghost"
+    },
+    "facing=east,lamp=red,window=ghost": {
+      "model": "ae2mm:block/ae_world_interaction_machine/red_ghost",
+      "y": 90
+    },
+    "facing=south,lamp=red,window=ghost": {
+      "model": "ae2mm:block/ae_world_interaction_machine/red_ghost",
+      "y": 180
+    },
+    "facing=west,lamp=red,window=ghost": {
+      "model": "ae2mm:block/ae_world_interaction_machine/red_ghost",
+      "y": 270
+    },
+    "facing=north,lamp=yellow,window=panel": {
+      "model": "ae2mm:block/ae_world_interaction_machine/yellow_panel"
+    },
+    "facing=east,lamp=yellow,window=panel": {
+      "model": "ae2mm:block/ae_world_interaction_machine/yellow_panel",
+      "y": 90
+    },
+    "facing=south,lamp=yellow,window=panel": {
+      "model": "ae2mm:block/ae_world_interaction_machine/yellow_panel",
+      "y": 180
+    },
+    "facing=west,lamp=yellow,window=panel": {
+      "model": "ae2mm:block/ae_world_interaction_machine/yellow_panel",
+      "y": 270
+    },
+    "facing=north,lamp=yellow,window=ghost": {
+      "model": "ae2mm:block/ae_world_interaction_machine/yellow_ghost"
+    },
+    "facing=east,lamp=yellow,window=ghost": {
+      "model": "ae2mm:block/ae_world_interaction_machine/yellow_ghost",
+      "y": 90
+    },
+    "facing=south,lamp=yellow,window=ghost": {
+      "model": "ae2mm:block/ae_world_interaction_machine/yellow_ghost",
+      "y": 180
+    },
+    "facing=west,lamp=yellow,window=ghost": {
+      "model": "ae2mm:block/ae_world_interaction_machine/yellow_ghost",
+      "y": 270
+    }
+  }
+}

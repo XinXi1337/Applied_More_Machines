@@ -59,6 +59,12 @@ public final class AdaptiveJeiPlugin implements IModPlugin {
         registration.addGuiContainerHandler(AdaptiveCompactFactoryScreen.class,new IGuiContainerHandler<AdaptiveCompactFactoryScreen>(){
             @Override public Optional<? extends IClickableIngredient<?>> getClickableIngredientUnderMouse(
                     IClickableIngredientFactory factory,AdaptiveCompactFactoryScreen screen,double x,double y){
+                var catalyst = screen.catalyzerIngredientAt(x, y);
+                if (!catalyst.isEmpty()) {
+                    int index = screen.catalyzerIndexAt(x, y);
+                    var area = screen.catalyzerIngredientArea(index);
+                    return factory.createBuilder(catalyst).buildWithArea(area.getX(), area.getY(), area.getWidth(), area.getHeight());
+                }
                 var stack=screen.researchIngredientAt(x,y);
                 if(stack.isEmpty())return Optional.empty();
                 int index=screen.researchIndexAt(x,y);
@@ -68,7 +74,7 @@ public final class AdaptiveJeiPlugin implements IModPlugin {
             @Override public Collection<IGuiClickableArea> getGuiClickableAreas(AdaptiveCompactFactoryScreen screen,double x,double y){
                 if(!screen.isRecipeAreaAvailable())return List.of();
                 return List.of(new IGuiClickableArea(){
-                    @Override public Rect2i getArea(){return new Rect2i(screen.recipeX(),48,24,18);}
+                    @Override public Rect2i getArea(){return screen.recipeArea();}
                     @Override public void getTooltip(ITooltipBuilder tooltip){tooltip.add(Component.translatable("gui.ae2mm.show_recipes"));}
                     @Override public void onClick(IFocusFactory factory,IRecipesGui gui){
                         var item=BuiltInRegistries.ITEM.get(ResourceLocation.parse(screen.nativeMachineId()));

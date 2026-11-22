@@ -28,15 +28,12 @@ public final class CraftingCoreScreen extends AbstractContainerScreen<CraftingCo
     private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(
             AppliedMoreMachines.MOD_ID, "textures/gui/ae_crafting_core_gui.png");
     private static final int TEXTURE_SIZE = 256;
-    private static final int PANEL_SOURCE_WIDTH = 149;
-    private static final int PANEL_SOURCE_HEIGHT = 178;
     private static final int TOOLBAR_WIDTH = 24;
-    private static final int PANEL_COLOR = 0xffe9eaee;
-    private static final int BORDER_COLOR = 0xff858591;
-    private static final int LIGHT_COLOR = 0xffffffff;
+    private static final int BORDER_COLOR = 0xff413f54;
     private final List<AltarIconButton> iconButtons = new ArrayList<>();
     private AltarIconButton outputConfigurationButton;
     private boolean configurationOpen;
+    private boolean controlPress;
 
     public CraftingCoreScreen(CraftingCoreMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -46,21 +43,24 @@ public final class CraftingCoreScreen extends AbstractContainerScreen<CraftingCo
 
     @Override
     protected void init() {
+        configurationOpen &= menu.isAutoExportEnabled();
+        imageWidth = configurationOpen ? 136 : CraftingCoreMenu.IMAGE_WIDTH;
+        imageHeight = configurationOpen ? 136 : CraftingCoreMenu.IMAGE_HEIGHT;
         super.init();
         iconButtons.clear();
         outputConfigurationButton = null;
         menu.setConfigurationOpen(configurationOpen);
         configurationOpen = menu.isConfigurationOpen();
         if (configurationOpen) {
-            addIcon(leftPos + 152, topPos + 6,
+            addIcon(leftPos + 112, topPos + 6,
                     () -> Component.translatable("gui.ae2mm.return"),
                     button -> changePage(false), () -> false, null, GuiIconSprites.RETURN);
-            addSide(InfusionOutputSide.TOP, 80, 36);
-            addSide(InfusionOutputSide.LEFT, 44, 72);
-            addSide(InfusionOutputSide.FRONT, 80, 72);
-            addSide(InfusionOutputSide.RIGHT, 116, 72);
-            addSide(InfusionOutputSide.BOTTOM, 80, 108);
-            addSide(InfusionOutputSide.BACK, 116, 108);
+            addSide(InfusionOutputSide.TOP, 60, 30);
+            addSide(InfusionOutputSide.LEFT, 28, 62);
+            addSide(InfusionOutputSide.FRONT, 60, 62);
+            addSide(InfusionOutputSide.RIGHT, 92, 62);
+            addSide(InfusionOutputSide.BOTTOM, 60, 94);
+            addSide(InfusionOutputSide.BACK, 92, 94);
         } else {
             addIcon(leftPos - 20, topPos + 4,
                     () -> ButtonToolTips.OpenGuide.text(), button -> CoreGuide.open(minecraft.player),
@@ -132,42 +132,44 @@ public final class CraftingCoreScreen extends AbstractContainerScreen<CraftingCo
 
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
-        // The supplied atlas contains a reduced panel; restore native item-slot dimensions at draw time.
-        graphics.blit(TEXTURE, leftPos, topPos, imageWidth, imageHeight, 0.0F, 0.0F,
-                PANEL_SOURCE_WIDTH, PANEL_SOURCE_HEIGHT, TEXTURE_SIZE, TEXTURE_SIZE);
-        if (configurationOpen) {
-            graphics.fill(leftPos + 5, topPos + 5, leftPos + imageWidth - 5,
-                    topPos + imageHeight - 5, PANEL_COLOR);
-        } else {
-            int height = toolbarHeight();
-            graphics.fill(leftPos - TOOLBAR_WIDTH, topPos, leftPos, topPos + height, BORDER_COLOR);
-            graphics.fill(leftPos - TOOLBAR_WIDTH + 1, topPos + 1, leftPos, topPos + height - 1, LIGHT_COLOR);
-            graphics.fill(leftPos - TOOLBAR_WIDTH + 2, topPos + 2, leftPos, topPos + height - 2, PANEL_COLOR);
-            drawUpgradePanel(graphics);
-            drawFusionState(graphics);
+        MachineGuiFrame.panel(graphics, leftPos, topPos, imageWidth, imageHeight);
+        if (configurationOpen) return;
+        MachineGuiFrame.playerInventory(graphics, leftPos, topPos + CraftingCoreMenu.PLAYER_Y - 1, topPos + CraftingCoreMenu.HOTBAR_Y - 1);
+        for (int i = 0; i <= CraftingCoreBlockEntity.CENTER_SLOT; i++) {
+            var slot = menu.getSlot(i);
+            MachineGuiFrame.slot(graphics, leftPos + slot.x, topPos + slot.y);
         }
+        drawCube(graphics, 0xff9da4b3);
+        drawFusionState(graphics);
+        MachineGuiFrame.panel(graphics, leftPos - TOOLBAR_WIDTH, topPos, TOOLBAR_WIDTH, toolbarHeight());
+        drawUpgradePanel(graphics);
+    }
+
+    private FactoryProgressMask cube;
+
+    private void drawCube(GuiGraphics graphics, int color) {
+        if (cube == null) cube = new FactoryProgressMask(TEXTURE, 64, 41, 21, 21);
+        graphics.pose().pushPose();
+        graphics.pose().translate(leftPos + RECIPE_AREA_X, topPos + RECIPE_AREA_Y, 0);
+        graphics.pose().scale(RECIPE_AREA_WIDTH / 21F, RECIPE_AREA_HEIGHT / 21F, 1);
+        cube.draw(graphics, -64, -41, 1, color);
+        graphics.pose().popPose();
     }
 
     private void drawFusionState(GuiGraphics graphics) {
         for (int slot = menu.unlockedSlots(); slot < CraftingCoreBlockEntity.INPUT_COUNT; slot++) {
             var material = menu.getSlot(slot);
             if (!material.hasItem()) {
-                graphics.fill(leftPos + material.x - 1, topPos + material.y - 1,
-                        leftPos + material.x + 17, topPos + material.y + 17, 0xffc4c5cc);
-                graphics.fill(leftPos + material.x + 5, topPos + material.y + 7,
-                        leftPos + material.x + 11, topPos + material.y + 12, BORDER_COLOR);
-                graphics.fill(leftPos + material.x + 6, topPos + material.y + 4,
-                        leftPos + material.x + 10, topPos + material.y + 8, BORDER_COLOR);
+                graphics.fill(leftPos + material.x, topPos + material.y,
+                        leftPos + material.x + 16, topPos + material.y + 16, 0x559196a6);
+                Icon.LOCKED.getBlitter().dest(leftPos + material.x, topPos + material.y).blit(graphics);
             }
         }
         int fill = 24 * menu.progressPercent() / 100;
         if (fill > 0) {
             // Tint the supplied cube silhouette, clipped bottom-to-top; never change the user's PNG.
             graphics.enableScissor(leftPos + 76, topPos + 73 - fill, leftPos + 100, topPos + 73);
-            graphics.setColor(0.55F, 0.65F, 1.0F, 1.0F);
-            graphics.blit(TEXTURE, leftPos, topPos, imageWidth, imageHeight, 0.0F, 0.0F,
-                    PANEL_SOURCE_WIDTH, PANEL_SOURCE_HEIGHT, TEXTURE_SIZE, TEXTURE_SIZE);
-            graphics.setColor(1, 1, 1, 1);
+            drawCube(graphics, 0xffeef1ff);
             graphics.disableScissor();
         }
     }
@@ -176,9 +178,7 @@ public final class CraftingCoreScreen extends AbstractContainerScreen<CraftingCo
         int x = leftPos + imageWidth;
         int width = CraftingCoreMenu.UPGRADE_PANEL_WIDTH;
         int height = MultiplicationScreen.panelHeight(menu, CraftingCoreMenu.UPGRADE_PANEL_HEIGHT);
-        graphics.fill(x, topPos, x + width, topPos + height, BORDER_COLOR);
-        graphics.fill(x, topPos + 1, x + width - 1, topPos + height - 1, LIGHT_COLOR);
-        graphics.fill(x, topPos + 2, x + width - 2, topPos + height - 2, PANEL_COLOR);
+        MachineGuiFrame.panel(graphics, x, topPos, width, height);
         for (int upgrade = 0; upgrade < CraftingCoreBlockEntity.UPGRADE_COUNT; upgrade++) {
             int slotX = leftPos + CraftingCoreMenu.UPGRADE_X;
             int slotY = topPos + CraftingCoreMenu.UPGRADE_Y + upgrade * CraftingCoreMenu.SLOT_SPACING;
@@ -194,12 +194,12 @@ public final class CraftingCoreScreen extends AbstractContainerScreen<CraftingCo
         if (!configurationOpen) return;
         graphics.drawString(font, Component.translatable("gui.ae2mm.output_configuration"),
                 8, 9, 0xff413f54, false);
-        drawSideLabel(graphics, InfusionOutputSide.TOP, 88, 56);
-        drawSideLabel(graphics, InfusionOutputSide.LEFT, 52, 92);
-        drawSideLabel(graphics, InfusionOutputSide.FRONT, 88, 92);
-        drawSideLabel(graphics, InfusionOutputSide.RIGHT, 124, 92);
-        drawSideLabel(graphics, InfusionOutputSide.BOTTOM, 88, 128);
-        drawSideLabel(graphics, InfusionOutputSide.BACK, 124, 128);
+        drawSideLabel(graphics, InfusionOutputSide.TOP, 68, 50);
+        drawSideLabel(graphics, InfusionOutputSide.LEFT, 36, 82);
+        drawSideLabel(graphics, InfusionOutputSide.FRONT, 68, 82);
+        drawSideLabel(graphics, InfusionOutputSide.RIGHT, 100, 82);
+        drawSideLabel(graphics, InfusionOutputSide.BOTTOM, 68, 114);
+        drawSideLabel(graphics, InfusionOutputSide.BACK, 100, 114);
     }
 
     private void drawSideLabel(GuiGraphics graphics, InfusionOutputSide side, int centerX, int y) {
@@ -209,6 +209,7 @@ public final class CraftingCoreScreen extends AbstractContainerScreen<CraftingCo
 
     @Override
     protected boolean hasClickedOutside(double mouseX, double mouseY, int left, int top, int button) {
+        if (configurationOpen) return false;
         if (!configurationOpen && (mouseX >= left + imageWidth
                 && mouseX < left + imageWidth + CraftingCoreMenu.UPGRADE_PANEL_WIDTH
                 && mouseY >= top && mouseY < top + MultiplicationScreen.panelHeight(menu, CraftingCoreMenu.UPGRADE_PANEL_HEIGHT)
@@ -220,10 +221,22 @@ public final class CraftingCoreScreen extends AbstractContainerScreen<CraftingCo
     }
 
     @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        for (var icon : iconButtons) {
+            if (icon.mouseClicked(mouseX, mouseY, button)) {
+                controlPress = true;
+                return true;
+            }
+        }
+        return configurationOpen || super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        boolean wasButtonPress = false;
+        boolean wasButtonPress = controlPress;
+        controlPress = false;
         for (AltarIconButton iconButton : iconButtons) wasButtonPress |= iconButton.releasePress();
-        if (wasButtonPress) {
+        if (wasButtonPress || configurationOpen) {
             setDragging(false);
             return true;
         }
@@ -246,20 +259,15 @@ public final class CraftingCoreScreen extends AbstractContainerScreen<CraftingCo
     protected void renderTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
         if (MultiplicationScreen.tooltip(graphics, font, hoveredSlot, menu.getCarried(), mouseX, mouseY, this::getTooltipFromContainerItem)) return;
         if (!configurationOpen && hoveredSlot != null
-                && (hoveredSlot.index == CraftingCoreBlockEntity.INJECTOR_SLOT || hoveredSlot.index == CraftingCoreBlockEntity.CENTER_SLOT)) {
+                && hoveredSlot.index == CraftingCoreBlockEntity.INJECTOR_SLOT) {
             List<Component> lines = new ArrayList<>();
             if (hoveredSlot.hasItem() && menu.getCarried().isEmpty()) {
                 lines.addAll(getTooltipFromContainerItem(hoveredSlot.getItem())); lines.add(Component.empty());
             }
-            if (hoveredSlot.index == CraftingCoreBlockEntity.INJECTOR_SLOT) {
-                lines.add(Component.translatable("gui.ae2mm.core_injectors"));
-                lines.add(Component.translatable("gui.ae2mm.core_unlocked", menu.unlockedSlots()));
-                lines.add(Component.translatable(menu.isWorking() ? "gui.ae2mm.core_busy"
-                        : "gui.ae2mm.core_injector_help").withStyle(ChatFormatting.GRAY));
-            } else {
-                lines.add(Component.translatable("gui.ae2mm.core_center"));
-                lines.add(Component.translatable("gui.ae2mm.core_center_help").withStyle(ChatFormatting.GRAY));
-            }
+            lines.add(Component.translatable("gui.ae2mm.core_injectors"));
+            lines.add(Component.translatable("gui.ae2mm.core_unlocked", menu.unlockedSlots()));
+            lines.add(Component.translatable(menu.isWorking() ? "gui.ae2mm.core_busy"
+                    : "gui.ae2mm.core_injector_help").withStyle(ChatFormatting.GRAY));
             graphics.renderComponentTooltip(font, lines, mouseX, mouseY);
             return;
         }

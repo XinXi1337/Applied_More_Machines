@@ -50,6 +50,19 @@ public final class ModMenus {
             ModBlocks.AE_FLUID_LASER_BASE == null ? null : MENUS.register("ae_fluid_laser_base", () ->
                     new MenuType<>(FluidLaserBaseMenu::new, FeatureFlags.DEFAULT_FLAGS));
 
+    public static final DeferredHolder<MenuType<?>, MenuType<SalvagingTableMenu>> AE_SALVAGING_TABLE =
+            ModBlocks.AE_SALVAGING_TABLE == null ? null : MENUS.register(
+                    SalvagingTableBlock.ID,
+                    () -> new MenuType<>(SalvagingTableMenu::new, FeatureFlags.DEFAULT_FLAGS));
+    public static final DeferredHolder<MenuType<?>, MenuType<TimeCrystalGrowerMenu>> AE_TIME_CRYSTAL_GROWER =
+            ModBlocks.AE_TIME_CRYSTAL_GROWER == null ? null : MENUS.register(
+                    com.appliedmoremachines.grower.TimeCrystalGrowerItems.ID,
+                    () -> new MenuType<>(TimeCrystalGrowerMenu::new, FeatureFlags.DEFAULT_FLAGS));
+    public static final DeferredHolder<MenuType<?>, MenuType<WorldInteractionMenu>> AE_WORLD_INTERACTION_MACHINE =
+            ModBlocks.AE_WORLD_INTERACTION_MACHINE == null ? null : MENUS.register(
+                    com.appliedmoremachines.world.WorldInteractionItems.ID,
+                    () -> new MenuType<>(WorldInteractionMenu::new, FeatureFlags.DEFAULT_FLAGS));
+
     public static final DeferredHolder<MenuType<?>, MenuType<ReactorControllerMenu>> AE_REACTORS_CONTROLLER =
             ModBlocks.AE_REACTORS_CONTROLLER == null ? null : MENUS.register("ae_reactors_controller", () ->
                     new MenuType<>(ReactorControllerMenu::new, FeatureFlags.DEFAULT_FLAGS));

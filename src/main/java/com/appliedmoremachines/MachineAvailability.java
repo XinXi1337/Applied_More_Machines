@@ -7,6 +7,7 @@ import net.neoforged.fml.ModList;
 /** Registration-time requirements from machine crafting materials and existing runtime requirements. */
 public final class MachineAvailability {
     private static final Map<String, Set<String>> REQUIREMENTS = Map.ofEntries(
+            Map.entry("ae_world_interaction_machine", Set.of()),
             Map.entry("ae_infusion_pedesta", Set.of("mysticalagriculture")),
             Map.entry("ae_crafting_core", Set.of("draconicevolution")),
             Map.entry("ae_enchanting_table", Set.of()),
@@ -26,6 +27,8 @@ public final class MachineAvailability {
             Map.entry("ae_latex_extraction_processor", Set.of("industrialforegoing")),
             Map.entry("ae_dissolution_chamber_front", Set.of("industrialforegoing")),
             Map.entry("ae_fluid_laser_base", Set.of("industrialforegoing", "ifeu")),
+            Map.entry("ae_salvaging_table", Set.of("apotheosis")),
+            Map.entry("ae_time_crystal_grower", Set.of("justdirethings")),
             Map.entry("ae_reactors_shell", Set.of("bigreactors")),
             Map.entry("ae_reactors_controller", Set.of("bigreactors")),
             Map.entry("ae_reactors_pattern", Set.of("bigreactors")),

@@ -8,3 +8,5 @@ com.appliedmoremachines.integration.BrewingTooltipProvider
 com.appliedmoremachines.integration.EnergizingTooltipProvider
 com.appliedmoremachines.integration.HiddenPowerTooltipProvider
 com.appliedmoremachines.integration.AdaptiveTooltipProvider
+com.appliedmoremachines.integration.TimeCrystalGrowerTooltipProvider
+com.appliedmoremachines.integration.WorldInteractionTooltipProvider

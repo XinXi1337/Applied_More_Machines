@@ -1,8 +1,34 @@
 {
   "sources": [
+    {"type": "minecraft:unstitch", "resource": "ae2mm:block/ae_salvaging_table", "divisor_x": 64, "divisor_y": 64, "regions": [{"sprite": "ae2mm:block/ae_salvaging_table/up", "x": 16, "y": 0, "width": 16, "height": 16}, {"sprite": "ae2mm:block/ae_salvaging_table/west", "x": 0, "y": 16, "width": 16, "height": 16}, {"sprite": "ae2mm:block/ae_salvaging_table/north", "x": 16, "y": 16, "width": 16, "height": 16}, {"sprite": "ae2mm:block/ae_salvaging_table/east", "x": 32, "y": 16, "width": 16, "height": 16}, {"sprite": "ae2mm:block/ae_salvaging_table/south", "x": 48, "y": 16, "width": 16, "height": 16}, {"sprite": "ae2mm:block/ae_salvaging_table/down", "x": 16, "y": 32, "width": 16, "height": 16}]},
     {
       "type": "minecraft:unstitch",
-      "resource": "ae2mm:block/ae_factory_pattern",
+      "resource": "ae2mm:block/ae_jdt/ae_time_crystal_grower",
+      "divisor_x": 64,
+      "divisor_y": 64,
+      "regions": [
+        {"sprite":"ae2mm:block/ae_jdt/ae_time_crystal_grower/up","x":16,"y":0,"width":16,"height":16},
+        {"sprite":"ae2mm:block/ae_jdt/ae_time_crystal_grower/west","x":0,"y":16,"width":16,"height":16},
+        {"sprite":"ae2mm:block/ae_jdt/ae_time_crystal_grower/north","x":16,"y":16,"width":16,"height":16},
+        {"sprite":"ae2mm:block/ae_jdt/ae_time_crystal_grower/east","x":32,"y":16,"width":16,"height":16},
+        {"sprite":"ae2mm:block/ae_jdt/ae_time_crystal_grower/south","x":48,"y":16,"width":16,"height":16},
+        {"sprite":"ae2mm:block/ae_jdt/ae_time_crystal_grower/down","x":16,"y":32,"width":16,"height":16}
+      ]
+    },
+    {
+      "type": "minecraft:unstitch",
+      "resource": "ae2mm:block/ae_jdt/ae_time_crystal_grower_on",
+      "divisor_x": 64,
+      "divisor_y": 64,
+      "regions": [
+        {"sprite":"ae2mm:block/ae_jdt/ae_time_crystal_grower_on/west","x":0,"y":16,"width":16,"height":16},
+        {"sprite":"ae2mm:block/ae_jdt/ae_time_crystal_grower_on/north","x":16,"y":16,"width":16,"height":16},
+        {"sprite":"ae2mm:block/ae_jdt/ae_time_crystal_grower_on/east","x":32,"y":16,"width":16,"height":16}
+      ]
+    },
+    {
+      "type": "minecraft:unstitch",
+      "resource": "ae2mm:block/ae_factory/ae_factory_pattern",
       "divisor_x": 64,
       "divisor_y": 64,
       "regions": [
@@ -52,7 +78,7 @@
     },
     {
       "type": "minecraft:unstitch",
-      "resource": "ae2mm:block/ae_factory_controller",
+      "resource": "ae2mm:block/ae_factory/ae_factory_controller",
       "divisor_x": 64,
       "divisor_y": 64,
       "regions": [
@@ -104,12 +130,12 @@
       "type": "minecraft:filter",
       "pattern": {
         "namespace": "ae2mm",
-        "path": "block/ae_factory_casing"
+        "path": "block/ae_factory/ae_factory_casing"
       }
     },
     {
       "type": "minecraft:unstitch",
-      "resource": "ae2mm:block/ae_factory_casing",
+      "resource": "ae2mm:block/ae_factory/ae_factory_casing",
       "divisor_x": 64,
       "divisor_y": 64,
       "regions": [
@@ -166,7 +192,7 @@
     },
     {
       "type": "minecraft:unstitch",
-      "resource": "ae2mm:block/ae_reactors_controller",
+      "resource": "ae2mm:block/ae_reactors/ae_reactors_controller",
       "divisor_x": 64,
       "divisor_y": 64,
       "regions": [
@@ -216,7 +242,7 @@
     },
     {
       "type": "minecraft:unstitch",
-      "resource": "ae2mm:block/ae_reactors_pattern",
+      "resource": "ae2mm:block/ae_reactors/ae_reactors_pattern",
       "divisor_x": 64,
       "divisor_y": 64,
       "regions": [
@@ -266,7 +292,7 @@
     },
     {
       "type": "minecraft:unstitch",
-      "resource": "ae2mm:block/ae_reactors_fuelrod",
+      "resource": "ae2mm:block/ae_reactors/ae_reactors_fuelrod",
       "divisor_x": 64,
       "divisor_y": 64,
       "regions": [
@@ -318,12 +344,12 @@
       "type": "minecraft:filter",
       "pattern": {
         "namespace": "ae2mm",
-        "path": "block/ae_factory_casing_ture"
+        "path": "block/ae_factory/ae_factory_casing_ture"
       }
     },
     {
       "type": "minecraft:unstitch",
-      "resource": "ae2mm:block/ae_factory_casing_ture",
+      "resource": "ae2mm:block/ae_factory/ae_factory_casing_ture",
       "divisor_x": 64,
       "divisor_y": 64,
       "regions": [

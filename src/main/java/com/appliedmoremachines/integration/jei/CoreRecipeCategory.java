@@ -81,9 +81,7 @@ public final class CoreRecipeCategory implements IRecipeCategory<CoreJeiRecipe> 
                     tooltip.add(Component.translatable("gui.ae2mm.core_recipe_layout"));
                 });
         builder.addSlot(RecipeIngredientRole.INPUT, 80, 80).setSlotName("catalyst")
-                .addItemStacks(stacks(recipe.catalyst(), recipe.catalystCount()))
-                .addRichTooltipCallback((view, tooltip) -> tooltip.add(
-                        Component.translatable("gui.ae2mm.core_center_help")));
+                .addItemStacks(stacks(recipe.catalyst(), recipe.catalystCount()));
         builder.addSlot(RecipeIngredientRole.OUTPUT, RESULT_X, RESULT_Y).setSlotName("result")
                 .addItemStack(display.result().copy());
     }

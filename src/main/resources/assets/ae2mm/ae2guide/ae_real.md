@@ -20,7 +20,7 @@ Install it in the upper-right slot of the [AE Adaptive Compact Factory](ae_adapt
 
 Each core provides **1,000,000 AE** of energy capacity and **eight parallel operations**. Eight cores provide **8,000,000 AE and 64 parallel operations**. Actual batch size also depends on available materials and output space.
 
-Supports every [flawed](ae_flawed_fake.md) and [perfect](ae_perfect_fake.md) recipe, plus five recipes for dragon eggs, end portal frames, reinforced deepslate, elytra and dragon heads, for 47 recipes in total. Check JEI for exact ingredients and yields. All processing recipes are shapeless.
+Supports every [flawed](ae_flawed_fake.md) and [perfect](ae_perfect_fake.md) recipe, plus six recipes for dragon eggs, end portal frames, reinforced deepslate, elytra, dragon heads and matter balls, for 51 recipes in total. Check JEI for exact ingredients and yields. All processing recipes are shapeless.
 
 Each recipe copy still costs 4,000 AE and takes four seconds before upgrades. Factory speed upgrades apply normally. Increased capacity and parallelism do not remove material or energy costs.
 

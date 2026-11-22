@@ -18,9 +18,11 @@ Install it in the upper-right slot of the [AE Adaptive Compact Factory](ae_adapt
 
 Each core provides **512,000 AE** of energy capacity and **two parallel operations**. Eight cores provide **4,096,000 AE and 16 parallel operations**.
 
-Unlocks 21 perfect-tier recipes and inherits all 21 [flawed-tier recipes](ae_flawed_fake.md), for 42 recipes in total. New products include diamonds, netherite, heavy cores, nether stars, shulker shells, bedrock, crying obsidian and dragon's breath. Each recipe copy takes four seconds before upgrades and costs 4,000 AE.
+Unlocks 23 perfect-tier recipes and inherits all 22 [flawed-tier recipes](ae_flawed_fake.md), for 45 recipes in total. New products include diamonds, netherite, heavy cores, nether stars, shulker shells, bedrock, crying obsidian, dragon's breath, matter balls and singularities. Each recipe copy takes four seconds before upgrades and costs 4,000 AE.
 
 The crying obsidian recipe converts **one Obsidian, one Purple Dye and one Ghast Tear into one Crying Obsidian**.
+
+The matter-ball recipe converts **eight White Dyes and one Iron Ingot into eight Matter Balls**. The singularity recipe converts **eight Matter Balls and one Fluix Pearl into eight Singularities**.
 
 One bedrock requires 512 deepslate and 4,096 stone. JEI displays deepslate in the center and 512 stone in each surrounding slot, but actual processing remains shapeless. Dragon's breath requires a plain water bottle, consuming the whole bottle without returning glass.
 

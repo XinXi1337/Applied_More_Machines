@@ -1,0 +1,17 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "apotheosis"
+    }
+  ],
+  "type": "ae2mm:world_anvil",
+  "ingredients": [
+    {
+      "item": "apotheosis:gem"
+    }
+  ],
+  "result": {
+    "id": "apotheosis:gem_dust"
+  }
+}

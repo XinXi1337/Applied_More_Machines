@@ -1,0 +1,16 @@
+{
+  "neoforge:conditions": [{ "type": "neoforge:mod_loaded", "modid": "justdirethings" }],
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": ["ACF", "BGB", "PSP"],
+  "key": {
+    "A": { "item": "ae2:annihilation_plane" },
+    "C": { "item": "justdirethings:polymorphic_catalyst" },
+    "F": { "item": "ae2:formation_plane" },
+    "B": { "item": "justdirethings:time_crystal_budding_block" },
+    "G": { "item": "ae2:growth_accelerator" },
+    "P": { "item": "ae2:spatial_pylon" },
+    "S": { "item": "ae2:256k_crafting_storage" }
+  },
+  "result": { "id": "ae2mm:ae_time_crystal_grower", "count": 1 }
+}

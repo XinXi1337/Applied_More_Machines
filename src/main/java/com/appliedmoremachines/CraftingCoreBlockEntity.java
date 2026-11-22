@@ -21,6 +21,7 @@ import appeng.api.networking.GridFlags;
 import appeng.api.networking.GridHelper;
 import appeng.api.networking.IManagedGridNode;
 import appeng.api.networking.energy.IAEPowerStorage;
+import appeng.api.stacks.AEItemKey;
 import appeng.me.helpers.BlockEntityNodeListener;
 import appeng.me.helpers.IGridConnectedBlockEntity;
 import com.appliedmoremachines.fusion.*;
@@ -28,7 +29,7 @@ import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.ItemHandlerHelper;
+import com.appliedmoremachines.automation.BulkItemExport;
 
 /** Fusion inventory with equipment-gated inputs and an in-place catalyst/product slot. */
 public final class CraftingCoreBlockEntity extends BaseContainerBlockEntity
@@ -178,12 +179,12 @@ public final class CraftingCoreBlockEntity extends BaseContainerBlockEntity
             processing.tick(this, energy, CoreRecipes.get(level), recipe -> recipe.prepare(level, level.registryAccess(), this),
                     CoreInjectors.duration(speed, overload), plan -> {
                         for (int slot = 0; slot < INPUT_COUNT; slot++) setItem(slot, plan.materialsAfter().get(slot).copy());
-                        // Replace the consumed catalyst before planning output capacity.
-                        setItem(CENTER_SLOT, ItemStack.EMPTY);
-                        result = true;
-                        MultiplicationOutputs.deliver(this, new int[]{CENTER_SLOT},
-                                java.util.List.of(MultiplicationUpgrade.product(this, plan.result(), 1)));
+                        setItem(CENTER_SLOT, plan.centerAfter().copy());
+                        result = false;
+                        var product = MultiplicationUpgrade.product(this, plan.result(), 1);
+                        if (!product.isEmpty()) multiplicationUpgrade.retain(AEItemKey.of(product), product.getCount());
                     }, this::setChanged);
+            multiplicationUpgrade.tick();
         }
         if (result && autoExport && outputSides != 0) {
             var front = getBlockState().getValue(CraftingCoreBlock.FACING);
@@ -193,7 +194,7 @@ public final class CraftingCoreBlockEntity extends BaseContainerBlockEntity
                 var targetPos = worldPosition.relative(direction);
                 var target = level.hasChunkAt(targetPos)
                         ? level.getCapability(Capabilities.ItemHandler.BLOCK, targetPos, direction.getOpposite()) : null;
-                if (target != null) setItem(CENTER_SLOT, ItemHandlerHelper.insertItemStacked(target, getItem(CENTER_SLOT).copy(), false));
+                if (target != null) setItem(CENTER_SLOT, BulkItemExport.insert(target, getItem(CENTER_SLOT)));
             }
         }
     }

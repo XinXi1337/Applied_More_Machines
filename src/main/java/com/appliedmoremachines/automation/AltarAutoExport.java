@@ -7,7 +7,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.ItemHandlerHelper;
+
 
 /** Only remove products actually accepted by a selected adjacent inventory. */
 public final class AltarAutoExport {
@@ -22,7 +22,7 @@ public final class AltarAutoExport {
             if ((sides & side.mask()) == 0) continue;
             IItemHandler target = adjacent.apply(side.worldDirection(front));
             if (target == null) continue;
-            ItemStack remaining = ItemHandlerHelper.insertItemStacked(target, output.copy(), false);
+            ItemStack remaining = BulkItemExport.insert(target, output);
             if (remaining.getCount() < output.getCount()) {
                 inventory.setItem(InfusionPedestaBlockEntity.OUTPUT_SLOT, remaining);
             }

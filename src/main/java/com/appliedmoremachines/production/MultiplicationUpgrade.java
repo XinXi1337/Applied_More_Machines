@@ -69,6 +69,15 @@ public final class MultiplicationUpgrade extends SimpleContainer {
     }
     public void retain(AEKey key, long amount) { if (amount > 0) retain(Map.of(key, amount)); }
     public boolean hasPending() { return !pending.isEmpty() || !unresolved.isEmpty(); }
+    public Map<AEKey, Long> pendingSnapshot() {
+        return new LinkedHashMap<>(pending);
+    }
+    public void clearPending() {
+        if (pending.isEmpty() && unresolved.isEmpty()) return;
+        pending.clear();
+        unresolved = new ListTag();
+        setChanged();
+    }
 
     /** Actual acceptance, including partial writes, is the only way to reduce owned outputs. */
     public boolean tick() {

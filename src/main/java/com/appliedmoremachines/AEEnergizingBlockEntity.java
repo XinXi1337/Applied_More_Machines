@@ -1,5 +1,7 @@
 package com.appliedmoremachines;
 
+import com.appliedmoremachines.automation.BulkItemExport;
+
 import com.appliedmoremachines.production.*;
 
 import appeng.api.config.*;
@@ -116,7 +118,7 @@ public final class AEEnergizingBlockEntity extends BaseContainerBlockEntity
             if (!level.hasChunkAt(pos)) continue;
             var target = level.getCapability(Capabilities.ItemHandler.BLOCK, pos, direction.getOpposite());
             if (target != null) for (int i = 25; i < 26; i++) if (!getItem(i).isEmpty()) {
-                ItemStack rest = ItemHandlerHelper.insertItemStacked(target, getItem(i).copy(), false);
+                ItemStack rest = BulkItemExport.insert(target, getItem(i));
                 if (rest.getCount() < getItem(i).getCount()) setItem(i, rest);
             }
         }

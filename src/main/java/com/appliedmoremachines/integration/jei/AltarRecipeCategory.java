@@ -4,6 +4,7 @@ import com.appliedmoremachines.AppliedMoreMachines;
 import com.appliedmoremachines.ModBlocks;
 import com.appliedmoremachines.processing.SeedRecipe;
 import java.util.List;
+import static com.appliedmoremachines.InfusionPedestaMenu.WORK_OFFSET_X;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.builder.ITooltipBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
@@ -48,13 +49,13 @@ public final class AltarRecipeCategory implements IRecipeCategory<SeedRecipe> {
     public void setRecipe(IRecipeLayoutBuilder builder, SeedRecipe recipe, IFocusGroup focuses) {
         List<SeedRecipe.DisplayIngredient> inputs = recipe.displayInputs();
         for (int i = 0; i < inputs.size(); i++) {
-            int x = 17 + i % 3 * 18;
+            int x = WORK_OFFSET_X + 17 + i % 3 * 18;
             int y = 22 + i / 3 * 18;
             builder.addSlot(RecipeIngredientRole.INPUT, x, y).setSlotName("material_" + i)
                     .addItemStacks(inputs.get(i).stacks());
         }
         var level = Minecraft.getInstance().level;
-        if (level != null) builder.addSlot(RecipeIngredientRole.OUTPUT, 109, 41)
+        if (level != null) builder.addSlot(RecipeIngredientRole.OUTPUT, WORK_OFFSET_X + 109, 41)
                 .addItemStack(recipe.source().getResultItem(level.registryAccess()).copy());
     }
 
@@ -63,17 +64,18 @@ public final class AltarRecipeCategory implements IRecipeCategory<SeedRecipe> {
         graphics.blit(TEXTURE, 0, 0, 0, 0, 176, 84, 256, 256);
         graphics.fill(1, 81, 175, 83, 0xffcbccd4);
         graphics.fill(0, 83, 176, 84, 0xff413f54);
-        graphics.fill(14, 18, 72, 78, 0xffcbccd4);
+        graphics.fill(2, 18, 174, 78, 0xffcbccd4);
+        graphics.blit(TEXTURE, WORK_OFFSET_X + 78, 34, 78, 34, 60, 32, 256, 256);
         for (int i = 0; i < 9; i++) {
-            slot.draw(graphics, 16 + i % 3 * 18, 21 + i / 3 * 18);
+            slot.draw(graphics, WORK_OFFSET_X + 16 + i % 3 * 18, 21 + i / 3 * 18);
         }
-        crystal.draw(graphics, 82, 39);
-        progress.draw(graphics, 132, 40);
+        crystal.draw(graphics, WORK_OFFSET_X + 82, 39);
+        progress.draw(graphics, WORK_OFFSET_X + 132, 40);
     }
 
     @Override
     public void getTooltip(ITooltipBuilder tooltip, SeedRecipe recipe, IRecipeSlotsView slots, double x, double y) {
-        if (x >= 78 && x <= 140 && y >= 32 && y <= 66) {
+        if (x >= WORK_OFFSET_X + 78 && x <= WORK_OFFSET_X + 140 && y >= 32 && y <= 66) {
             tooltip.add(Component.translatable("gui.ae2mm.recipe_cost"));
         }
     }
