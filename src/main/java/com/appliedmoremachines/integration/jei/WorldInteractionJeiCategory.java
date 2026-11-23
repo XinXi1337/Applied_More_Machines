@@ -42,14 +42,22 @@ public final class WorldInteractionJeiCategory implements IRecipeCategory<WorldR
             else slot.addItemStacks(java.util.Arrays.stream(n.ingredient().getItems()).map(stack->stack.copyWithCount(n.count())).toList());
             i++;
         }
-        for(i=0;i<recipe.results().size();i++)builder.addSlot(RecipeIngredientRole.OUTPUT,125,22+i*18).addItemStack(recipe.results().get(i));
+        for (i = 0; i < recipe.results().size(); i++) {
+            var output = builder.addSlot(RecipeIngredientRole.OUTPUT, 125, 22 + i * 18).addItemStack(recipe.results().get(i));
+            if (recipe.researchNoteWeight() >= 0) output.addRichTooltipCallback((slot, tooltip) -> {
+                int weight = recipe.researchNoteWeight();
+                if (weight >= 0) tooltip.add(Component.translatable("gui.ae2mm.world_machine.research_chance",
+                        java.math.BigDecimal.valueOf(weight, 2).stripTrailingZeros().toPlainString()));
+            });
+        }
     }
     @Override public void draw(WorldRecipes.Entry recipe, IRecipeSlotsView slots, GuiGraphics graphics, double mx, double my) {
         graphics.blit(TEXTURE, 0, 0, 0, 0, 176, 100, 256, 256);
     }
     @Override public List<Component> getTooltipStrings(WorldRecipes.Entry entry,IRecipeSlotsView slots,double x,double y){
         return x>=96 && x<120 && y>=39 && y<57 ? List.of(
-                Component.literal(String.format(java.util.Locale.ROOT,"%,d AE",entry.kind().cost)),
-                Component.translatable("gui.ae2mm.world_machine.base_seconds", entry.kind().baseTicks / 20)) : List.of();
+                Component.literal(String.format(java.util.Locale.ROOT,"%,d AE",entry.cost())),
+                entry.fixedTicks() > 0 ? Component.translatable("gui.ae2mm.world_machine.fixed_ticks", entry.fixedTicks())
+                        : Component.translatable("gui.ae2mm.world_machine.base_seconds", entry.duration(0) / 20)) : List.of();
     }
 }

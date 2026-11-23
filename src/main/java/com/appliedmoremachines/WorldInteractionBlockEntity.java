@@ -68,6 +68,7 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
     public ItemStack beeEgg() { return beeEgg; }
     public List<ItemStack> activeItems() { return activeDisplay; }
     public boolean animating() { return animating; }
+    public boolean effectsDisabled() { return effectsDisabled; }
     public Kind lastEffect() { return lastEffect; }
     public float effectAge(float partialTick) {
         return lastEffect == null || level == null ? Float.MAX_VALUE : Math.max(0, level.getGameTime() - completedAt) + partialTick;
@@ -81,7 +82,7 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
     }
 
     private int ticks, duration, outputSides;
-    private boolean autoExport;
+    private boolean autoExport, effectsDisabled;
     private final DissolutionEnergyStorage energy = new DissolutionEnergyStorage(this::setChanged, 8_000_000);
     private final IEnergyStorage forgeEnergy = new InfusionForgeEnergyStorage(energy);
     private final IManagedGridNode mainNode = GridHelper.createManagedNode(this, BlockEntityNodeListener.INSTANCE)
@@ -96,6 +97,7 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
                 case 2 -> ticks;
                 case 3 -> duration;
                 case 4 -> fireToolSlot + 1;
+                case WorldInteractionMenu.EFFECTS_DISABLED_DATA -> effectsDisabled ? 1 : 0;
                 default -> 0;
             };
         }
@@ -103,7 +105,10 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
         @Override public void set(int index, int value) {
             if (index == 0) autoExport = value != 0;
             else if (index == 1) outputSides = value & InfusionOutputSide.ALL_SIDES;
-            else return;
+            else if (index == WorldInteractionMenu.EFFECTS_DISABLED_DATA) {
+                setEffectsDisabled(value != 0);
+                return;
+            } else return;
             setChanged();
         }
 
@@ -120,6 +125,21 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
     @Override protected Component getDefaultName() { return Component.translatable("block.ae2mm." + ID); }
     @Override protected AbstractContainerMenu createMenu(int id, Inventory inventory) { return new WorldInteractionMenu(id, inventory, this); }
     public ContainerData getSettings() { return settings; }
+
+    private void setEffectsDisabled(boolean disabled) {
+        if (effectsDisabled == disabled) return;
+        effectsDisabled = disabled;
+        if (disabled) {
+            lastEffect = null;
+            completedAt = 0;
+            var state = getBlockState();
+            if (level != null && !level.isClientSide && state.getValue(WorldInteractionBlock.WINDOW) == WorldInteractionBlock.Window.GHOST) {
+                level.setBlock(worldPosition, state.setValue(WorldInteractionBlock.WINDOW, WorldInteractionBlock.Window.PANEL), Block.UPDATE_ALL);
+            }
+        }
+        setChanged();
+        syncDisplay();
+    }
 
     @Override public boolean canPlaceItem(int slot, ItemStack stack) {
         return slot >= 0 && slot < OUTPUT ? slot != fireToolSlot && !stack.isEmpty()
@@ -228,7 +248,7 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
                 residue = plans.isEmpty() && items.subList(0, OUTPUT).stream().anyMatch(stack -> !stack.isEmpty());
                 for (Plan plan : plans) {
                     if (!fits(plan.entry.results())) { blocked = true; continue; }
-                    if (getAECurrentPower() < plan.entry.kind().cost) { shortPower = true; continue; }
+                    if (getAECurrentPower() < plan.entry.cost()) { shortPower = true; continue; }
                     if (start(plan, false)) { blocked = shortPower = false; break; }
                 }
             }
@@ -243,7 +263,7 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
                         if (kind == null) {
                             for (Plan plan : matchingPlans()) {
                                 if (!fits(plan.entry.results())) { blocked = true; continue; }
-                                if (getAECurrentPower() < plan.entry.kind().cost) { shortPower = true; continue; }
+                                if (getAECurrentPower() < plan.entry.cost()) { shortPower = true; continue; }
                                 if (start(plan, false)) {
                                     running = true;
                                     blocked = shortPower = false;
@@ -263,7 +283,8 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
         boolean finishing = lastEffect == Kind.FLUX && effectAge(0) < (kind == null ? 80 : 20)
                 || lastEffect == Kind.EXPLOSION && effectAge(0) < 10;
         var next=state.setValue(WorldInteractionBlock.LAMP,lamp).setValue(WorldInteractionBlock.WINDOW,
-                running || finishing || kind == Kind.FIRE || kind == Kind.BEE ? WorldInteractionBlock.Window.GHOST : WorldInteractionBlock.Window.PANEL);
+                !effectsDisabled && (running || finishing || kind == Kind.FIRE || kind == Kind.BEE)
+                        ? WorldInteractionBlock.Window.GHOST : WorldInteractionBlock.Window.PANEL);
         if (state != next) level.setBlock(worldPosition,next,Block.UPDATE_ALL);
         if (state != next || changedAnimation) syncDisplay();
     }
@@ -285,7 +306,7 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
         return cachedPlans = List.copyOf(plans);
     }
     public void onRodStrike() {
-        if (kind != null || !mainNode.isActive() || lastStart == level.getGameTime() || getAECurrentPower() < Kind.LIGHTNING.cost) return;
+        if (kind != null || !mainNode.isActive() || lastStart == level.getGameTime()) return;
         for (var plan : matchingPlans()) {
             if (plan.entry.kind() == Kind.LIGHTNING && fits(plan.entry.results()) && start(plan, true)) return;
         }
@@ -296,7 +317,9 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
         return inventory.extract(TeslaCoilNative.outputKey(false),1,Actionable.MODULATE,source)==1;
     }
     private boolean start(Plan plan, boolean struck){
-        var entry=plan.entry; var result=new ArrayList<>(entry.assemble(level,items.subList(0,OUTPUT)));
+        var entry=plan.entry;
+        if (getAECurrentPower() < entry.cost()) return false;
+        var result=new ArrayList<>(entry.assemble(level,items.subList(0,OUTPUT)));
         int toolSlot = -1;
         var usedSlots=new ArrayList<Integer>();var held=new ArrayList<ItemStack>();
         for (int i = 0; i < OUTPUT; i++) {
@@ -312,8 +335,8 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
         int[] sourceSlots=usedSlots.stream().mapToInt(Integer::intValue).toArray();
         for(int j=0;j<sourceSlots.length;j++)removeItem(sourceSlots[j],reserved.get(j).getCount());
         beeEgg=kind==Kind.BEE?entry.needs().getFirst().exact().copy():ItemStack.EMPTY;
-        extractAEPower(kind.cost,Actionable.MODULATE,PowerMultiplier.ONE);int speed=0;for(int i=UPGRADE;i<SIZE;i++)speed+=speedSteps(getItem(i));
-        duration=kind.duration(speed);ticks=0;lastStart=level.getGameTime();syncDisplay();setChanged();return true;
+        extractAEPower(entry.cost(),Actionable.MODULATE,PowerMultiplier.ONE);int speed=0;for(int i=UPGRADE;i<SIZE;i++)speed+=speedSteps(getItem(i));
+        duration=entry.duration(speed);ticks=0;lastStart=level.getGameTime();syncDisplay();setChanged();return true;
     }
     private boolean fits(List<ItemStack> products){return layout(products)!=null;}
     private List<ItemStack> layout(List<ItemStack> products){
@@ -352,13 +375,13 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
                 int damage = tool.getDamageValue() + 8;
                 if (damage >= tool.getMaxDamage()) {
                     items.set(fireToolSlot, ItemStack.EMPTY);
-                    level.playSound(null, worldPosition, SoundEvents.ITEM_BREAK, SoundSource.BLOCKS, 1f, 1f);
+                    if (!effectsDisabled) level.playSound(null, worldPosition, SoundEvents.ITEM_BREAK, SoundSource.BLOCKS, 1f, 1f);
                 } else tool.setDamageValue(damage);
             }
         }
         for (int i = 0; i < after.size(); i++) items.set(OUTPUT + i, after.get(i));
         long now = level.getGameTime();
-        if (kind != Kind.FLUX || now >= fluxReadyAt) {
+        if (!effectsDisabled && (kind != Kind.FLUX || now >= fluxReadyAt)) {
             completedAt = now;
             lastEffect = kind;
             if (kind == Kind.FLUX) fluxReadyAt = now + FLUX_EFFECT_COOLDOWN_TICKS;
@@ -399,6 +422,7 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
         tag.putInt("Ticks", ticks);
         tag.putInt("Duration", duration);
         tag.putBoolean("Animating", animating);
+        tag.putBoolean("EffectsDisabled", effectsDisabled);
         if (lastEffect != null) tag.putString("Effect", lastEffect.name());
         tag.putLong("CompletedAt", completedAt);
         return tag;
@@ -413,6 +437,7 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
         displayTime = level == null ? 0 : level.getGameTime();
     }
     private void loadEffect(CompoundTag tag) {
+        effectsDisabled = tag.getBoolean("EffectsDisabled");
         try { lastEffect = Kind.valueOf(tag.getString("Effect")); }
         catch (IllegalArgumentException ignored) { lastEffect = null; }
         completedAt = tag.getLong("CompletedAt");
@@ -461,6 +486,7 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
         tag.putInt("Duration", duration);
         tag.putDouble("StoredAE", getAECurrentPower());
         tag.putBoolean("AutoExport", autoExport);
+        tag.putBoolean("EffectsDisabled", effectsDisabled);
         tag.putInt("OutputSides", outputSides);
         mainNode.saveToNBT(tag);
     }

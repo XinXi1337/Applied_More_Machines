@@ -27,6 +27,8 @@ import net.minecraft.world.item.ItemStack;
 
 @JeiPlugin
 public final class AdaptiveJeiPlugin implements IModPlugin {
+    static final RecipeType<AdaptiveMachinesJeiCategory.Page> SUPPORTED_MACHINES = RecipeType.create(
+            "ae2mm", "adaptive_supported_machines", AdaptiveMachinesJeiCategory.Page.class);
     public static final RecipeType<com.appliedmoremachines.adaptive.FakeRecipes.Entry> FAKE = RecipeType.create(
             "ae2mm", "fake", com.appliedmoremachines.adaptive.FakeRecipes.Entry.class);
     public static final RecipeType<FakeRecipes.Entry> FLAWED_FAKE = RecipeType.create("ae2mm", "flawed_fake", FakeRecipes.Entry.class);
@@ -35,12 +37,15 @@ public final class AdaptiveJeiPlugin implements IModPlugin {
         return switch(tier) { case FLAWED -> FLAWED_FAKE; case PERFECT -> FAKE; case REAL -> REAL; };
     }
     @Override public void registerCategories(IRecipeCategoryRegistration registration) {
+        registration.addRecipeCategories(new AdaptiveMachinesJeiCategory(registration.getJeiHelpers().getGuiHelper()));
         for(var tier:FakeTier.values())registration.addRecipeCategories(new FakeJeiCategory(registration.getJeiHelpers().getGuiHelper(),tier));
     }
     @Override public void registerRecipes(IRecipeRegistration registration) {
+        registration.addRecipes(SUPPORTED_MACHINES, AdaptiveMachinesJeiCategory.pages());
         for(var tier:FakeTier.values())registration.addRecipes(fakeType(tier),FakeRecipes.available(tier));
     }
     @Override public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
+        registration.addRecipeCatalyst(com.appliedmoremachines.ModBlocks.AE_ADAPTIVE_COMPACT_FACTORY.get(), SUPPORTED_MACHINES);
         for(var tier:FakeTier.values()){
             registration.addRecipeCatalyst(BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("ae2mm",tier.id)),fakeType(tier));
             registration.addRecipeCatalyst(com.appliedmoremachines.ModBlocks.AE_ADAPTIVE_COMPACT_FACTORY.get(),fakeType(tier));
@@ -50,7 +55,7 @@ public final class AdaptiveJeiPlugin implements IModPlugin {
     @Override public void onRuntimeAvailable(IJeiRuntime runtime){
         ResearchJeiBridge.bind(stacks->{
             var bookmarks=runtime.getBookmarkManager();
-            for(var stack:stacks)runtime.getIngredientManager().createTypedIngredient(VanillaTypes.ITEM_STACK,stack.copyWithCount(1),false)
+            for(var stack:stacks)runtime.getIngredientManager().createTypedIngredient(VanillaTypes.ITEM_STACK,stack.copy(),false)
                     .ifPresent(ingredient->{if(!bookmarks.contains(ingredient))bookmarks.add(ingredient);});
         });
     }

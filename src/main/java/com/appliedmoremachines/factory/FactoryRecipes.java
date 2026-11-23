@@ -15,6 +15,7 @@ import net.neoforged.fml.ModList;
 /** One native execution, never a ratio-normalized or player-scaled recipe. */
 public final class FactoryRecipes {
     public static final int BULK_MULTIPLIER = 1_000;
+    public static final double STANDARD_ROUND_FEE = -1;
     private static long generation;
     private FactoryRecipes() {}
     public static void invalidate() { generation++; }
@@ -22,9 +23,13 @@ public final class FactoryRecipes {
     public static boolean chemicalsAvailable() {
         return ModList.get().isLoaded("mekanism") && ModList.get().isLoaded("appmek") && FactoryChemicalKeys.available();
     }
-    public record Match(String recipe, Map<AEKey, Long> inputs, Map<AEKey, Long> outputs, Map<AEKey, Long> remainders) {
+    public record Match(String recipe, Map<AEKey, Long> inputs, Map<AEKey, Long> outputs, Map<AEKey, Long> remainders,
+            double nativeEnergyAE) {
         public Match(String recipe, Map<AEKey, Long> inputs, Map<AEKey, Long> outputs) {
             this(recipe, inputs, outputs, Map.of());
+        }
+        public Match(String recipe, Map<AEKey, Long> inputs, Map<AEKey, Long> outputs, Map<AEKey, Long> remainders) {
+            this(recipe, inputs, outputs, remainders, STANDARD_ROUND_FEE);
         }
         /** More native operations per round; encoded quantities and controller time stay native. */
         public int parallelMultiplier() {

@@ -37,6 +37,8 @@ public final class FactoryProcessor {
     public static final int IDLE = 0, WORKING = 1, OFFLINE = 2, NO_POWER = 3,
             CHEMICAL_MISSING = 4, RECIPE_CHANGED = 5, OUTPUT_FULL = 6, UNFORMED = 7;
     private final FactoryProcessingData data;
+    private static final String NATIVE_COST = "NativeEnergyAE";
+    private static final String NATIVE_PAID = "PaidNativeAE";
     /** A run of identical native operations, also stored as one counted Work entry. */
     private static final class Work {
         final CompoundTag tag;
@@ -66,6 +68,7 @@ public final class FactoryProcessor {
     private int elapsed, duration, roundParallel, roundKinds, state, illegal, chemicalPaused;
     private double credit;
     private boolean validationRequired = true;
+    private int installedUpgrades = -1;
     private List<GenericStack> displayCache;
 
     public FactoryProcessor(FactoryProcessingData data) { this.data = data; }
@@ -231,7 +234,13 @@ public final class FactoryProcessor {
                         task.getList("Outputs", Tag.TAG_COMPOUND));
                 var result = validated.computeIfAbsent(key, ignored -> validate(owner, task, registries));
                 boolean rejected = result.recipe() == null;
-                if (!rejected) task.put("Remainders", FactoryAmounts.save(result.remainders(), registries));
+                if (!rejected) {
+                    task.put("Remainders", FactoryAmounts.save(result.remainders(), registries));
+                    if (result.nativeEnergyAE() < 0) {
+                        task.remove(NATIVE_COST);
+                        task.remove(NATIVE_PAID);
+                    } else task.putDouble(NATIVE_COST, result.nativeEnergyAE());
+                }
                 invalidActive |= task.getBoolean("Active") && rejected;
                 missing |= result.missing();
                 invalid |= rejected && !result.missing();
@@ -262,13 +271,8 @@ public final class FactoryProcessor {
                 for (int index = 0; index < work.size(); index++) {
                     Work batch = work.get(index);
                     int count = selected.getOrDefault(index, 0);
-                    if (count > 0) {
-                        CompoundTag task = batch.tag.copy();
-                        task.putBoolean("Active", true);
-                        append(next, task, count);
-                        active += count;
-                    }
-                    if (count < batch.copies) append(next, batch.tag, batch.copies - count);
+                    selectForRound(next, batch, count);
+                    active += count;
                 }
                 work.clear(); work.addAll(next);
                 displayCache = null;
@@ -276,9 +280,7 @@ public final class FactoryProcessor {
             }
             validationRequired = false;
         }
-        double paid = FactoryEnergy.pay(FactoryEnergy.source(grid, source), credit);
-        if (paid != credit) { credit = paid; data.setDirty(); }
-        if (credit + 0.000001 < FactoryEnergy.ROUND_COST) { pause(NO_POWER); return; }
+        if (!payRound(FactoryEnergy.source(grid, source))) { pause(NO_POWER); return; }
         state = WORKING;
         elapsed++;
         data.setDirty();
@@ -300,12 +302,68 @@ public final class FactoryProcessor {
             }
             task.putBoolean("Complete", true);
             task.put("Inputs", new ListTag());
+            task.remove(NATIVE_COST);
+            task.remove(NATIVE_PAID);
         }
         active = 0;
         elapsed = 0; credit = 0;
         displayCache = null;
         flush(grid, source, registries);
         if (!hasWork()) state = IDLE;
+    }
+
+    private static void selectForRound(List<Work> next, Work work, int count) {
+        if (count == 0) {
+            append(next, work.tag, work.copies);
+            return;
+        }
+        var selected = work.tag.copy();
+        selected.putBoolean("Active", true);
+        if (count < work.copies) {
+            // Assign credit to the selected copies first and keep the balance with the queued copies.
+            double paid = nativePaid(work.tag);
+            if (paid > 0) {
+                double selectedPaid = Math.min(paid, work.tag.getDouble(NATIVE_COST) * count);
+                writeNativePaid(selected, selectedPaid);
+                writeNativePaid(work.tag, paid - selectedPaid);
+            }
+        }
+        append(next, selected, count);
+        append(next, work.tag, work.copies - count);
+    }
+
+    private boolean payRound(FactoryEnergy.Source source) {
+        boolean standardFee = false;
+        for (Work batch : work) {
+            var task = batch.tag;
+            if (!task.getBoolean("Active")) continue;
+            if (!task.contains(NATIVE_COST)) {
+                standardFee = true;
+                continue;
+            }
+            double cost = task.getDouble(NATIVE_COST) * batch.copies;
+            double previous = nativePaid(task);
+            double paid = FactoryEnergy.payNative(source, previous, cost);
+            if (paid != previous) {
+                writeNativePaid(task, paid);
+                data.setDirty();
+            }
+            if (paid < cost) return false;
+        }
+        if (!standardFee) return true;
+        double paid = FactoryEnergy.pay(source, credit);
+        if (paid != credit) { credit = paid; data.setDirty(); }
+        return credit + 0.000001 >= FactoryEnergy.ROUND_COST;
+    }
+
+    private static double nativePaid(CompoundTag tag) {
+        double paid = tag.getDouble(NATIVE_PAID);
+        return Double.isFinite(paid) && paid > 0 ? paid : 0;
+    }
+
+    private static void writeNativePaid(CompoundTag tag, double paid) {
+        if (paid > 0) tag.putDouble(NATIVE_PAID, paid);
+        else tag.remove(NATIVE_PAID);
     }
 
     private record Transfer(Work work, String field, Map<AEKey, Long> amounts) {}
@@ -393,7 +451,7 @@ public final class FactoryProcessor {
 
     private static void append(List<Work> target, CompoundTag tag, int copies) {
         if (copies <= 0) return;
-        if (!target.isEmpty() && target.getLast().tag.equals(tag)) target.getLast().copies += copies;
+        if (!target.isEmpty() && !tag.contains(NATIVE_PAID) && target.getLast().tag.equals(tag)) target.getLast().copies += copies;
         else target.add(new Work(tag, copies));
     }
 
@@ -414,14 +472,15 @@ public final class FactoryProcessor {
     }
 
     private record ValidationKey(CompoundTag pattern, ListTag inputs, ListTag outputs) {}
-    private record Validated(String recipe, boolean missing, int multiplier, Map<AEKey, Long> remainders) {}
+    private record Validated(String recipe, boolean missing, int multiplier, Map<AEKey, Long> remainders, double nativeEnergyAE) {}
     private Validated validate(FactoryControllerBlockEntity owner, CompoundTag task, HolderLookup.Provider registries) {
         var inputs = FactoryAmounts.load(task.getList("Inputs", Tag.TAG_COMPOUND), registries);
-        if (inputs == null || chemicalUnavailable(task)) return new Validated(null, true, 1, Map.of());
+        if (inputs == null || chemicalUnavailable(task)) return new Validated(null, true, 1, Map.of(), FactoryRecipes.STANDARD_ROUND_FEE);
         var key = AEKey.fromTagGeneric(registries, task.getCompound("Pattern"));
         IPatternDetails details = key instanceof AEItemKey item ? decode(item, owner) : null;
         var match = details == null ? null : cachedMatch(owner, details, inputs);
-        return new Validated(match == null ? null : match.recipe(), false, match == null ? 1 : match.parallelMultiplier(), match == null ? Map.of() : match.remainders());
+        return match == null ? new Validated(null, false, 1, Map.of(), FactoryRecipes.STANDARD_ROUND_FEE)
+                : new Validated(match.recipe(), false, match.parallelMultiplier(), match.remainders(), match.nativeEnergyAE());
     }
 
     private boolean canceled(Work task) { return data.canceled(task.job); }
@@ -457,17 +516,27 @@ public final class FactoryProcessor {
         long now = level.getGameTime();
         FactoryControllerBlockEntity nextHost = host(owner);
         boolean formed = owner.isFormed();
+        var structure = FactoryStructure.definition();
+        int nextUpgrades = formed ? structure.installedUpgrades(FactoryStructures.view(level), owner.formation()) : 0;
         if (refreshed != Long.MIN_VALUE && now - refreshed < 20 && generation == FactoryRecipes.generation()
-                && advertisedHost == nextHost && (formed || available.isEmpty())) return;
+                && installedUpgrades == nextUpgrades && advertisedHost == nextHost && (formed || available.isEmpty())) return;
+        installedUpgrades = nextUpgrades;
         refreshed = now;
         long nextGeneration = FactoryRecipes.generation();
         List<AEItemKey> nextInstalled = new ArrayList<>();
         Set<ResourceLocation> nextMachines = new LinkedHashSet<>();
         if (formed) {
+            for (var upgrade : FactoryStructure.Upgrade.values()) if ((nextUpgrades & upgrade.bit()) != 0) nextMachines.add(upgrade.machine);
             for (var cell : FactoryStructure.definition().cells()) {
                 var pos = owner.formation().position(cell.offset());
                 if (!level.hasChunkAt(pos)) continue;
-                nextMachines.add(BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()));
+                if (cell.block().getNamespace().equals("mekanism") || cell.block().getNamespace().equals("mekmm")) {
+                    nextMachines.add(BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()));
+                }
+            }
+            for (var offset : FactoryStructure.definition().patternOffsets()) {
+                var pos = owner.formation().position(offset);
+                if (!level.hasChunkAt(pos)) continue;
                 if (level.getBlockEntity(pos) instanceof FactoryPatternBlockEntity assembly) {
                     for (int slot = 0; slot < assembly.getContainerSize(); slot++) {
                         if (!assembly.getItem(slot).isEmpty()) nextInstalled.add(AEItemKey.of(assembly.getItem(slot)));

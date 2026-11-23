@@ -39,7 +39,10 @@ final class FactoryPreviewWidget implements IRecipeWidget {
         pose.pushPose();
         try {
             pose.translate(width / 2.0, height / 2.0, 120.0);
-            pose.scale(5.35F, -5.35F, 5.35F);
+            double diagonal = Math.sqrt(FactoryStructure.SIZE_X * FactoryStructure.SIZE_X
+                    + FactoryStructure.SIZE_Y * FactoryStructure.SIZE_Y + FactoryStructure.SIZE_Z * FactoryStructure.SIZE_Z);
+            float scale = (float) (0.96 * Math.min(width, height) / diagonal);
+            pose.scale(scale, -scale, scale);
             pose.mulPose(Axis.XP.rotationDegrees(rotation.pitch));
             pose.mulPose(Axis.YP.rotationDegrees(rotation.yaw));
             pose.translate(-FactoryStructure.SIZE_X / 2.0, -FactoryStructure.SIZE_Y / 2.0,

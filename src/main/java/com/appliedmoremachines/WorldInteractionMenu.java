@@ -20,7 +20,8 @@ public final class WorldInteractionMenu extends AbstractContainerMenu {
     public static final int FIRST_STAGE_X = 44, SECOND_STAGE_X = 80, RESULT_X = 116;
     public static final int PLAYER_START = 12, HOTBAR_START = PLAYER_START + 27, PLAYER_END = HOTBAR_START + 9;
     public static final int UPGRADE_START = PLAYER_END, UPGRADE_COUNT = SIZE - UPGRADE;
-    public static final int DATA_COUNT = 5, MAIN_PAGE = 100, CONFIG_PAGE = 101;
+    public static final int DATA_COUNT = 6, MAIN_PAGE = 100, CONFIG_PAGE = 101, TOGGLE_EFFECTS = 102;
+    static final int EFFECTS_DISABLED_DATA = 5;
 
     private final Container machine;
     private final ContainerData data;
@@ -66,6 +67,7 @@ public final class WorldInteractionMenu extends AbstractContainerMenu {
     }
 
     public boolean autoExport() { return data.get(0) != 0; }
+    public boolean effectsDisabled() { return data.get(EFFECTS_DISABLED_DATA) != 0; }
     public boolean isOutputSideEnabled(InfusionOutputSide side) { return (data.get(1) & side.mask()) != 0; }
     public float progress() { return data.get(3) > 0 ? Math.clamp((float) data.get(2) / data.get(3), 0F, 1F) : 0F; }
     public void setConfigurationOpen(boolean open) { configurationOpen = open; }
@@ -85,6 +87,9 @@ public final class WorldInteractionMenu extends AbstractContainerMenu {
         } else if (id == 0) {
             data.set(0, autoExport() ? 0 : 1);
             if (!autoExport()) configurationOpen = false;
+        } else if (id == TOGGLE_EFFECTS) {
+            if (configurationOpen) return false;
+            data.set(EFFECTS_DISABLED_DATA, effectsDisabled() ? 0 : 1);
         } else {
             var side = InfusionOutputSide.fromButtonId(id);
             if (side == null || !configurationOpen || !autoExport()) return false;

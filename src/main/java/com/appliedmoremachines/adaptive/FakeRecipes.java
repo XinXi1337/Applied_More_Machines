@@ -39,6 +39,8 @@ public final class FakeRecipes {
                 case PATH_PREFIX + "matter_ball_ingot" -> ring(Items.IRON_INGOT, Items.WHITE_DYE);
                 case PATH_PREFIX + "matter_ball_block" -> ring(Items.IRON_BLOCK, Items.WHITE_DYE);
                 case PATH_PREFIX + "singularity" -> ring(item("ae2:fluix_pearl"), item("ae2:matter_ball"));
+                case PATH_PREFIX + "cobweb" -> java.util.stream.IntStream.range(0, 9)
+                        .mapToObj(i -> s(i % 2 == 0 ? Items.STICK : Items.WHITE_DYE, 1)).toList();
                 default -> inputs.stream().map(ItemStack::copy).toList();
             };
         }
@@ -87,6 +89,11 @@ public final class FakeRecipes {
     private static ItemStack water() { return PotionContents.createItemStack(Items.POTION, Potions.WATER); }
     private static void add(List<Entry> list, FakeTier tier, String path, ItemStack output, ItemStack... inputs) {
         list.add(new Entry(ResourceLocation.fromNamespaceAndPath("ae2mm", PATH_PREFIX + path), tier, List.of(inputs), output));
+    }
+
+    private static void addIce(List<Entry> recipes, FakeTier tier, String path, Item output, Item glass) {
+        recipes.add(new Entry(ResourceLocation.fromNamespaceAndPath("ae2mm", PATH_PREFIX + path), tier,
+                List.of(s(glass, 8), s(Items.SNOW_BLOCK, 1)), s(output, 8), new FluidStack(Fluids.WATER, 1000), FluidStack.EMPTY));
     }
     private static List<Entry> create() {
         var certusId = ResourceLocation.parse("ae2:certus_quartz_crystal");
@@ -150,6 +157,24 @@ public final class FakeRecipes {
         add(result, FakeTier.PERFECT, "matter_ball_ingot", s(matterBall, 8), s(Items.IRON_INGOT, 1), s(Items.WHITE_DYE, 8));
         add(result, FakeTier.REAL, "matter_ball_block", s(matterBall, 64), s(Items.IRON_BLOCK, 1), s(Items.WHITE_DYE, 8));
         add(result, FakeTier.PERFECT, "singularity", s(singularity, 8), s(matterBall, 8), s(fluixPearl, 1));
+        add(result, FakeTier.FLAWED, "bee_nest", s(Items.BEE_NEST, 1), s(Items.HONEYCOMB_BLOCK, 1), s(Items.OAK_LOG, 1));
+        add(result, FakeTier.FLAWED, "cobbled_deepslate", s(Items.COBBLED_DEEPSLATE, 1), s(Items.COBBLESTONE, 1), s(Items.FLINT, 1));
+        add(result, FakeTier.FLAWED, "basalt", s(Items.BASALT, 1), s(Items.DEEPSLATE, 1), s(Items.FLINT, 1));
+        add(result, FakeTier.FLAWED, "red_sand", s(Items.RED_SAND, 8), s(Items.SAND, 8), s(Items.RED_DYE, 1));
+        add(result, FakeTier.FLAWED, "tuff", s(Items.TUFF, 8), s(Items.GRAVEL, 8), s(Items.GRAY_DYE, 1));
+        add(result, FakeTier.FLAWED, "dripstone_block", s(Items.DRIPSTONE_BLOCK, 8), s(Items.STONE, 8), s(Items.BROWN_DYE, 1));
+        add(result, FakeTier.FLAWED, "granite", s(Items.GRANITE, 8), s(Items.GRAVEL, 8), s(Items.BROWN_DYE, 1));
+        add(result, FakeTier.FLAWED, "diorite", s(Items.DIORITE, 8), s(Items.GRAVEL, 8), s(Items.WHITE_DYE, 1));
+        add(result, FakeTier.FLAWED, "andesite", s(Items.ANDESITE, 16), s(Items.STONE, 8), s(Items.GRAVEL, 8));
+        add(result, FakeTier.FLAWED, "calcite", s(Items.CALCITE, 8), s(Items.DIORITE, 8), s(Items.QUARTZ, 1));
+        add(result, FakeTier.FLAWED, "blackstone", s(Items.BLACKSTONE, 8), s(Items.COBBLED_DEEPSLATE, 8), s(Items.BLACK_DYE, 1));
+        addIce(result, FakeTier.FLAWED, "ice", Items.ICE, Items.CYAN_STAINED_GLASS);
+        add(result, FakeTier.FLAWED, "acacia_log", s(Items.ACACIA_LOG, 8), s(Items.OAK_LOG, 8), s(Items.BRICK, 1));
+        add(result, FakeTier.FLAWED, "honeycomb", s(Items.HONEYCOMB, 8), s(Items.SUGAR, 8), s(Items.ORANGE_DYE, 1));
+        add(result, FakeTier.FLAWED, "cobweb", s(Items.COBWEB, 1), s(Items.STICK, 5), s(Items.WHITE_DYE, 4));
+        addIce(result, FakeTier.PERFECT, "packed_ice", Items.PACKED_ICE, Items.LIGHT_BLUE_STAINED_GLASS);
+        add(result, FakeTier.PERFECT, "wither_rose", s(Items.WITHER_ROSE, 1), s(Items.POPPY, 1), s(Items.BLACK_DYE, 1));
+        addIce(result, FakeTier.REAL, "blue_ice", Items.BLUE_ICE, Items.BLUE_STAINED_GLASS);
         return List.copyOf(result);
     }
     private static Item item(String id) {

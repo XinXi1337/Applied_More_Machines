@@ -34,10 +34,24 @@ public final class WorldRecipes {
         boolean accepts(ItemStack stack) { return !stack.isEmpty() && (exact.isEmpty() ? ingredient.test(stack) : ItemStack.isSameItemSameComponents(exact, stack)); }
         public static Need of(Ingredient i) { return new Need(i,1,true,ItemStack.EMPTY); }
     }
-    public record Entry(String id, Kind kind, List<Need> needs, List<ItemStack> results, TransformRecipe transform, int priority) {
+    public record Entry(String id, Kind kind, List<Need> needs, List<ItemStack> results, TransformRecipe transform, int priority,
+            int cost, int fixedTicks) {
+        public Entry(String id, Kind kind, List<Need> needs, List<ItemStack> results, TransformRecipe transform, int priority) {
+            this(id, kind, needs, results, transform, priority, kind.cost);
+        }
+        public Entry(String id, Kind kind, List<Need> needs, List<ItemStack> results, TransformRecipe transform, int priority, int cost) {
+            this(id, kind, needs, results, transform, priority, cost, 0);
+        }
+        public int duration(int speedSteps) { return fixedTicks > 0 ? fixedTicks : kind.duration(speedSteps); }
         public int weight() {return needs.stream().mapToInt(Need::count).sum();}
+        public int researchNoteWeight() {
+            return WorldResearchExplosion.ID.equals(id) && lightningTechLoaded() ? WorldResearchExplosion.researchWeight() : -1;
+        }
         public List<ItemStack> assemble(Level level, List<ItemStack> inputs) {
-            return transform == null ? results.stream().map(ItemStack::copy).toList() : List.of(transform.assemble(new TransformRecipeInput(inputs),level.registryAccess()));
+            if (transform != null) return List.of(transform.assemble(new TransformRecipeInput(inputs),level.registryAccess()));
+            var output = results.stream().map(ItemStack::copy).toList();
+            if (WorldResearchExplosion.ID.equals(id) && lightningTechLoaded()) WorldResearchExplosion.initialize(output.getFirst());
+            return output;
         }
     }
     public record Allocation(int[] taken) {}
@@ -64,7 +78,19 @@ public final class WorldRecipes {
     private static final Map<RecipeManager,List<Entry>> CACHE=new WeakHashMap<>();
     public static synchronized void invalidate(){CACHE.clear();}
     public static synchronized List<Entry> all(Level level){return CACHE.computeIfAbsent(level.getRecipeManager(),manager->collect(level,manager));}
+    public static List<Entry> forJei(Level level) {
+        // Read current recipe data and optional mod config, independent of the processing cache.
+        var entries = new ArrayList<>(collect(level, level.getRecipeManager()));
+        for (int i = 1; i < entries.size(); i++) {
+            if (WorldResearchExplosion.ID.equals(entries.get(i).id())) {
+                entries.addFirst(entries.remove(i));
+                break;
+            }
+        }
+        return List.copyOf(entries);
+    }
     public static ItemStack item(String id){return BuiltInRegistries.ITEM.getOptional(ResourceLocation.parse(id)).map(ItemStack::new).orElse(ItemStack.EMPTY);}
+    private static boolean lightningTechLoaded() { return ModList.get() != null && ModList.get().isLoaded("ae2lt"); }
     private static List<Entry> collect(Level level, RecipeManager manager){
         List<Entry> entries=new ArrayList<>();
         for(var holder:manager.getRecipes()){
@@ -94,6 +120,16 @@ public final class WorldRecipes {
                     List.of(Need.of(Ingredient.of(Items.OBSIDIAN)), new Need(Ingredient.of(Items.REDSTONE), 64, true, ItemStack.EMPTY)),
                     List.of(flux.copyWithCount(64), new ItemStack(Items.COBBLESTONE)), null, 0));
         }
+        for (var color : DyeColor.values()) {
+            String name = color.getName();
+            var powder = item("minecraft:" + name + "_concrete_powder");
+            var concrete = item("minecraft:" + name + "_concrete");
+            if (!powder.isEmpty() && !concrete.isEmpty()) entries.add(new Entry("ae2mm:concrete/" + name, Kind.WATER,
+                    List.of(new Need(Ingredient.of(powder), 64, true, ItemStack.EMPTY)), List.of(concrete.copyWithCount(64)),
+                    null, 0, Kind.WATER.cost, 1));
+        }
+        if (ModList.get() != null && ModList.get().isLoaded("productivebees")) WorldBees.collectRadioactive(entries);
+        if (lightningTechLoaded()) WorldResearchExplosion.collect(entries);
         if (ModList.get() != null && ModList.get().isLoaded("ae2cs")) WorldWaterSeeds.collect(entries);
         entries.removeIf(e->e.needs.isEmpty()||e.needs.stream().anyMatch(n->n.ingredient.hasNoItems())||e.results.stream().anyMatch(ItemStack::isEmpty));
         entries.sort(Comparator.comparingInt(Entry::weight).reversed().thenComparing(Comparator.comparingInt(Entry::priority).reversed()).thenComparing(Entry::id));return List.copyOf(entries);

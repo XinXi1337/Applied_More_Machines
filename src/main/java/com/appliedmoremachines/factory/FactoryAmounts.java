@@ -43,7 +43,7 @@ public final class FactoryAmounts {
         return result;
     }
 
-    public static ListTag save(Map<AEKey, Long> amounts, HolderLookup.Provider registries) {
+    public static ListTag save(Map<? extends AEKey, Long> amounts, HolderLookup.Provider registries) {
         ListTag result = new ListTag();
         amounts.forEach((key, amount) -> {
             if (amount > 0) {

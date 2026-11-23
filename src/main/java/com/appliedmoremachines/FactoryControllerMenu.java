@@ -1,6 +1,10 @@
 package com.appliedmoremachines;
 
 import com.appliedmoremachines.production.*;
+import appeng.api.networking.security.IActionSource;
+import com.appliedmoremachines.factory.FactoryStructure;
+import com.appliedmoremachines.factory.FactoryStructures;
+import com.appliedmoremachines.factory.FactoryUpgrades;
 
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
@@ -31,11 +35,16 @@ public final class FactoryControllerMenu extends AbstractContainerMenu {
     public static final int TOGGLE_PROJECTION = 201;
     public static final int PLACE_STRUCTURE = 202;
     public static final int DISMANTLE_STRUCTURE = 203;
+    public static final int SELECT_UPGRADE = 210, INSTALL_UPGRADES = 215, ORDER_UPGRADES = 216, CANCEL_UPGRADE_ORDER = 217;
 
     private final Container controllerInventory;
     private final ContainerData data;
     private final FactoryControllerBlockEntity controller;
     private final Inventory playerInventory;
+    private final ContainerData upgradeData = new SimpleContainerData(5);
+    private final boolean upgradeController;
+    private int selection;
+    private long lastUpgradeRefresh = Long.MIN_VALUE;
 
     public FactoryControllerMenu(int containerId, Inventory inventory) {
         this(containerId, inventory, new SimpleContainer(FactoryControllerBlockEntity.UPGRADE_COUNT),
@@ -55,7 +64,10 @@ public final class FactoryControllerMenu extends AbstractContainerMenu {
         this.data = data;
         this.controller = controller;
         this.playerInventory = inventory;
+        upgradeController = controller != null && controller.isUpgradeController();
         addDataSlots(data);
+        addDataSlots(upgradeData);
+        upgradeData.set(0, upgradeController ? 1 : 0);
         controllerInventory.startOpen(inventory.player);
 
         for (int slot = 0; slot < FactoryControllerBlockEntity.UPGRADE_COUNT; slot++) {
@@ -98,6 +110,57 @@ public final class FactoryControllerMenu extends AbstractContainerMenu {
     public int queuedTasks() { return (data.get(15) & 0xFFFF) | ((data.get(22) & 0xFFFF) << 16); }
     public int activeTasks() { return (data.get(16) & 0xFFFF) | ((data.get(23) & 0xFFFF) << 16); }
     public int chemicalPaused() { return data.get(17); }
+    public boolean upgradePage() { return upgradeData.get(0) != 0; }
+    public int selectedUpgrades() { return upgradeData.get(1); }
+    public int installedUpgrades() { return upgradeData.get(2); }
+    public int readyUpgrades() { return upgradeData.get(3); }
+    public boolean canInstallUpgrades() { return (upgradeData.get(4) & 1) != 0; }
+    public boolean canOrderUpgrades() { return (upgradeData.get(4) & 2) != 0; }
+    public boolean upgradeOrderBusy() { return (upgradeData.get(4) & 4) != 0; }
+    public boolean upgradeOrderFailed() { return (upgradeData.get(4) & 8) != 0; }
+
+    private void refreshUpgrades() {
+        var orders = controller.upgradeOrders();
+        int flags = (orders.busy() ? 4 : 0) | (orders.failed() ? 8 : 0);
+        int installed = 0, ready = 0;
+        if (controller.isUpgradeController()) {
+            var view = FactoryStructures.view(controller.getLevel());
+            var formation = controller.formation();
+            installed = FactoryStructure.definition().installedUpgrades(view, formation);
+            selection &= ~installed;
+            var grid = controller.upgradeGrid();
+            if (selection != 0) {
+                var source = IActionSource.ofPlayer(playerInventory.player, controller);
+                var storage = grid == null ? null : grid.getStorageService().getInventory();
+                var sources = new FactoryUpgrades.MaterialSources(storage, playerInventory, source);
+                for (var upgrade : FactoryStructure.Upgrade.values()) if ((selection & upgrade.bit()) != 0) {
+                    var part = FactoryUpgrades.plan(view, formation, upgrade.bit());
+                    if (part != null && sources.fund(part).missing().isEmpty()) ready |= upgrade.bit();
+                }
+                var plan = FactoryUpgrades.plan(view, formation, selection);
+                if (plan != null) {
+                    var shortage = sources.fund(plan).missing();
+                    if (shortage.isEmpty()) flags |= 1;
+                    else if (grid != null && !orders.busy() && shortage.keySet().stream().allMatch(grid.getCraftingService()::isCraftable)) flags |= 2;
+                }
+            }
+        }
+        upgradeData.set(1, selection);
+        upgradeData.set(2, installed);
+        upgradeData.set(3, ready);
+        upgradeData.set(4, flags);
+    }
+
+    @Override public void broadcastChanges() {
+        if (upgradeController) {
+            long now = playerInventory.player.level().getGameTime();
+            if (lastUpgradeRefresh == Long.MIN_VALUE || now - lastUpgradeRefresh >= 5) {
+                lastUpgradeRefresh = now;
+                refreshUpgrades();
+            }
+        }
+        super.broadcastChanges();
+    }
     public java.util.List<appeng.api.stacks.GenericStack> taskDisplay() {
         if (controller != null) return controller.taskDisplay();
         var entity = playerInventory.player.level().getBlockEntity(controllerPosition());
@@ -119,7 +182,30 @@ public final class FactoryControllerMenu extends AbstractContainerMenu {
                 || player.containerMenu != this || !stillValid(player)) {
             return false;
         }
-        if (buttonId == TOGGLE_PROJECTION) {
+        if (upgradeController) {
+            if (!getCarried().isEmpty() || !player.level().mayInteract(player, controller.getBlockPos())) return false;
+            if (buttonId == CANCEL_UPGRADE_ORDER && controller.upgradeOrders().busy()) {
+                controller.upgradeOrders().cancel();
+            } else {
+                if (!controller.isUpgradeController()) return false;
+                refreshUpgrades();
+                if (buttonId >= SELECT_UPGRADE && buttonId < INSTALL_UPGRADES) {
+                    var upgrade = FactoryStructure.Upgrade.values()[buttonId - SELECT_UPGRADE];
+                    if ((installedUpgrades() & upgrade.bit()) != 0 || !FactoryStructure.definition().upgradeAvailable(upgrade)) return false;
+                    selection ^= upgrade.bit();
+                } else if (buttonId == INSTALL_UPGRADES && canInstallUpgrades()) {
+                    if (FactoryOperations.installUpgrades(controller, player, selection)) selection = 0;
+                } else if (buttonId == ORDER_UPGRADES && canOrderUpgrades()) {
+                    var grid = controller.upgradeGrid();
+                    var plan = FactoryUpgrades.plan(FactoryStructures.view(player.level()), controller.formation(), selection);
+                    var source = IActionSource.ofPlayer(player, controller);
+                    if (grid == null || plan == null || !controller.upgradeOrders().start(grid,
+                            new FactoryUpgrades.MaterialSources(grid.getStorageService().getInventory(), playerInventory, source)
+                                    .fund(plan).missing(), source)) return false;
+                } else return false;
+            }
+            refreshUpgrades();
+        } else if (buttonId == TOGGLE_PROJECTION) {
             controller.toggleProjection();
         } else if (buttonId == PLACE_STRUCTURE) {
             FactoryOperations.place(controller, player);

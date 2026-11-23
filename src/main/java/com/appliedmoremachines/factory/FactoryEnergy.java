@@ -51,4 +51,19 @@ public final class FactoryEnergy {
         paid += Math.clamp(source.ae(remaining, false), 0, remaining);
         return Math.min(ROUND_COST, credit + paid);
     }
+
+    /** Native costs can exceed the entire network buffer, so accept payment across refills. */
+    public static double payNative(Source source, double credit, double cost) {
+        if (credit >= cost) return credit;
+        double missing = cost - credit;
+        double ratio = source.aePerFe();
+        double extracted = 0;
+        if (Double.isFinite(ratio) && ratio > 0) {
+            long requested = (long) Math.floor(missing / ratio);
+            if (requested > 0) extracted = Math.clamp(source.fe(requested, false), 0, requested) * ratio;
+        }
+        double rest = Math.max(0, missing - extracted);
+        if (rest > 0) extracted += Math.clamp(source.ae(rest, false), 0, rest);
+        return Math.min(cost, credit + extracted);
+    }
 }

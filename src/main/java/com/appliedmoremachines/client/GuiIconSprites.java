@@ -4,12 +4,12 @@ import com.appliedmoremachines.AppliedMoreMachines;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
 
-/** The user's six 16x16 frames, in their original order. */
+/** The user's 16x16 frames, in atlas order. */
 public enum GuiIconSprites {
-    BUTTON_OFF(0), BUTTON_ON(1), BUTTON_PRESSED(2), DIRECTION(3), GUIDANCE(4), RETURN(5);
+    BUTTON_OFF(0), BUTTON_ON(1), BUTTON_PRESSED(2), DIRECTION(3), GUIDANCE(4), RETURN(5), DISABLE(6);
 
     public static final int SIZE = 16;
-    public static final int WIDTH = 96;
+    public static final int WIDTH = 112;
     public static final int HEIGHT = 16;
     private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(
             AppliedMoreMachines.MOD_ID, "textures/gui/icon_sprites.png");

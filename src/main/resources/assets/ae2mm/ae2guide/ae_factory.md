@@ -16,13 +16,15 @@ item_ids:
 
 <BlockImage id="ae2mm:ae_factory_controller" scale="6" />
 
-The controller runs recipes, pattern assemblies hold patterns, and casings complete the structure. Requires Mekanism. The oxidizing position uses MekMM's Ultimate Oxidizing Factory when available, otherwise Mekanism's Chemical Oxidizer. The crystallizing position uses MekMM's Ultimate Crystallizing Factory when available, otherwise Mekanism's Chemical Crystallizer. The Nutritional Liquifier remains part of the structure. The projection, placement and JEI materials use the same choices; chemical processing also requires Applied Mekanistics.
+The controller runs recipes, pattern assemblies hold patterns, and casings complete the structure. Requires Mekanism. The base blueprint uses Mekanism's Chemical Oxidizer and Chemical Crystallizer and includes a Nutritional Liquifier. The projection, placement and JEI materials use the same blueprint. Chemical processing also requires Applied Mekanistics.
 
 ## Use
 
-1. Follow the JEI structure preview, or use the controller's **Project / Place** buttons. The structure is **10×5×10**, with 204 blocks, two controllers and four required pattern assemblies. Both controllers share processing; only the 12 marked casing positions along the front edge and its two short side sections may become additional pattern assemblies; the other 150 casings must remain casings. Hold a pattern assembly to highlight the available positions.
+1. Follow the JEI structure preview, or use the controller's **Project / Place** buttons. The **29×49×31** base structure requires 6,182 blocks, including two controllers and one required pattern assembly. The 12 optional pattern positions are left empty by automatic building. Hold a pattern assembly to highlight empty positions. The five machine upgrades are not part of the base structure.
 2. Connect controllers and pattern assemblies to an active ME network with channels. Put **AE processing patterns** in the assemblies and order through AE. Each assembly holds 36 patterns.
 3. Click the controller's **AE silhouette** with an empty cursor to view all processing recipes in JEI: inputs on the left, products on the right.
+
+Automatic building preserves the blueprint's block states. Formation normally checks only the block type, so levers and trapdoors can be operated. Stairs must match their direction, half and corner shape, and slabs must match their upper or lower half.
 
 Patterns must match the **complete quantities for one operation**: encoding 2→2 for a native 1→1 recipe is rejected, while other valid patterns keep working. Chemical amounts are the unupgraded machine's full-operation consumption; speed does not reduce materials. Chance byproducts become **100% guaranteed**.
 
@@ -38,16 +40,36 @@ Loaded recipes, including data-pack changes, are supported for these machines in
 - Ultimate Purifying Factory
 - Ultimate Injecting Factory
 - Ultimate Compressing Factory
-- Ultimate Oxidizing Factory (MekMM), or Chemical Oxidizer without MekMM
+- Chemical Oxidizer
 - Chemical Infuser
 - Electrolytic Separator
 - Chemical Dissolution Chamber
 - Chemical Washer
 - Nutritional Liquifier
-- Chemical Crystallizer, or Ultimate Crystallizing Factory with MekMM
+- Chemical Crystallizer
 - Pressurized Reaction Chamber
 - Rotary Condensentrator (both directions)
 - Thermal Evaporation Controller
+
+## Structure upgrades
+
+Facing the factory, the left controller retains its original panel and the right controller manages the five structure upgrades. The right controller's ME network supplies materials and accepts crafting orders. You can also install an upgrade entirely from your inventory without an ME connection. The card slots on both controllers still contribute their shared bonuses.
+
+Click an upgrade icon to select it or clear the selection. Green marks a complete upgrade, red indicates missing materials or a placement conflict, and blue means ready to install. Completing an upgrade by hand works too. A pattern that requires an incomplete upgrade is invalid.
+
+- **Upgrade** installs missing blocks in their blueprint states without overwriting blocks. It takes materials from right-controller ME storage first, then your inventory and offhand. It matches by item ID regardless of item components or NBT. Mekanism generates the activator and centrifuge auxiliary blocks for free.
+- **Save** bookmarks the materials for all selected upgrades in JEI.
+- **Order** submits AE crafting jobs for craftable shortages remaining after checking ME storage and your inventory. Duplicate orders are disabled while the batch runs. Right-click the Order button to cancel. Crafted materials go to ME storage without installing automatically.
+
+The Antiprotonic Nucleosynthesizer, Solar Neutron Activator and Isotopic Centrifuge unlock their loaded native recipes when their upgrade is complete. Activating recipes do not require sunlight or clear weather. Fission and SPS use the factory blueprint check without needing a separately running Mekanism multiblock.
+
+| Upgrade | Input per pattern | Output per pattern |
+| --- | --- | --- |
+| Water-cooled fission | 1 mB fissile fuel + 20,000 mB water | 1 mB nuclear waste + 20,000 mB steam |
+| Sodium-cooled fission | 1 mB fissile fuel + 200,000 mB sodium | 1 mB nuclear waste + 200,000 mB superheated sodium |
+| SPS | Polonium, 1,000 mB by default as set by Mekanism | 1 mB antimatter |
+
+These recipes use normal factory timing and parallel rules, but follow Mekanism electricity costs. Fission uses heat from fuel and consumes no additional electricity. SPS charges native energy per mB of polonium processed, converted using the Mekanism and AE2 ratios. With default settings, 1 mB of antimatter costs 1 billion J, or 400 million FE / 200 million AE. Parallel copies do not discount this cost. Payment can accumulate across refills and processing waits for the full payment.
 
 Extra recipe: **1 B sodium → 1 B superheated sodium**. Encode 1000 mB of each chemical.
 
@@ -59,7 +81,7 @@ Without stack upgrades, each round runs one recipe type. Each stack upgrade allo
 
 Recipes whose inputs and outputs are entirely fluids or chemicals process **1,000 times as many copies per round**, in addition to the stack bonus. At 8 parallel operations, a 1 mB water to 1 mB steam recipe can process 8,000 copies per round. Encode the original recipe amounts; recipes containing items do not receive this bonus.
 
-Each round costs **8,000 AE in total**, taking stored FE from ME storage first, then network AE. The AE CPU prepares and dispatches materials; the controller determines processing speed and parallelism.
+A round containing ordinary recipes charges **8,000 AE** once. Fission and SPS recipes do not incur this fee on their own. The factory draws stored FE from ME storage first, then network AE. The AE CPU prepares and dispatches materials, and the controller determines processing speed and parallelism.
 Power, channel or structure loss preserves materials and pauses work; the interrupted round restarts its timer on recovery. Cancelling returns unconsumed inputs. Without Applied Mekanistics, only chemical recipes pause.
 
 ## Upgrade the whole factory

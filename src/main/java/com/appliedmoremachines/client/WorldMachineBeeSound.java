@@ -26,7 +26,7 @@ final class WorldMachineBeeSound extends AbstractTickableSoundInstance {
     }
 
     static void update(WorldInteractionBlockEntity machine) {
-        if (machine.displayKind() != Kind.BEE) return;
+        if (machine.effectsDisabled() || machine.displayKind() != Kind.BEE) return;
         var mc = Minecraft.getInstance();
         if (mc.player == null || mc.player.distanceToSqr(machine.getBlockPos().getCenter()) > 16 * 16) return;
         var manager = mc.getSoundManager();
@@ -40,7 +40,8 @@ final class WorldMachineBeeSound extends AbstractTickableSoundInstance {
     @Override public void tick() {
         var mc = Minecraft.getInstance();
         var machine = machineRef.get();
-        if (machine == null || machine.isRemoved() || machine.getLevel() != mc.level || machine.displayKind() != Kind.BEE
+        if (machine == null || machine.isRemoved() || machine.getLevel() != mc.level
+                || machine.effectsDisabled() || machine.displayKind() != Kind.BEE
                 || mc.player == null || mc.player.distanceToSqr(machine.getBlockPos().getCenter()) > 16 * 16) {
             SOUNDS.remove(machine, this);
             stop();

@@ -15,9 +15,11 @@ import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 /** Interactive 3D view of the complete AE factory and its aggregated block costs. */
 public final class FactoryJeiRecipeCategory implements IRecipeCategory<FactoryJeiRecipe> {
@@ -58,11 +60,15 @@ public final class FactoryJeiRecipeCategory implements IRecipeCategory<FactoryJe
                     .setSlotName("material_" + i)
                     .addItemStack(new ItemStack(material.block(), material.count()));
         }
+        var book = new ItemStack(Items.WRITABLE_BOOK);
+        book.set(DataComponents.CUSTOM_NAME, Component.literal("AE\u901a\u7528\u5de5\u5382"));
+        builder.addSlot(RecipeIngredientRole.OUTPUT, 7, 107).setSlotName("structure_pattern_output").addItemStack(book);
     }
 
     @Override
     public void createRecipeExtras(IRecipeExtrasBuilder extras, FactoryJeiRecipe recipe, IFocusGroup focuses) {
-        List<IRecipeSlotDrawable> materialSlots = extras.getRecipeSlots().getSlots();
+        List<IRecipeSlotDrawable> materialSlots = extras.getRecipeSlots().getSlots().stream()
+                .filter(slot -> slot.getRole() == RecipeIngredientRole.INPUT).toList();
         var scroll = new FactoryMaterialScroll(materialSlots.size());
         extras.addSlottedWidget(new FactoryMaterialGridWidget(materialSlots, scroll), materialSlots);
         extras.addGuiEventListener(new FactoryMaterialScrollHandler(scroll));

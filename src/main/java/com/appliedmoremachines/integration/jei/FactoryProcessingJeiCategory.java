@@ -84,8 +84,13 @@ public final class FactoryProcessingJeiCategory implements IRecipeCategory<Facto
             IRecipeSlotsView slots, double x, double y) {
         if (x >= 84 && x < 124 && y >= 69 && y < 97) {
             tooltip.add(Component.translatable("gui.ae2mm.factory_jei.operation"));
-            tooltip.add(Component.translatable("gui.ae2mm.factory_jei.round_cost",
-                    NumberFormat.getIntegerInstance(Locale.ROOT).format(FactoryEnergy.ROUND_COST)));
+            if (recipe.nativeEnergyAE() >= 0) {
+                tooltip.add(Component.translatable("gui.ae2mm.factory_jei.native_cost",
+                        NumberFormat.getNumberInstance(Locale.ROOT).format(recipe.nativeEnergyAE())));
+            } else {
+                tooltip.add(Component.translatable("gui.ae2mm.factory_jei.round_cost",
+                        NumberFormat.getIntegerInstance(Locale.ROOT).format(FactoryEnergy.ROUND_COST)));
+            }
         }
     }
 }

@@ -26,7 +26,16 @@ public final class FactoryProcessingJeiRecipes {
         if (level == null) return List.of();
         Set<ResourceLocation> machines = FactoryStructure.definition().cells().stream()
                 .map(FactoryStructure.Cell::block).collect(Collectors.toSet());
+        for (var upgrade : FactoryStructure.Upgrade.values()) {
+            if (FactoryStructure.definition().upgradeAvailable(upgrade)) machines.add(upgrade.machine);
+        }
         List<FactoryProcessingJeiRecipe> result = new ArrayList<>();
+        for (var recipe : MekanismFactoryRecipes.reactorRecipes(machines)) {
+            var display = new FactoryProcessingJeiRecipe(recipe.id(),
+                    recipe.inputs().stream().map(x -> cell(List.of(x))).toList(),
+                    recipe.outputs().stream().map(x -> cell(List.of(x))).toList(), recipe.energyAE());
+            if (display.fits()) result.add(display);
+        }
         for (var type : MekanismFactoryRecipes.recipeTypes(machines)) {
             for (var holder : type.getRecipeType().getRecipes(level)) result.addAll(display(holder.id(), holder.value()));
         }
@@ -64,6 +73,8 @@ public final class FactoryProcessingJeiRecipes {
         } else if (recipe instanceof ItemStackChemicalToObjectRecipe<?> r) {
             add(result, id, List.of(cell(r.getItemInput().getRepresentations()),
                     chemical(r.getChemicalInput(), MekanismFactoryRecipes.chemicalUsageMultiplier(r))), List.of(cell(r.getOutputDefinition())));
+        } else if (recipe instanceof ChemicalToChemicalRecipe r) {
+            add(result, id, List.of(chemical(r.getInput(), 1)), List.of(cell(r.getOutputDefinition())));
         } else if (recipe instanceof ChemicalChemicalToChemicalRecipe r) {
             add(result, id, List.of(chemical(r.getLeftInput(), 1), chemical(r.getRightInput(), 1)), List.of(cell(r.getOutputDefinition())));
         } else if (recipe instanceof ElectrolysisRecipe r) {

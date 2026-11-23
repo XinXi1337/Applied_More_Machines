@@ -6,15 +6,20 @@ import com.appliedmoremachines.FactoryControllerBlockEntity;
 import com.appliedmoremachines.FactoryControllerMenu;
 import com.appliedmoremachines.FactoryUpgradeCards;
 import com.appliedmoremachines.factory.FactoryProcessor;
+import com.appliedmoremachines.factory.FactoryStructure.Upgrade;
+import com.appliedmoremachines.factory.FactoryUpgrades;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.neoforged.fml.ModList;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 /** Compact controller interface; no player inventory slots are part of this panel. */
 public final class FactoryControllerScreen extends AbstractContainerScreen<FactoryControllerMenu> {
@@ -25,6 +30,8 @@ public final class FactoryControllerScreen extends AbstractContainerScreen<Facto
     private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(
             AppliedMoreMachines.MOD_ID, "textures/gui/ae_factory_controller_gui.png");
     private static final int TEXTURE_SIZE = 256;
+    private static final ResourceLocation UPGRADE_TEXTURE = ResourceLocation.parse(
+            "ae2mm:textures/gui/jei/ae_adaptive_compact_factory_jei.png");
     private static final int BORDER = 0xff747783;
     private static final int PANEL = 0xffd8dae2;
     private static final int TEXT = 0xff343344;
@@ -35,6 +42,10 @@ public final class FactoryControllerScreen extends AbstractContainerScreen<Facto
     private static final int BUTTON_WIDTH = 46;
     private static final int BUTTON_HEIGHT = 18;
     private static final int[] BUTTON_X = {13, 65, 117};
+    private static final int UPGRADE_BUTTON_Y = 77;
+    private static final int GRID_X = 7, GRID_Y = 6;
+    private int heldUpgradeClick = -1;
+    private int orderTooltipState = -1;
     private static final int INFO_X = 94;
     private FactoryProgressMask progressMask;
 
@@ -46,11 +57,28 @@ public final class FactoryControllerScreen extends AbstractContainerScreen<Facto
 
     /** Navigation is supplied by the optional JEI plugin; carrying an item disables the hit area. */
     public boolean isRecipeAreaAvailable() {
-        return menu.getCarried().isEmpty();
+        return !menu.upgradePage() && menu.getCarried().isEmpty();
     }
 
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
+        if (menu.upgradePage()) {
+            drawInventoryPanel(graphics);
+            graphics.blit(UPGRADE_TEXTURE, leftPos, topPos, 0, 0, 176, 100, TEXTURE_SIZE, TEXTURE_SIZE);
+            drawUpgradePanel(graphics);
+            int available = FactoryUpgrades.availableMask();
+            for (var upgrade : Upgrade.values()) {
+                int x = leftPos + GRID_X + upgrade.ordinal() * 18, y = topPos + GRID_Y;
+                int bit = upgrade.bit();
+                int color = (menu.installedUpgrades() & bit) != 0 ? 0xff76b18c
+                        : (menu.selectedUpgrades() & bit) == 0 ? 0
+                        : (menu.readyUpgrades() & bit) != 0 ? 0xff779fd3 : 0xffd18989;
+                if (color != 0) graphics.fill(x + 1, y + 1, x + 17, y + 17, color);
+                var icon = upgradeIcon(upgrade);
+                if ((available & bit) != 0) graphics.renderItem(icon, x + 1, y + 1);
+            }
+            return;
+        }
         graphics.blit(TEXTURE, leftPos, topPos, imageWidth, FactoryControllerMenu.BASE_HEIGHT, 0.0F, 0.0F,
                 FactoryControllerMenu.IMAGE_WIDTH, FactoryControllerMenu.BASE_HEIGHT, TEXTURE_SIZE, TEXTURE_SIZE);
         if (progressMask == null) progressMask = new FactoryProgressMask(TEXTURE);
@@ -65,7 +93,7 @@ public final class FactoryControllerScreen extends AbstractContainerScreen<Facto
     }
 
     private void drawInventoryPanel(GuiGraphics graphics) {
-        int y = topPos + FactoryControllerMenu.BASE_HEIGHT;
+        int y = topPos + (menu.upgradePage() ? 100 : FactoryControllerMenu.BASE_HEIGHT);
         graphics.fill(leftPos, y, leftPos + imageWidth, topPos + imageHeight, BORDER);
         graphics.fill(leftPos + 1, y + 1, leftPos + imageWidth - 1, topPos + imageHeight - 1, 0xfff7f7fa);
         graphics.fill(leftPos + 2, y + 2, leftPos + imageWidth - 2, topPos + imageHeight - 2, PANEL);
@@ -102,6 +130,7 @@ public final class FactoryControllerScreen extends AbstractContainerScreen<Facto
 
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
+        if (menu.upgradePage()) return;
         centered(graphics, Component.translatable("gui.ae2mm.factory.structure_short",
                 Component.translatable(menu.isFormed()
                         ? "gui.ae2mm.factory.formed"
@@ -207,8 +236,9 @@ public final class FactoryControllerScreen extends AbstractContainerScreen<Facto
     }
 
     private final List<appeng.client.gui.widgets.AE2Button> actionButtons = new ArrayList<>();
+    private final List<appeng.client.gui.widgets.AE2Button> upgradeButtons = new ArrayList<>();
     @Override protected void init() {
-        super.init(); actionButtons.clear();
+        super.init(); actionButtons.clear(); upgradeButtons.clear(); orderTooltipState = -1;
         String[] labels = {"project", "place", "dismantle"};
         for (int i = 0; i < labels.length; i++) {
             final int action = 201 + i;
@@ -218,6 +248,60 @@ public final class FactoryControllerScreen extends AbstractContainerScreen<Facto
                         minecraft.gameMode.handleInventoryButtonClick(menu.containerId, action); });
             actionButtons.add(addRenderableWidget(button));
         }
+        String[] upgradeLabels = {"install", "bookmark", "order"};
+        for (int i = 0; i < upgradeLabels.length; i++) {
+            int index = i;
+            String key = "gui.ae2mm.factory.upgrades." + upgradeLabels[i];
+            var button = new appeng.client.gui.widgets.AE2Button(leftPos + BUTTON_X[i], topPos + UPGRADE_BUTTON_Y,
+                    BUTTON_WIDTH, BUTTON_HEIGHT, Component.translatable(key), b -> {
+                if (index == 1) ResearchJeiBridge.bookmark(FactoryUpgrades.materialIcons(menu.selectedUpgrades()));
+                else sendUpgradeButton(index == 0 ? FactoryControllerMenu.INSTALL_UPGRADES : FactoryControllerMenu.ORDER_UPGRADES);
+            });
+            button.setTooltip(Tooltip.create(Component.translatable(key + "_hint")));
+            upgradeButtons.add(addRenderableWidget(button));
+        }
+        updateButtons();
+    }
+
+    private void sendUpgradeButton(int action) {
+        if (menu.getCarried().isEmpty() && minecraft != null && minecraft.gameMode != null)
+            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, action);
+    }
+
+    private static ItemStack upgradeIcon(Upgrade upgrade) {
+        return BuiltInRegistries.ITEM.getOptional(upgrade.machine).map(ItemStack::new).orElse(ItemStack.EMPTY);
+    }
+
+    private int upgradeCell(double x, double y) {
+        double dx = x - leftPos - GRID_X, dy = y - topPos - GRID_Y;
+        return dx >= 0 && dx < Upgrade.values().length * 18 && dy >= 0 && dy < 18 ? (int)dx / 18 : -1;
+    }
+
+    @Override public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (menu.upgradePage()) {
+            int cell = upgradeCell(mouseX, mouseY);
+            if (cell >= 0) {
+                if (button == 0 && (FactoryUpgrades.availableMask() & Upgrade.values()[cell].bit()) != 0)
+                    sendUpgradeButton(FactoryControllerMenu.SELECT_UPGRADE + cell);
+                heldUpgradeClick = button;
+                return true;
+            }
+            if (button == 1 && menu.upgradeOrderBusy() && isHovering(BUTTON_X[2], UPGRADE_BUTTON_Y,
+                    BUTTON_WIDTH, BUTTON_HEIGHT, mouseX, mouseY)) {
+                sendUpgradeButton(FactoryControllerMenu.CANCEL_UPGRADE_ORDER);
+                heldUpgradeClick = button;
+                return true;
+            }
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (button == heldUpgradeClick) {
+            heldUpgradeClick = -1;
+            return true;
+        }
+        return super.mouseReleased(mouseX, mouseY, button);
     }
 
     @Override
@@ -232,7 +316,15 @@ public final class FactoryControllerScreen extends AbstractContainerScreen<Facto
     @Override
     protected void renderTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
         if (MultiplicationScreen.tooltip(graphics, font, hoveredSlot, menu.getCarried(), mouseX, mouseY, this::getTooltipFromContainerItem)) return;
-        if (isHovering(8, 61, 160, 34, mouseX, mouseY)) {
+        if (menu.upgradePage() && menu.getCarried().isEmpty()) {
+            int cell = upgradeCell(mouseX, mouseY);
+            if (cell >= 0) {
+                var stack = upgradeIcon(Upgrade.values()[cell]);
+                if (!stack.isEmpty()) graphics.renderTooltip(font, stack, mouseX, mouseY);
+                return;
+            }
+        }
+        if (!menu.upgradePage() && isHovering(8, 61, 160, 34, mouseX, mouseY)) {
             List<Component> taskLines = new ArrayList<>();
             taskLines.add(Component.translatable("gui.ae2mm.factory.task_counts",
                     menu.activeTasks(), menu.queuedTasks()));
@@ -272,8 +364,25 @@ public final class FactoryControllerScreen extends AbstractContainerScreen<Facto
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        actionButtons.forEach(button -> button.active = menu.getCarried().isEmpty());
+        updateButtons();
         super.render(graphics, mouseX, mouseY, partialTick);
         renderTooltip(graphics, mouseX, mouseY);
+    }
+
+    private void updateButtons() {
+        boolean page = menu.upgradePage(), empty = menu.getCarried().isEmpty();
+        actionButtons.forEach(button -> { button.visible = !page; button.active = !page && empty; });
+        upgradeButtons.forEach(button -> button.visible = page);
+        upgradeButtons.get(0).active = page && empty && menu.canInstallUpgrades();
+        upgradeButtons.get(1).active = page && empty && menu.selectedUpgrades() != 0 && ResearchJeiBridge.available();
+        upgradeButtons.get(2).active = page && empty && menu.canOrderUpgrades();
+        int status = menu.upgradeOrderBusy() ? 1 : menu.upgradeOrderFailed() ? 2 : 0;
+        if (orderTooltipState != status) {
+            orderTooltipState = status;
+            var hint = Component.translatable("gui.ae2mm.factory.upgrades.order_hint");
+            if (status != 0) hint.append("\n").append(Component.translatable(status == 1
+                    ? "gui.ae2mm.factory.upgrades.cancel_hint" : "gui.ae2mm.factory.upgrades.order_failed"));
+            upgradeButtons.get(2).setTooltip(Tooltip.create(hint));
+        }
     }
 }

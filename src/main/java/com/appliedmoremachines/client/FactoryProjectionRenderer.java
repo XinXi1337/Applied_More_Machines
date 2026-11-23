@@ -21,8 +21,6 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.phys.AABB;
@@ -138,15 +136,20 @@ public final class FactoryProjectionRenderer {
         List<Projection> result = new ArrayList<>();
         for (FactoryFormation formation : formations) {
             Map<BlockPos, BlockStateInfo> states = new LinkedHashMap<>();
-            for (FactoryStructure.Cell cell : FactoryStructure.definition().cells()) {
+            var structure = FactoryStructure.definition();
+            var view = FactoryStructures.view(level);
+            for (FactoryStructure.Cell cell : structure.cells()) {
                 BlockPos pos = formation.position(cell.offset());
-                boolean loaded = level.hasChunkAt(pos);
-                var actualState = loaded ? level.getBlockState(pos) : null;
-                ResourceLocation actual = loaded ? BuiltInRegistries.BLOCK.getKey(actualState.getBlock()) : null;
-                boolean conflict = actual != null && !actualState.isAir()
-                        && !FactoryStructure.definition().accepts(cell, actual);
-                states.put(pos, new BlockStateInfo(
-                        BuiltInRegistries.BLOCK.get(cell.block()).defaultBlockState(), conflict));
+                if (!view.loaded(pos) || cell.generated()) continue;
+                if (structure.accepts(cell, view, pos, formation.quarterTurns())) continue;
+                states.put(pos, new BlockStateInfo(cell.placementState(formation.quarterTurns()), !view.state(pos).isAir()));
+            }
+            for (var offset : structure.optionalPatternOffsets()) {
+                var pos = formation.position(offset);
+                if (!view.loaded(pos) || FactoryStructure.PATTERN.equals(view.block(pos))) continue;
+                // Optional air slots get an outline only, without a ghost solid block.
+                states.put(pos, new BlockStateInfo(net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),
+                        !structure.acceptsOptionalPattern(view, pos)));
             }
             result.add(new Projection(states));
         }

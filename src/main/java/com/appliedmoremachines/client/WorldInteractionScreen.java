@@ -26,6 +26,7 @@ import net.neoforged.fml.ModList;
 import static com.appliedmoremachines.world.WorldInteractionItems.ID;
 
 public final class WorldInteractionScreen extends AbstractContainerScreen<WorldInteractionMenu> {
+    public static final int PROGRESS_X = 96, PROGRESS_Y = 39, PROGRESS_WIDTH = 24, PROGRESS_HEIGHT = 18;
     private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(AppliedMoreMachines.MOD_ID,
             "textures/gui/" + ID + "_gui.png");
     private static final ResourceLocation GUIDE = ResourceLocation.fromNamespaceAndPath(AppliedMoreMachines.MOD_ID, ID + ".md");
@@ -64,7 +65,9 @@ public final class WorldInteractionScreen extends AbstractContainerScreen<WorldI
             }, () -> false, () -> Icon.HELP, null);
             icon(-20, 24, () -> ButtonToolTips.AutoExport.text(), b -> send(0), menu::autoExport,
                     () -> menu.autoExport() ? Icon.AUTO_EXPORT_ON : Icon.AUTO_EXPORT_OFF, null);
-            configuration = icon(-20, 44, () -> Component.translatable("gui.ae2mm.output_configuration"),
+            icon(-20, 44, () -> Component.translatable("gui.ae2mm.world_interaction.disable_effects"),
+                    b -> send(WorldInteractionMenu.TOGGLE_EFFECTS), menu::effectsDisabled, null, GuiIconSprites.DISABLE);
+            configuration = icon(-20, 64, () -> Component.translatable("gui.ae2mm.output_configuration"),
                     b -> changePage(true), () -> false, null, GuiIconSprites.DIRECTION);
             configuration.visible = configuration.active = menu.autoExport();
         }
@@ -106,10 +109,11 @@ public final class WorldInteractionScreen extends AbstractContainerScreen<WorldI
         g.blit(TEXTURE, leftPos, topPos, 0, 0, MAIN_WIDTH, MAIN_HEIGHT, 256, 256);
         float progress = menu.progress();
         if (progress > 0F) {
-            if (progressMask == null) progressMask = new FactoryProgressMask(TEXTURE, 96, 39, 24, 18);
+            if (progressMask == null) progressMask = new FactoryProgressMask(TEXTURE,
+                    PROGRESS_X, PROGRESS_Y, PROGRESS_WIDTH, PROGRESS_HEIGHT);
             progressMask.draw(g, leftPos, topPos, progress);
         }
-        panel(g, leftPos - 24, topPos, 24, menu.autoExport() ? 64 : 44);
+        panel(g, leftPos - 24, topPos, 24, toolbarHeight());
         panel(g, leftPos + MAIN_WIDTH, topPos, 24, 80);
         for (int i = 0; i < WorldInteractionMenu.UPGRADE_COUNT; i++) {
             int x = leftPos + 180, y = topPos + 5 + 18 * i;
@@ -119,6 +123,8 @@ public final class WorldInteractionScreen extends AbstractContainerScreen<WorldI
         }
     }
 
+
+    private int toolbarHeight() { return menu.autoExport() ? 84 : 64; }
 
     private static void panel(GuiGraphics g, int x, int y, int width, int height) {
         g.fill(x, y, x + width, y + height, BORDER);
@@ -187,7 +193,7 @@ public final class WorldInteractionScreen extends AbstractContainerScreen<WorldI
     @Override protected boolean hasClickedOutside(double x, double y, int left, int top, int button) {
         if (configurationOpen) return false;
         if (x >= left + MAIN_WIDTH && x < left + MAIN_WIDTH + 24 && y >= top && y < top + 80) return false;
-        if (x >= left - 24 && x < left && y >= top && y < top + (menu.autoExport() ? 64 : 44)) return false;
+        if (x >= left - 24 && x < left && y >= top && y < top + toolbarHeight()) return false;
         return super.hasClickedOutside(x, y, left, top, button);
     }
 

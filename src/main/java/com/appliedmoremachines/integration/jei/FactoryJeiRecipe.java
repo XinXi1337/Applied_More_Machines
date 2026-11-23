@@ -23,9 +23,8 @@ public record FactoryJeiRecipe(List<Material> materials, List<Cell> cells) {
         Map<ResourceLocation, Integer> counts = new TreeMap<>();
         List<Cell> cells = new ArrayList<>();
         for (FactoryStructure.Cell cell : FactoryStructure.definition().cells()) {
-            Block block = BuiltInRegistries.BLOCK.getOptional(cell.block()).orElseThrow(
-                    () -> new IllegalStateException("Missing factory preview block: " + cell.block()));
-            BlockState state = block.defaultBlockState();
+            if (cell.generated()) continue;
+            BlockState state = cell.placementState(0);
             counts.merge(cell.block(), 1, Integer::sum);
             cells.add(new Cell(cell.offset(), state));
         }

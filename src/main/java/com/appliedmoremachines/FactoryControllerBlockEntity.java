@@ -14,6 +14,8 @@ import com.appliedmoremachines.factory.FactoryStructures;
 import com.appliedmoremachines.factory.FactoryCraftingProvider;
 import com.appliedmoremachines.factory.FactoryProcessingData;
 import com.appliedmoremachines.factory.FactoryProcessor;
+import com.appliedmoremachines.factory.FactoryStructure;
+import com.appliedmoremachines.factory.FactoryUpgradeOrders;
 import appeng.api.networking.crafting.ICraftingProvider;
 import appeng.api.stacks.GenericStack;
 import java.util.List;
@@ -39,6 +41,7 @@ import net.minecraft.world.level.block.state.BlockState;
 public final class FactoryControllerBlockEntity extends BaseContainerBlockEntity
         implements IGridConnectedBlockEntity, MultiplicationHost {
     private final MultiplicationUpgrade multiplicationUpgrade = new MultiplicationUpgrade(this);
+    private final FactoryUpgradeOrders upgradeOrders = new FactoryUpgradeOrders(this);
     @Override public MultiplicationUpgrade multiplicationUpgrade() { return multiplicationUpgrade; }
 
     public static final int UPGRADE_COUNT = 2;
@@ -108,6 +111,7 @@ public final class FactoryControllerBlockEntity extends BaseContainerBlockEntity
     public FactoryControllerBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.AE_FACTORY_CONTROLLER.get(), pos, state);
         mainNode.addService(ICraftingProvider.class, com.appliedmoremachines.factory.FactoryBatchProviders.create(new FactoryCraftingProvider(this)));
+        mainNode.addService(appeng.api.networking.crafting.ICraftingRequester.class, upgradeOrders);
     }
 
     public FactoryFormation formation() { return formation; }
@@ -119,6 +123,18 @@ public final class FactoryControllerBlockEntity extends BaseContainerBlockEntity
     }
     public List<GenericStack> taskDisplay() { return taskDisplay; }
     public boolean isFormed() { return formation != null && FactoryStructures.enabled(); }
+    public boolean isUpgradeController() {
+        return isFormed() && formation.position(FactoryStructure.definition().controllerOffsets().get(1)).equals(worldPosition);
+    }
+    public FactoryUpgradeOrders upgradeOrders() { return upgradeOrders; }
+    public IGrid upgradeGrid() {
+        if (!mainNode.isOnline() || !mainNode.isActive()) return null;
+        var grid = mainNode.getGrid();
+        if (grid != null) for (var node : grid.getNodes()) {
+            if (!(node.getOwner() instanceof FactoryControllerBlockEntity)) return grid;
+        }
+        return null;
+    }
     public boolean projectionEnabled() { return projectionEnabled; }
     public int actionStatus() { return actionStatus; }
     public int actionAmount() { return actionAmount; }
@@ -214,8 +230,9 @@ public final class FactoryControllerBlockEntity extends BaseContainerBlockEntity
     }
 
     public void serverTick() {
-        if (!multiplicationUpgrade.tick()) return;
         if (level == null || level.isClientSide) return;
+        upgradeOrders.tick();
+        if (!multiplicationUpgrade.tick()) return;
         if (actionStatusTicks > 0 && --actionStatusTicks == 0) setActionStatus(STATUS_IDLE, 0);
         if (dismantleClicks > 0 && level.getGameTime() - lastDismantleClick > 20L) {
             dismantleClicks = 0;
@@ -271,12 +288,14 @@ public final class FactoryControllerBlockEntity extends BaseContainerBlockEntity
     }
 
     @Override public void setRemoved() {
+        upgradeOrders.resetCalculation();
         FactoryStructures.update(this, null);
         mainNode.destroy();
         super.setRemoved();
     }
 
     @Override public void onChunkUnloaded() {
+        upgradeOrders.resetCalculation();
         FactoryStructures.update(this, null);
         mainNode.destroy();
         super.onChunkUnloaded();
@@ -337,6 +356,7 @@ public final class FactoryControllerBlockEntity extends BaseContainerBlockEntity
     @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         multiplicationUpgrade.save(tag, registries);
+        upgradeOrders.save(tag, registries);
         ContainerHelper.saveAllItems(tag, items, registries);
         tag.putBoolean("ProjectionEnabled", projectionEnabled);
         if (processingFormation() != null) {
@@ -349,6 +369,7 @@ public final class FactoryControllerBlockEntity extends BaseContainerBlockEntity
     @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         multiplicationUpgrade.load(tag, registries);
+        if (level == null || !level.isClientSide) upgradeOrders.load(tag, registries);
         items = NonNullList.withSize(UPGRADE_COUNT, ItemStack.EMPTY);
         ContainerHelper.loadAllItems(tag, items, registries);
         formation = tag.contains("FactoryOrigin", CompoundTag.TAG_LONG)

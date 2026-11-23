@@ -7,6 +7,8 @@ import appeng.api.stacks.AEItemKey;
 import com.appliedmoremachines.factory.FactoryFormation;
 import com.appliedmoremachines.factory.FactoryStructure;
 import com.appliedmoremachines.factory.FactoryStructures;
+import com.appliedmoremachines.factory.FactoryUpgrades;
+import com.appliedmoremachines.integration.MekanismFactoryRecipes;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -22,7 +24,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -37,9 +38,63 @@ public final class FactoryOperations {
 
     private FactoryOperations() {}
 
+    public static boolean installUpgrades(FactoryControllerBlockEntity controller, Player player, int selection) {
+        if (!(controller.getLevel() instanceof ServerLevel level) || !controller.isUpgradeController()
+                || !level.mayInteract(player, controller.getBlockPos())) return false;
+        var formation = controller.formation();
+        var structure = FactoryStructure.definition();
+        var view = FactoryStructures.view(level);
+        if (!structure.matches(view, formation)) return false;
+        var plan = FactoryUpgrades.plan(view, formation, selection);
+        var grid = controller.upgradeGrid();
+        if (plan == null) return false;
+        var storage = grid == null ? null : grid.getStorageService().getInventory();
+        var source = IActionSource.ofPlayer(player, controller);
+        var inventory = player.getInventory();
+        var funding = new FactoryUpgrades.MaterialSources(storage, inventory, source).fund(plan);
+        if (!funding.missing().isEmpty()
+                || plan.blocks().stream().anyMatch(c -> !level.mayInteract(player, c.pos()))
+                || plan.generated().stream().anyMatch(p -> !level.mayInteract(player, p))) return false;
+        var extracted = new LinkedHashMap<AEItemKey, Long>();
+        var playerBefore = new LinkedHashMap<Integer, ItemStack>();
+        boolean installed = false;
+        try {
+            for (var entry : funding.network().entrySet()) {
+                long amount = storage.extract(entry.getKey(), entry.getValue(), Actionable.MODULATE, source);
+                if (amount > 0) extracted.put(entry.getKey(), amount);
+                if (amount != entry.getValue()) return false;
+            }
+            for (var take : funding.player()) {
+                var stack = inventory.getItem(take.slot());
+                if (!ItemStack.isSameItemSameComponents(stack, take.stack()) || stack.getCount() < take.stack().getCount()) return false;
+                playerBefore.put(take.slot(), stack.copy());
+                inventory.setItem(take.slot(), stack.copyWithCount(stack.getCount() - take.stack().getCount()));
+            }
+            if (!playerBefore.isEmpty()) inventory.setChanged();
+            var missing = plan.blocks().stream().map(c -> new MissingCell(c.pos(), c.state())).toList();
+            installed = placeMissing(level, missing, plan.generated(), formation, () ->
+                    structure.matches(view, formation) && (structure.installedUpgrades(view, formation) & selection) == selection);
+            if (installed) com.appliedmoremachines.factory.FactoryRecipes.invalidate();
+            return installed;
+        } finally {
+            if (!installed) {
+                playerBefore.forEach(inventory::setItem);
+                if (!playerBefore.isEmpty()) inventory.setChanged();
+                extracted.forEach((key, amount) -> {
+                    long left = amount - Math.clamp(storage.insert(key, amount, Actionable.MODULATE, source), 0, amount);
+                    while (left > 0) {
+                        int count = (int)Math.min(key.getReadOnlyStack().getMaxStackSize(), left);
+                        player.drop(key.toStack(count), false);
+                        left -= count;
+                    }
+                });
+            }
+        }
+    }
+
     public static void place(FactoryControllerBlockEntity controller, Player player) {
         if (!(controller.getLevel() instanceof ServerLevel level) || !level.mayInteract(player, controller.getBlockPos())
-                || controller.isFormed()) {
+                || !FactoryStructures.enabled() || controller.isFormed()) {
             controller.setActionStatus(controller.isFormed()
                     ? FactoryControllerBlockEntity.STATUS_ALREADY_FORMED
                     : FactoryControllerBlockEntity.STATUS_PLACEMENT_FAILED, 0);
@@ -47,24 +102,35 @@ public final class FactoryOperations {
         }
 
         Direction facing = controller.getBlockState().getValue(FactoryComponentBlock.FACING);
-        FactoryFormation formation = FactoryStructures.prospective(
-                FactoryStructures.view(level), facing, controller.getBlockPos());
+        var structure = FactoryStructure.definition();
+        var view = FactoryStructures.view(level);
+        FactoryFormation formation = FactoryStructures.prospective(view, facing, controller.getBlockPos());
         List<MissingCell> missing = new ArrayList<>();
+        List<BlockPos> generated = new ArrayList<>();
         Map<ResourceLocation, Integer> required = new LinkedHashMap<>();
         int conflicts = 0;
 
-        for (FactoryStructure.Cell cell : FactoryStructure.definition().cells()) {
+        for (var offset : structure.optionalPatternOffsets()) {
+            var pos = formation.position(offset);
+            if (!view.loaded(pos) || !structure.acceptsOptionalPattern(view, pos)) conflicts++;
+        }
+        for (FactoryStructure.Cell cell : structure.cells()) {
             BlockPos pos = formation.position(cell.offset());
-            if (level.isOutsideBuildHeight(pos) || !level.hasChunkAt(pos)) {
+            if (!view.loaded(pos)) {
                 conflicts++;
                 continue;
             }
-            ResourceLocation actual = BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock());
-            if (FactoryStructure.definition().accepts(cell, actual)) {
+            if (structure.accepts(cell, view, pos, formation.quarterTurns())) {
+                // Do not replace a missing machine underneath a pre-existing auxiliary block.
+                if (cell.generated() && (!view.loaded(pos.below()) || view.state(pos.below()).isAir())) conflicts++;
                 continue;
             }
-            if (!level.getBlockState(pos).isAir()) {
+            if (!view.state(pos).isAir() || !level.mayInteract(player, pos)) {
                 conflicts++;
+                continue;
+            }
+            if (cell.generated()) {
+                generated.add(pos);
                 continue;
             }
             Block block = BuiltInRegistries.BLOCK.get(cell.block());
@@ -72,11 +138,7 @@ public final class FactoryOperations {
                 controller.setActionStatus(FactoryControllerBlockEntity.STATUS_PLACEMENT_FAILED, 0);
                 return;
             }
-            BlockState state = block.defaultBlockState();
-            if (state.hasProperty(HorizontalDirectionalBlock.FACING)) {
-                state = state.setValue(HorizontalDirectionalBlock.FACING, facing);
-            }
-            missing.add(new MissingCell(pos, state));
+            missing.add(new MissingCell(pos, cell.placementState(formation.quarterTurns())));
             required.merge(cell.block(), 1, Integer::sum);
         }
 
@@ -84,14 +146,14 @@ public final class FactoryOperations {
             controller.setActionStatus(FactoryControllerBlockEntity.STATUS_CONFLICT, conflicts);
             return;
         }
-        if (missing.isEmpty()) {
+        if (missing.isEmpty() && generated.isEmpty()) {
             FactoryStructures.refresh(controller);
             controller.setActionStatus(FactoryControllerBlockEntity.STATUS_PLACED, 0);
             return;
         }
 
         if (player.getAbilities().instabuild) {
-            if (!placeMissing(level, missing)) {
+            if (!placeMissing(level, missing, generated, formation)) {
                 controller.setActionStatus(FactoryControllerBlockEntity.STATUS_PLACEMENT_FAILED, 0);
                 return;
             }
@@ -133,12 +195,12 @@ public final class FactoryOperations {
             for (var entry : aeExtract.entrySet()) {
                 long extracted = grid.getStorageService().getInventory().extract(
                         entry.getKey(), entry.getValue(), Actionable.MODULATE, source);
+                if (extracted > 0) extractedFromAe.put(entry.getKey(), extracted);
                 if (extracted != entry.getValue()) {
                     restoreToAe(grid, extractedFromAe, source);
                     controller.setActionStatus(FactoryControllerBlockEntity.STATUS_MATERIALS, safeInt(missingTotal));
                     return;
                 }
-                extractedFromAe.put(entry.getKey(), extracted);
             }
         }
         for (var entry : playerExtract.entrySet()) {
@@ -151,7 +213,7 @@ public final class FactoryOperations {
             }
         }
 
-        if (!placeMissing(level, missing)) {
+        if (!placeMissing(level, missing, generated, formation)) {
             restoreToAe(grid, extractedFromAe, source);
             restorePlayer(player, playerBefore);
             controller.setActionStatus(FactoryControllerBlockEntity.STATUS_PLACEMENT_FAILED, 0);
@@ -179,13 +241,31 @@ public final class FactoryOperations {
             return;
         }
         FactoryFormation formation = controller.formation();
-        if (formation == null) return;
+        var structure = FactoryStructure.definition();
+        var view = FactoryStructures.view(level);
+        if (formation == null || !structure.matches(view, formation)) {
+            FactoryStructures.refresh(controller);
+            controller.setActionStatus(FactoryControllerBlockEntity.STATUS_NOT_FORMED, 0);
+            return;
+        }
 
         List<ItemStack> recovered = new ArrayList<>();
         List<BlockPos> removable = new ArrayList<>();
-        for (FactoryStructure.Cell cell : FactoryStructure.definition().cells()) {
-            BlockPos pos = formation.position(cell.offset());
-            if (cell.block().equals(FactoryStructure.CONTROLLER)) continue;
+        var positions = new ArrayList<BlockPos>();
+        for (var cell : structure.cells()) {
+            if (!cell.block().equals(FactoryStructure.CONTROLLER)) positions.add(formation.position(cell.offset()));
+        }
+        for (var offset : structure.optionalPatternOffsets()) {
+            var pos = formation.position(offset);
+            if (FactoryStructure.PATTERN.equals(view.block(pos))) positions.add(pos);
+        }
+        for (BlockPos pos : positions) {
+            if (!level.mayInteract(player, pos)) {
+                controller.setActionStatus(FactoryControllerBlockEntity.STATUS_PLACEMENT_FAILED, 0);
+                return;
+            }
+            // The owning machine removes its generated block in Mekanism's removal hook.
+            if (FactoryStructure.BOUNDING.equals(view.block(pos))) continue;
             BlockState state = level.getBlockState(pos);
             BlockEntity blockEntity = level.getBlockEntity(pos);
             if (blockEntity instanceof FactoryPatternBlockEntity pattern) {
@@ -347,21 +427,52 @@ public final class FactoryOperations {
         }
     }
 
-    private static boolean placeMissing(ServerLevel level, List<MissingCell> missing) {
+    private static boolean placeMissing(ServerLevel level, List<MissingCell> missing, List<BlockPos> generated,
+            FactoryFormation formation) {
+        return placeMissing(level, missing, generated, formation,
+                () -> FactoryStructure.definition().matches(FactoryStructures.view(level), formation));
+    }
+
+    private static boolean placeMissing(ServerLevel level, List<MissingCell> missing, List<BlockPos> generated,
+            FactoryFormation formation, java.util.function.BooleanSupplier validate) {
         List<BlockPos> placed = new ArrayList<>();
-        for (MissingCell cell : missing) {
-            level.setBlock(cell.pos(), cell.state(), Block.UPDATE_ALL);
-            placed.add(cell.pos());
-            if (!level.getBlockState(cell.pos()).equals(cell.state())) {
-                rollbackPlacement(level, placed);
-                return false;
+        List<BlockPos> placedBounding = new ArrayList<>();
+        try {
+            // Preserve blueprint states while the support blocks and their neighbors are still being assembled.
+            int flags = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+            for (MissingCell cell : missing) {
+                if (!level.getBlockState(cell.pos()).isAir()) return false;
+                placed.add(cell.pos());
+                if (!level.setBlock(cell.pos(), cell.state(), flags)) return false;
             }
+            for (var pos : generated) {
+                if (!level.getBlockState(pos).isAir()) return false;
+                placed.add(pos);
+                placedBounding.add(pos);
+                if (!MekanismFactoryRecipes.placeBoundingAbove(level, pos.below())) return false;
+            }
+            for (MissingCell cell : missing) {
+                var actual = level.getBlockState(cell.pos());
+                if (actual.getBlock() != cell.state().getBlock()) return false;
+                if (actual != cell.state() && !level.setBlock(cell.pos(), cell.state(), flags)) return false;
+            }
+            if (!validate.getAsBoolean()) return false;
+            placed.clear();
+            placedBounding.clear();
+            return true;
+        } catch (RuntimeException ex) {
+            AppliedMoreMachines.LOGGER.warn("Could not complete factory placement at {}", formation.origin(), ex);
+            return false;
+        } finally {
+            // Mekanism removes the parent when its linked auxiliary block is removed.
+            for (var pos : placedBounding) MekanismFactoryRecipes.unlinkBoundingOnRollback(level, pos);
+            rollbackPlacement(level, placed);
         }
-        return true;
     }
 
     private static void rollbackPlacement(ServerLevel level, List<BlockPos> positions) {
-        for (BlockPos pos : positions) level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        for (BlockPos pos : positions.reversed()) level.setBlock(pos, Blocks.AIR.defaultBlockState(),
+                Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
     }
 
     private static int safeInt(long value) {

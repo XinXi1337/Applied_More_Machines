@@ -2,7 +2,6 @@ package com.appliedmoremachines.factory;
 
 import com.appliedmoremachines.FactoryControllerBlockEntity;
 import com.appliedmoremachines.FactoryCasingBlock;
-import com.appliedmoremachines.FactoryPatternBlock;
 import com.appliedmoremachines.FactoryPatternBlockEntity;
 import java.util.LinkedHashSet;
 import java.util.HashSet;
@@ -21,11 +20,7 @@ public final class FactoryStructures {
     private FactoryStructures() {}
 
     public static boolean enabled() {
-        return ModList.get().isLoaded("mekanism")
-                && (BuiltInRegistries.BLOCK.containsKey(FactoryStructure.MEKMM_OXIDIZER)
-                || BuiltInRegistries.BLOCK.containsKey(FactoryStructure.CHEMICAL_OXIDIZER))
-                && (BuiltInRegistries.BLOCK.containsKey(FactoryStructure.MEKMM_CRYSTALLIZER)
-                || BuiltInRegistries.BLOCK.containsKey(FactoryStructure.CHEMICAL_CRYSTALLIZER));
+        return ModList.get().isLoaded("mekanism") && FactoryStructure.definition().blocksAvailable();
     }
 
     public static FactoryStructure.View view(Level level) {
@@ -34,7 +29,10 @@ public final class FactoryStructures {
                 return !level.isOutsideBuildHeight(pos) && level.hasChunkAt(pos);
             }
             @Override public ResourceLocation block(BlockPos pos) {
-                return BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock());
+                return BuiltInRegistries.BLOCK.getKey(state(pos).getBlock());
+            }
+            @Override public net.minecraft.world.level.block.state.BlockState state(BlockPos pos) {
+                return level.getBlockState(pos);
             }
         };
     }
@@ -49,15 +47,9 @@ public final class FactoryStructures {
      * the plan with the fewest conflicts, then the fewest missing blocks.
      */
     public static FactoryFormation prospective(FactoryStructure.View view, Direction facing, BlockPos controller) {
-        // The updated schematic faces local north (-Z). Rotate its front
-        // toward the clicked controller's FACING state for projection and placement.
-        int turns = switch (facing) {
-            case EAST -> 1;
-            case SOUTH -> 2;
-            case WEST -> 3;
-            default -> 0;
-        };
         FactoryStructure structure = FactoryStructure.definition();
+        int turns = 0;
+        while (turns < 3 && FactoryFormation.rotation(turns).rotate(structure.front()) != facing) turns++;
         FactoryFormation best = null;
         int bestConflicts = Integer.MAX_VALUE;
         int bestMissing = Integer.MAX_VALUE;
@@ -74,11 +66,16 @@ public final class FactoryStructures {
                     continue;
                 }
                 ResourceLocation actual = view.block(pos);
-                if (structure.accepts(cell, actual)) {
+                if (structure.accepts(cell, view, pos, turns)) {
                     continue;
                 }
-                if (AIR.equals(actual)) missing++;
+                var state = view.state(pos);
+                if (state == null ? AIR.equals(actual) : state.isAir()) missing++;
                 else conflicts++;
+            }
+            for (var offset : structure.optionalPatternOffsets()) {
+                var pos = candidate.position(offset);
+                if (!view.loaded(pos) || !structure.acceptsOptionalPattern(view, pos)) conflicts++;
             }
             if (conflicts < bestConflicts || conflicts == bestConflicts && missing < bestMissing) {
                 best = candidate;
@@ -122,22 +119,28 @@ public final class FactoryStructures {
     }
 
     private static void updateParts(Level level, FactoryFormation formation, FactoryFormation next) {
-        var retained = new HashSet<BlockPos>();
+        var retainedCasings = new HashSet<BlockPos>();
+        var retainedPatterns = new HashSet<BlockPos>();
         boolean same = formation.equals(next);
+        var structure = FactoryStructure.definition();
         if (next != null && !same) {
-            for (var cell : FactoryStructure.definition().cells()) retained.add(next.position(cell.offset()));
+            structure.casingOffsets().forEach(offset -> retainedCasings.add(next.position(offset)));
+            structure.patternOffsets().forEach(offset -> retainedPatterns.add(next.position(offset)));
         }
-        for (var cell : FactoryStructure.definition().cells()) {
-            if (!cell.block().equals(FactoryStructure.CASING) && !cell.block().equals(FactoryStructure.PATTERN)) continue;
-            BlockPos pos = formation.position(cell.offset());
+        for (var offset : structure.casingOffsets()) {
+            BlockPos pos = formation.position(offset);
             if (level.isOutsideBuildHeight(pos) || !level.hasChunkAt(pos)) continue;
-            boolean formed = same || retained.contains(pos);
+            boolean formed = same || retainedCasings.contains(pos);
             var state = level.getBlockState(pos);
             if (state.getBlock() instanceof FactoryCasingBlock && state.getValue(FactoryCasingBlock.FORMED) != formed) {
                 level.setBlock(pos, state.setValue(FactoryCasingBlock.FORMED, formed), Block.UPDATE_CLIENTS);
             }
-            if (state.getBlock() instanceof FactoryPatternBlock && level.getBlockEntity(pos) instanceof FactoryPatternBlockEntity pattern) {
-                pattern.setStructureFormed(formed);
+        }
+        for (var offset : structure.patternOffsets()) {
+            BlockPos pos = formation.position(offset);
+            if (level.isOutsideBuildHeight(pos) || !level.hasChunkAt(pos)) continue;
+            if (level.getBlockEntity(pos) instanceof FactoryPatternBlockEntity pattern) {
+                pattern.setStructureFormed(same || retainedPatterns.contains(pos));
             }
         }
     }

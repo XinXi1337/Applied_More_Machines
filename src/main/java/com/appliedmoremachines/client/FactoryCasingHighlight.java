@@ -63,7 +63,7 @@ public final class FactoryCasingHighlight {
             }
             var positions = new LinkedHashSet<BlockPos>();
             var view = FactoryStructures.view(level);
-            for (var formation : formations) positions.addAll(FactoryStructure.definition().replaceableCasings(view, formation));
+            for (var formation : formations) positions.addAll(FactoryStructure.definition().availablePatternSlots(view, formation));
             targets = positions.stream().filter(pos -> pos.distToCenterSqr(player.position()) <= 32 * 32).toList();
         }
         if (targets.isEmpty()) return;
@@ -74,7 +74,7 @@ public final class FactoryCasingHighlight {
         pose.pushPose();
         pose.translate(-camera.x, -camera.y, -camera.z);
         for (BlockPos pos : targets) {
-            if (!level.getBlockState(pos).is(ModBlocks.AE_FACTORY_CASING.get())) continue;
+            if (!level.getBlockState(pos).isAir()) continue;
             LevelRenderer.renderLineBox(pose, lines, new AABB(pos).inflate(0.003), 0.15F, 0.55F, 1.0F, 1.0F);
         }
         pose.popPose();

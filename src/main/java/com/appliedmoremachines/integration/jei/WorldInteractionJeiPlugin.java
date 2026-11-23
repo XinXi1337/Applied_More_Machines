@@ -22,11 +22,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.fml.ModList;
 
-/** JEI and IF remain optional; the machine links to neither JEI nor IF classes. */
+/** The screen stays independent of the optional JEI API. */
 @JeiPlugin
-public final class WorldInteractionJeiPlugin implements IModPlugin {
+public final class WorldInteractionJeiPlugin implements IModPlugin, IGuiContainerHandler<WorldInteractionScreen>, IGuiClickableArea {
     public static final RecipeType<WorldRecipes.Entry> TYPE = RecipeType.create(
             AppliedMoreMachines.MOD_ID, "ae_world_interaction_machine", WorldRecipes.Entry.class);
 
@@ -34,40 +33,37 @@ public final class WorldInteractionJeiPlugin implements IModPlugin {
         return ResourceLocation.fromNamespaceAndPath(AppliedMoreMachines.MOD_ID, "world_interaction_jei");
     }
 
-    private static boolean available() { return true; }
-
     @Override public void registerCategories(IRecipeCategoryRegistration registration) {
-        if (available()) registration.addRecipeCategories(new WorldInteractionJeiCategory(registration.getJeiHelpers().getGuiHelper()));
+        registration.addRecipeCategories(new WorldInteractionJeiCategory(registration.getJeiHelpers().getGuiHelper()));
     }
 
     @Override public void registerRecipes(IRecipeRegistration registration) {
-        if (Minecraft.getInstance().level != null) registration.addRecipes(TYPE, WorldRecipes.all(Minecraft.getInstance().level));
+        var level = Minecraft.getInstance().level;
+        if (level != null) registration.addRecipes(TYPE, WorldRecipes.forJei(level));
     }
 
     @Override public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
-        if (available()) registration.addRecipeCatalyst(ModBlocks.AE_WORLD_INTERACTION_MACHINE.get(), TYPE);
+        registration.addRecipeCatalyst(ModBlocks.AE_WORLD_INTERACTION_MACHINE.get(), TYPE);
     }
 
-
     @Override public void registerGuiHandlers(IGuiHandlerRegistration registration) {
-        if (!available()) return;
-        registration.addGuiContainerHandler(WorldInteractionScreen.class,
-                new IGuiContainerHandler<WorldInteractionScreen>() {
-            @Override public Collection<IGuiClickableArea> getGuiClickableAreas(
-                    WorldInteractionScreen screen, double mouseX, double mouseY) {
-                if (!screen.isRecipeAreaAvailable()) return List.of();
-                return List.of(new IGuiClickableArea() {
-                    @Override public Rect2i getArea() {
-                        return new Rect2i(96, 39, 24, 18);
-                    }
-                    @Override public void getTooltip(ITooltipBuilder tooltip) {
-                        tooltip.add(Component.translatable("gui.ae2mm.show_recipes"));
-                    }
-                    @Override public void onClick(IFocusFactory focuses, IRecipesGui recipes) {
-                        recipes.showTypes(List.of(TYPE));
-                    }
-                });
-            }
-        });
+        registration.addGuiContainerHandler(WorldInteractionScreen.class, this);
+    }
+
+    @Override public Collection<IGuiClickableArea> getGuiClickableAreas(WorldInteractionScreen screen, double mouseX, double mouseY) {
+        return screen.isRecipeAreaAvailable() ? List.of(this) : List.of();
+    }
+
+    @Override public Rect2i getArea() {
+        return new Rect2i(WorldInteractionScreen.PROGRESS_X, WorldInteractionScreen.PROGRESS_Y,
+                WorldInteractionScreen.PROGRESS_WIDTH, WorldInteractionScreen.PROGRESS_HEIGHT);
+    }
+
+    @Override public void getTooltip(ITooltipBuilder tooltip) {
+        tooltip.add(Component.translatable("gui.ae2mm.show_recipes"));
+    }
+
+    @Override public void onClick(IFocusFactory focuses, IRecipesGui recipes) {
+        recipes.showTypes(List.of(TYPE));
     }
 }

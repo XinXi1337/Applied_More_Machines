@@ -4,8 +4,10 @@ import appeng.api.stacks.AEFluidKey;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
 import appeng.api.stacks.GenericStack;
+import appeng.api.config.PowerUnit;
 import com.appliedmoremachines.factory.FactoryRecipes;
 import com.appliedmoremachines.factory.FactoryMachineTiers;
+import com.appliedmoremachines.factory.FactoryStructure.Upgrade;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -20,12 +22,17 @@ import mekanism.api.recipes.*;
 import mekanism.api.recipes.ingredients.ChemicalStackIngredient;
 import mekanism.api.recipes.ingredients.FluidStackIngredient;
 import mekanism.api.recipes.ingredients.ItemStackIngredient;
+import mekanism.common.block.attribute.Attribute;
+import mekanism.common.block.attribute.AttributeHasBounding;
+import mekanism.common.config.MekanismConfig;
 import mekanism.common.recipe.MekanismRecipeType;
 import mekanism.common.recipe.IMekanismRecipeTypeProvider;
 import mekanism.common.tile.machine.TileEntityNutritionalLiquifier;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
 
 /** Native recipe adapter, loaded only when Mekanism is present. */
@@ -37,10 +44,30 @@ public final class MekanismFactoryRecipes {
     private MekanismFactoryRecipes() {}
     private record Need(ToLongFunction<AEKey> amount) {}
 
+    public static boolean placeBoundingAbove(Level level, BlockPos machine) {
+        var state = level.getBlockState(machine);
+        var bounding = Attribute.get(state, AttributeHasBounding.class);
+        if (bounding != AttributeHasBounding.ABOVE_ONLY) return false;
+        bounding.placeBoundingBlocks(level, machine, state);
+        return level.getBlockEntity(machine.above()) instanceof mekanism.common.tile.TileEntityBoundingBlock part
+                && machine.equals(part.getMainPos());
+    }
+
+    public static void unlinkBoundingOnRollback(Level level, BlockPos pos) {
+        if (level.getBlockEntity(pos) instanceof mekanism.common.tile.TileEntityBoundingBlock part) {
+            part.setMainLocation(null, false);
+        }
+    }
+
     public static FactoryRecipes.Match match(Level level, Set<ResourceLocation> machines,
             Map<AEKey, Long> inputs, Map<AEKey, Long> outputs) {
         var supplemental = sodiumHeating(inputs, outputs);
         if (supplemental != null) return supplemental;
+        if (FactoryRecipes.chemicalsAvailable()) for (var recipe : reactorRecipes(machines)) {
+            if (inputs.equals(amounts(recipe.inputs().toArray())) && outputs.equals(amounts(recipe.outputs().toArray()))) {
+                return new FactoryRecipes.Match(recipe.id().toString(), inputs, outputs, Map.of(), recipe.energyAE());
+            }
+        }
         for (var type : recipeTypes(machines)) for (var holder : type.getRecipeType().getRecipes(level)) {
             var recipe = holder.value();
             if (recipe.isIncomplete()) continue;
@@ -60,6 +87,47 @@ public final class MekanismFactoryRecipes {
             }
         }
         return null;
+    }
+
+    public record ReactorRecipe(ResourceLocation id, List<Object> inputs, List<Object> outputs, double energyAE) {}
+
+    public static List<ReactorRecipe> reactorRecipes(Set<ResourceLocation> machines) {
+        var recipes = new ArrayList<ReactorRecipe>();
+        if (machines.contains(Upgrade.FISSION.machine)) {
+            var fuel = registeredChemical("fissile_fuel", 1);
+            var waste = registeredChemical("nuclear_waste", 1);
+            var steam = registeredChemical("steam", 20_000);
+            var sodium = registeredChemical("sodium", 200_000);
+            var hotSodium = registeredChemical("superheated_sodium", 200_000);
+            if (!fuel.isEmpty() && !waste.isEmpty() && !steam.isEmpty()) {
+                recipes.add(new ReactorRecipe(ResourceLocation.parse("ae2mm:factory/fission_water"),
+                        List.of(fuel, new FluidStack(Fluids.WATER, 20_000)), List.of(waste, steam), 0));
+            }
+            if (!fuel.isEmpty() && !waste.isEmpty() && !sodium.isEmpty() && !hotSodium.isEmpty()) {
+                recipes.add(new ReactorRecipe(ResourceLocation.parse("ae2mm:factory/fission_sodium"),
+                        List.of(fuel, sodium), List.of(waste, hotSodium), 0));
+            }
+        }
+        if (machines.contains(Upgrade.SPS.machine)) {
+            var polonium = registeredChemical("polonium", MekanismConfig.general.spsInputPerAntimatter.get());
+            var antimatter = registeredChemical("antimatter", 1);
+            if (!polonium.isEmpty() && !antimatter.isEmpty()) {
+                double joules = (double) polonium.getAmount() * MekanismConfig.general.spsEnergyPerInput.get();
+                double energyAE = PowerUnit.FE.convertTo(PowerUnit.AE, joules / MekanismConfig.general.forgeConversionRate.get());
+                if (energyAE >= 0 && energyAE <= Double.MAX_VALUE / Integer.MAX_VALUE) {
+                    recipes.add(new ReactorRecipe(ResourceLocation.parse("ae2mm:factory/sps"),
+                            List.of(polonium), List.of(antimatter), energyAE));
+                }
+            }
+        }
+        return List.copyOf(recipes);
+    }
+
+    private static ChemicalStack registeredChemical(String name, long amount) {
+        var registry = MekanismAPI.CHEMICAL_REGISTRY;
+        var key = ResourceLocation.fromNamespaceAndPath("mekanism", name);
+        return registry.getOptional(key).map(chemical -> new ChemicalStack(registry.wrapAsHolder(chemical), amount))
+                .orElse(ChemicalStack.EMPTY);
     }
 
     /** Shared by processing and JEI so the fixed structure unlocks exactly the same recipe families. */
@@ -94,6 +162,9 @@ public final class MekanismFactoryRecipes {
                 case "pressurized_reaction_chamber" -> types.add(MekanismRecipeType.REACTION);
                 case "rotary_condensentrator" -> types.add(MekanismRecipeType.ROTARY);
                 case "thermal_evaporation_controller" -> types.add(MekanismRecipeType.EVAPORATING);
+                case "antiprotonic_nucleosynthesizer" -> types.add(MekanismRecipeType.NUCLEOSYNTHESIZING);
+                case "solar_neutron_activator" -> types.add(MekanismRecipeType.ACTIVATING);
+                case "isotopic_centrifuge" -> types.add(MekanismRecipeType.CENTRIFUGING);
                 default -> { }
             }
         }
@@ -113,6 +184,9 @@ public final class MekanismFactoryRecipes {
     }
 
     public static long chemicalUsageMultiplier(ItemStackChemicalToObjectRecipe<?> recipe) {
+        if (recipe instanceof NucleosynthesizingRecipe nucleosynthesizing) {
+            return recipe.perTickUsage() ? nucleosynthesizing.getDuration() : 1;
+        }
         return recipe.perTickUsage() ? (recipe instanceof ChemicalDissolutionRecipe ? 100 : 200) : 1;
     }
 
@@ -141,6 +215,10 @@ public final class MekanismFactoryRecipes {
             long multiplier = chemicalUsageMultiplier(r);
             return plan(id, inputs, outputs, List.of(item(r.getItemInput()), chemical(r.getChemicalInput(), multiplier)),
                     s -> amounts(r.getOutput(item(s.get(0)), chemical(s.get(1)))));
+        }
+        if (recipe instanceof ChemicalToChemicalRecipe r) {
+            return plan(id, inputs, outputs, List.of(chemical(r.getInput(), 1)),
+                    s -> amounts(r.getOutput(chemical(s.getFirst()))));
         }
         if (recipe instanceof ChemicalChemicalToChemicalRecipe r) {
             return plan(id, inputs, outputs, List.of(chemical(r.getLeftInput(), 1), chemical(r.getRightInput(), 1)),

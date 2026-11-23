@@ -1,19 +1,27 @@
 package com.appliedmoremachines.factory;
 
 import com.google.gson.JsonParser;
+import com.google.gson.JsonArray;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.LinkedHashMap;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.Property;
 
-/** Fixed block-ID pattern derived from the user schematic; never reads block-state properties. */
+/** Placement uses the full schematic state. Formation checks geometry only for stairs and slabs. */
 public final class FactoryStructure {
-    public static final int SIZE_X = 10, SIZE_Y = 5, SIZE_Z = 10;
+    public static final int SIZE_X = 29, SIZE_Y = 49, SIZE_Z = 31;
     public static final ResourceLocation CASING = id("ae2mm:ae_factory_casing");
     public static final ResourceLocation PATTERN = id("ae2mm:ae_factory_pattern");
     public static final ResourceLocation CONTROLLER = id("ae2mm:ae_factory_controller");
@@ -21,31 +29,57 @@ public final class FactoryStructure {
     public static final ResourceLocation CHEMICAL_OXIDIZER = id("mekanism:chemical_oxidizer");
     public static final ResourceLocation MEKMM_CRYSTALLIZER = id("mekmm:ultimate_crystallizing_factory");
     public static final ResourceLocation CHEMICAL_CRYSTALLIZER = id("mekanism:chemical_crystallizer");
-    private final List<List<Cell>> variants;
+    public static final ResourceLocation BOUNDING = id("mekanism:bounding_block");
+    private final List<Cell> cells;
     private final List<BlockPos> controllers;
     private final List<BlockPos> casings;
-    private final Set<BlockPos> replaceableOffsets;
+    private final List<BlockPos> optionalPatterns;
+    private final List<BlockPos> patterns;
+    private final List<BlockPos> bounding;
+    private final Set<ResourceLocation> requiredBlocks;
+    private final Direction front;
+    private final Map<Upgrade, List<Cell>> upgrades;
+
+    public enum Upgrade {
+        NUCLEOSYNTHESIZER("mekanism:antiprotonic_nucleosynthesizer", 1),
+        ACTIVATOR("mekanism:solar_neutron_activator", 2),
+        CENTRIFUGE("mekanism:isotopic_centrifuge", 2),
+        FISSION("mekanismgenerators:fission_reactor_port", 249),
+        SPS("mekanism:sps_port", 112);
+
+        public final ResourceLocation machine;
+        private final int size;
+        Upgrade(String machine, int size) { this.machine = id(machine); this.size = size; }
+        public int bit() { return 1 << ordinal(); }
+        String key() { return name().toLowerCase(java.util.Locale.ROOT); }
+    }
 
     public interface View {
         boolean loaded(BlockPos pos);
         ResourceLocation block(BlockPos pos);
+        default BlockState state(BlockPos pos) { return null; }
     }
 
-    public record Cell(BlockPos offset, ResourceLocation block) {}
+    public record Cell(BlockPos offset, PaletteState palette) {
+        public ResourceLocation block() { return palette.block; }
+        public boolean generated() { return BOUNDING.equals(block()); }
+        public BlockState placementState(int turns) { return palette.state(turns); }
+    }
 
-    private FactoryStructure(List<Cell> cells, Set<BlockPos> replaceableOffsets) {
-        this.replaceableOffsets = Set.copyOf(replaceableOffsets);
-        // Precompute both independent optional choices; early loading cannot lock in a fallback.
-        variants = java.util.stream.IntStream.range(0, 4).mapToObj(mask -> cells.stream().map(cell -> {
-            ResourceLocation block = cell.block();
-            if ((mask & 1) != 0 && block.equals(MEKMM_OXIDIZER)) block = CHEMICAL_OXIDIZER;
-            if ((mask & 2) != 0 && block.equals(MEKMM_CRYSTALLIZER)) block = CHEMICAL_CRYSTALLIZER;
-            return new Cell(cell.offset(), block);
-        }).toList()).toList();
+    private FactoryStructure(List<Cell> cells, List<BlockPos> optionalPatterns, Direction front, Map<Upgrade, List<Cell>> upgrades) {
+        this.cells = List.copyOf(cells);
+        this.front = front;
+        this.optionalPatterns = List.copyOf(optionalPatterns);
         controllers = cells.stream().filter(cell -> cell.block().equals(CONTROLLER)).map(Cell::offset).toList();
         casings = cells.stream().filter(cell -> cell.block().equals(CASING)).map(Cell::offset).toList();
-        if (cells.size() != 204 || controllers.size() != 2 || casings.size() != 162
-                || replaceableOffsets.size() != 12 || !casings.containsAll(replaceableOffsets)) {
+        var allPatterns = new ArrayList<>(cells.stream().filter(cell -> cell.block().equals(PATTERN)).map(Cell::offset).toList());
+        allPatterns.addAll(optionalPatterns);
+        patterns = List.copyOf(allPatterns);
+        this.upgrades = Map.copyOf(upgrades);
+        bounding = upgrades.values().stream().flatMap(List::stream).filter(Cell::generated).map(Cell::offset).toList();
+        requiredBlocks = Set.copyOf(cells.stream().map(Cell::block).toList());
+        if (cells.size() != 6182 || controllers.size() != 2 || casings.size() != 187
+                || optionalPatterns.size() != 12 || patterns.size() != 13 || bounding.size() != 2) {
             throw new IllegalStateException("Invalid AE factory structure definition");
         }
     }
@@ -58,29 +92,70 @@ public final class FactoryStructure {
         return Holder.INSTANCE;
     }
 
-    /** All structure consumers share the same registry-backed optional machine choice. */
-    public List<Cell> cells() {
-        int mask = (BuiltInRegistries.BLOCK.containsKey(MEKMM_OXIDIZER) ? 0 : 1)
-                | (BuiltInRegistries.BLOCK.containsKey(MEKMM_CRYSTALLIZER) ? 0 : 2);
-        return variants.get(mask);
-    }
+    public List<Cell> cells() { return cells; }
+    public Direction front() { return front; }
+    public boolean blocksAvailable() { return requiredBlocks.stream().allMatch(BuiltInRegistries.BLOCK::containsKey); }
     public List<BlockPos> controllerOffsets() { return controllers; }
     public List<BlockPos> casingOffsets() { return casings; }
-    public Set<BlockPos> replaceableOffsets() { return replaceableOffsets; }
+    public List<BlockPos> optionalPatternOffsets() { return optionalPatterns; }
+    public List<BlockPos> patternOffsets() { return patterns; }
+    public List<BlockPos> boundingOffsets() { return bounding; }
+    public List<Cell> upgradeCells(Upgrade upgrade) { return upgrades.get(upgrade); }
+    public boolean upgradeAvailable(Upgrade upgrade) {
+        return upgradeCells(upgrade).stream().allMatch(cell -> BuiltInRegistries.BLOCK.containsKey(cell.block()));
+    }
 
-    /** Shared by formation, placement and projection; only marked casing slots accept assemblies. */
+    public boolean upgradeMatches(Upgrade upgrade, View view, FactoryFormation formation) {
+        for (var cell : upgradeCells(upgrade)) {
+            var pos = formation.position(cell.offset());
+            if (!view.loaded(pos) || !cell.block().equals(view.block(pos))) return false;
+        }
+        return true;
+    }
+
+    public int installedUpgrades(View view, FactoryFormation formation) {
+        int mask = 0;
+        for (var upgrade : Upgrade.values()) if (upgradeMatches(upgrade, view, formation)) mask |= upgrade.bit();
+        return mask;
+    }
+
     public boolean accepts(Cell cell, ResourceLocation actual) {
-        return FactoryMachineTiers.matches(cell.block(), actual)
-                || cell.block().equals(CASING) && PATTERN.equals(actual)
-                && replaceableOffsets.contains(cell.offset());
+        return cell.block().equals(actual) || FactoryMachineTiers.matches(cell.block(), actual);
+    }
+
+    public boolean accepts(Cell cell, View view, BlockPos pos, int turns) {
+        if (!accepts(cell, view.block(pos))) return false;
+        if (!cell.palette.geometry) return true;
+        BlockState actual = view.state(pos);
+        if (actual == null) return false;
+        BlockState expected = cell.placementState(turns);
+        if (expected.getBlock() instanceof StairBlock) {
+            return actual.getValue(StairBlock.FACING) == expected.getValue(StairBlock.FACING)
+                    && actual.getValue(StairBlock.HALF) == expected.getValue(StairBlock.HALF)
+                    && actual.getValue(StairBlock.SHAPE) == expected.getValue(StairBlock.SHAPE);
+        }
+        return !(expected.getBlock() instanceof SlabBlock)
+                || actual.getValue(SlabBlock.TYPE) == expected.getValue(SlabBlock.TYPE);
+    }
+
+    public boolean acceptsOptionalPattern(View view, BlockPos pos) {
+        return PATTERN.equals(view.block(pos)) || air(view, pos);
+    }
+
+    private static boolean air(View view, BlockPos pos) {
+        var state = view.state(pos);
+        return state == null ? id("minecraft:air").equals(view.block(pos)) : state.isAir();
     }
 
     public boolean matches(View view, FactoryFormation formation) {
         for (Cell cell : cells()) {
             BlockPos pos = formation.position(cell.offset());
             if (!view.loaded(pos)) return false;
-            ResourceLocation actual = view.block(pos);
-            if (!accepts(cell, actual)) return false;
+            if (!accepts(cell, view, pos, formation.quarterTurns())) return false;
+        }
+        for (var offset : optionalPatterns) {
+            var pos = formation.position(offset);
+            if (!view.loaded(pos) || !acceptsOptionalPattern(view, pos)) return false;
         }
         return true;
     }
@@ -102,11 +177,10 @@ public final class FactoryStructure {
         return null;
     }
 
-    /** Returns remaining casing blocks only; replaced pattern assemblies are not highlighted. */
-    public List<BlockPos> replaceableCasings(View view, FactoryFormation formation) {
-        if (!matches(view, formation)) return List.of();
-        return casings.stream().filter(replaceableOffsets::contains).map(formation::position)
-                .filter(pos -> CASING.equals(view.block(pos))).toList();
+    /** Empty optional pattern positions, regardless of the assembly's orientation. */
+    public List<BlockPos> availablePatternSlots(View view, FactoryFormation formation) {
+        return optionalPatterns.stream().map(formation::position).filter(view::loaded)
+                .filter(pos -> air(view, pos)).toList();
     }
 
     private static FactoryStructure load() {
@@ -117,35 +191,92 @@ public final class FactoryStructure {
             var root = JsonParser.parseReader(new InputStreamReader(input, StandardCharsets.UTF_8)).getAsJsonObject();
             var size = root.getAsJsonArray("size");
             int sx = size.get(0).getAsInt(), sy = size.get(1).getAsInt(), sz = size.get(2).getAsInt();
-            var layers = root.getAsJsonArray("layers");
-            if (sx != SIZE_X || sy != SIZE_Y || sz != SIZE_Z || layers.size() != sy) throw new IllegalStateException("Invalid factory dimensions");
-            var palette = root.getAsJsonObject("palette");
+            if (sx != SIZE_X || sy != SIZE_Y || sz != SIZE_Z) throw new IllegalStateException("Invalid factory dimensions");
+            Direction front = Direction.byName(root.get("front").getAsString());
+            if (front == null || !front.getAxis().isHorizontal()) throw new IllegalStateException("Invalid factory front");
+            var palette = new ArrayList<PaletteState>();
+            for (var element : root.getAsJsonArray("palette")) {
+                var entry = element.getAsJsonObject();
+                Map<String, String> properties = new LinkedHashMap<>();
+                if (entry.has("state")) entry.getAsJsonObject("state").entrySet()
+                        .forEach(value -> properties.put(value.getKey(), value.getValue().getAsString()));
+                palette.add(new PaletteState(id(entry.get("block").getAsString()), properties));
+            }
+            Set<BlockPos> seen = new HashSet<>();
             var cells = new ArrayList<Cell>();
-            for (int y = 0; y < sy; y++) {
-                var rows = layers.get(y).getAsJsonArray();
-                if (rows.size() != sz) throw new IllegalStateException("Invalid factory row count");
-                for (int z = 0; z < sz; z++) {
-                    String row = rows.get(z).getAsString();
-                    if (row.length() != sx) throw new IllegalStateException("Invalid factory row width");
-                    for (int x = 0; x < sx; x++) {
-                        String symbol = row.substring(x, x + 1);
-                        if (symbol.equals(".")) continue;
-                        cells.add(new Cell(new BlockPos(x, y, z), id(palette.get(symbol).getAsString())));
-                    }
-                }
+            for (var element : root.getAsJsonArray("cells")) {
+                var entry = element.getAsJsonArray();
+                if (entry.size() != 4) throw new IllegalStateException("Invalid factory cell");
+                cells.add(new Cell(offset(entry, seen), palette.get(entry.get(3).getAsInt())));
             }
-            var replaceableOffsets = new HashSet<BlockPos>();
-            for (var element : root.getAsJsonArray("replaceable_casings")) {
-                var pos = element.getAsJsonArray();
-                if (pos.size() != 3 || !replaceableOffsets.add(new BlockPos(
-                        pos.get(0).getAsInt(), pos.get(1).getAsInt(), pos.get(2).getAsInt()))) {
-                    throw new IllegalStateException("Invalid factory replaceable casing offset");
-                }
+            var optional = new ArrayList<BlockPos>();
+            for (var element : root.getAsJsonArray("optional_pattern_slots")) {
+                var entry = element.getAsJsonArray();
+                if (entry.size() != 3) throw new IllegalStateException("Invalid factory pattern slot");
+                optional.add(offset(entry, seen));
             }
-            return new FactoryStructure(cells, replaceableOffsets);
+            Map<Upgrade, List<Cell>> upgrades = new java.util.EnumMap<>(Upgrade.class);
+            var groups = root.getAsJsonObject("upgrades");
+            for (var upgrade : Upgrade.values()) {
+                var group = new ArrayList<Cell>();
+                for (var element : groups.getAsJsonArray(upgrade.key())) {
+                    var entry = element.getAsJsonArray();
+                    if (entry.size() != 4) throw new IllegalStateException("Invalid factory upgrade cell");
+                    group.add(new Cell(offset(entry, seen), palette.get(entry.get(3).getAsInt())));
+                }
+                if (group.size() != upgrade.size || group.stream().noneMatch(cell -> cell.block().equals(upgrade.machine)))
+                    throw new IllegalStateException("Invalid factory upgrade " + upgrade);
+                upgrades.put(upgrade, List.copyOf(group));
+            }
+            return new FactoryStructure(cells, optional, front, upgrades);
         } catch (Exception error) {
             throw new IllegalStateException("Cannot load AE factory structure", error);
         }
+    }
+
+    private static BlockPos offset(JsonArray entry, Set<BlockPos> seen) {
+        int x = entry.get(0).getAsInt(), y = entry.get(1).getAsInt(), z = entry.get(2).getAsInt();
+        BlockPos pos = new BlockPos(x, y, z);
+        if (x < 0 || x >= SIZE_X || y < 0 || y >= SIZE_Y || z < 0 || z >= SIZE_Z || !seen.add(pos)) {
+            throw new IllegalStateException("Invalid or duplicate factory position " + pos);
+        }
+        return pos;
+    }
+
+    public static final class PaletteState {
+        private final ResourceLocation block;
+        private final Map<String, String> properties;
+        private final boolean geometry;
+        private volatile BlockState[] rotated;
+
+        private PaletteState(ResourceLocation block, Map<String, String> properties) {
+            this.block = block;
+            this.properties = Map.copyOf(properties);
+            geometry = block.getPath().endsWith("_stairs") || block.getPath().endsWith("_slab");
+        }
+
+        private BlockState state(int turns) {
+            var states = rotated;
+            if (states == null) {
+                var registered = BuiltInRegistries.BLOCK.getOptional(block).orElseThrow(
+                        () -> new IllegalStateException("Missing factory block " + block));
+                BlockState state = registered.defaultBlockState();
+                for (var entry : properties.entrySet()) {
+                    var property = registered.getStateDefinition().getProperty(entry.getKey());
+                    if (property == null) throw new IllegalStateException(block + " has no property " + entry.getKey());
+                    state = withValue(state, property, entry.getValue());
+                }
+                states = new BlockState[4];
+                for (int i = 0; i < states.length; i++) states[i] = state.rotate(FactoryFormation.rotation(i));
+                rotated = states;
+            }
+            return states[Math.floorMod(turns, 4)];
+        }
+    }
+
+    private static <T extends Comparable<T>> BlockState withValue(BlockState state, Property<T> property, String value) {
+        return state.setValue(property, property.getValue(value).orElseThrow(
+                () -> new IllegalStateException("Invalid " + property.getName() + "=" + value + " for " + state.getBlock())));
     }
 
     private static ResourceLocation id(String value) { return ResourceLocation.parse(value); }
