@@ -1,5 +1,9 @@
 package com.appliedmoremachines.adaptive;
 
+import appeng.api.stacks.AEFluidKey;
+import appeng.api.stacks.AEItemKey;
+import com.appliedmoremachines.processing.MachineProcessingRecipe;
+import com.appliedmoremachines.processing.MachineProcessingRecipes;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -8,15 +12,16 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
 
-/** The user's fixed, shapeless counterfeiting catalogue, quantities may span input slots. */
+/** Shapeless counterfeiting catalogue. Quantities may span input slots. */
 public final class FakeRecipes {
     public static final int ENERGY = 4000;
     private static final String PATH_PREFIX = "fake/";
     public record Entry(ResourceLocation id, FakeTier tier, List<ItemStack> inputs, ItemStack output,
-            FluidStack fluidInput, FluidStack fluidOutput) {
+            FluidStack fluidInput, FluidStack fluidOutput, double energy, boolean custom) {
         public Entry {
             inputs = inputs.stream().map(ItemStack::copy).toList(); output = output.copy();
             fluidInput = fluidInput.copy(); fluidOutput = fluidOutput.copy();
@@ -24,11 +29,15 @@ public final class FakeRecipes {
         public Entry(ResourceLocation id, FakeTier tier, List<ItemStack> inputs, ItemStack output) {
             this(id, tier, inputs, output, FluidStack.EMPTY, FluidStack.EMPTY);
         }
+        public Entry(ResourceLocation id, FakeTier tier, List<ItemStack> inputs, ItemStack output, FluidStack fluidInput, FluidStack fluidOutput) {
+            this(id, tier, inputs, output, fluidInput, fluidOutput, ENERGY, false);
+        }
         @Override public List<ItemStack> inputs() { return inputs.stream().map(ItemStack::copy).toList(); }
         @Override public ItemStack output() { return output.copy(); }
         @Override public FluidStack fluidInput() { return fluidInput.copy(); }
         @Override public FluidStack fluidOutput() { return fluidOutput.copy(); }
         public List<ItemStack> displayInputs() {
+            if (custom) return inputs();
             if (output.is(Items.BEDROCK)) {
                 var grid = new ArrayList<ItemStack>();
                 for (int i = 0; i < 9; i++) grid.add(s(i == 4 ? Items.DEEPSLATE : Items.STONE, 512));
@@ -51,11 +60,11 @@ public final class FakeRecipes {
         }
         public NativeRecipes.Entry nativeEntry() {
             return new NativeRecipes.Entry(id, this,
-                    inputs.stream().map(s -> new NativeRecipes.Need(stack -> stack.is(s.getItem())
+                    inputs.stream().map(s -> new NativeRecipes.Need(stack -> custom ? ItemStack.isSameItemSameComponents(s, stack) : stack.is(s.getItem())
                             && (!s.has(DataComponents.POTION_CONTENTS) || java.util.Objects.equals(
                                     s.get(DataComponents.POTION_CONTENTS), stack.get(DataComponents.POTION_CONTENTS))), s.getCount())).toList(),
                     f -> FluidStack.isSameFluidSameComponents(f, fluidInput), fluidInput.getAmount(),
-                    output.isEmpty() ? List.of() : List.of(output.copy()), fluidOutput.copy(), ENERGY, 0, null);
+                    output.isEmpty() ? List.of() : List.of(output.copy()), fluidOutput.copy(), energy, 0, null);
         }
     }
     private static final class Catalog {
@@ -63,20 +72,45 @@ public final class FakeRecipes {
     }
     public static List<Entry> all() { return Catalog.ALL; }
     public static List<Entry> available(FakeTier tier) { return all().stream().filter(r -> tier.supports(r.tier())).toList(); }
-    public static boolean isOutput(FakeTier tier, ItemStack stack) {
-        return !stack.isEmpty() && available(tier).stream().anyMatch(recipe ->
+    public static List<Entry> available(Level level, FakeTier tier) {
+        var catalog = MachineProcessingRecipes.forMachine(level, MachineProcessingRecipe.FAKE);
+        if (catalog.additions().isEmpty() && catalog.excluded().isEmpty()) return available(tier);
+        List<Entry> entries = new ArrayList<>();
+        for (var holder : catalog.additions()) {
+            var custom = holder.value();
+            var required = FakeTier.valueOf(custom.operation().toUpperCase(java.util.Locale.ROOT));
+            if (!tier.supports(required)) continue;
+            var inputs = custom.inputs().stream().filter(stack -> stack.what() instanceof AEItemKey)
+                    .map(stack -> ((AEItemKey) stack.what()).toStack((int) stack.amount())).toList();
+            var output = custom.outputs().stream().filter(stack -> stack.what() instanceof AEItemKey)
+                    .map(stack -> ((AEItemKey) stack.what()).toStack((int) stack.amount())).findFirst().orElse(ItemStack.EMPTY);
+            entries.add(new Entry(holder.id(), required, inputs, output, fluid(custom.inputs()), fluid(custom.outputs()),
+                    custom.energy() < 0 ? ENERGY : custom.energy(), true));
+        }
+        available(tier).stream().filter(entry -> catalog.allows(entry.id())).forEach(entries::add);
+        return List.copyOf(entries);
+    }
+    private static FluidStack fluid(List<appeng.api.stacks.GenericStack> stacks) {
+        return stacks.stream().filter(stack -> stack.what() instanceof AEFluidKey)
+                .map(stack -> ((AEFluidKey) stack.what()).toStack((int) stack.amount())).findFirst().orElse(FluidStack.EMPTY);
+    }
+    public static boolean isOutput(Level level, FakeTier tier, ItemStack stack) {
+        return !stack.isEmpty() && available(level, tier).stream().anyMatch(recipe ->
                 ItemStack.isSameItemSameComponents(recipe.output(), stack));
     }
-    public static List<NativeRecipes.Entry> selectedNativeEntries(FakeTier tier, ItemStack selector) {
-        var matches = nativeEntries(tier).stream().filter(recipe -> recipe.outputs().stream().anyMatch(output ->
+    public static List<NativeRecipes.Entry> selectedNativeEntries(Level level, FakeTier tier, ItemStack selector) {
+        var matches = nativeEntries(level, tier).stream().filter(recipe -> recipe.outputs().stream().anyMatch(output ->
                 ItemStack.isSameItemSameComponents(output, selector))).toList();
         if (matches.size() <= 1) return matches;
         return matches.stream().filter(recipe -> recipe.outputs().stream().anyMatch(output ->
                 output.getCount() == selector.getCount())).toList();
     }
     public static List<NativeRecipes.Entry> nativeEntries(FakeTier tier) {
+        return nativeEntries(null, tier);
+    }
+    public static List<NativeRecipes.Entry> nativeEntries(Level level, FakeTier tier) {
         // Prefer the fuller recipe before a single-dye recipe can consume its ingredients.
-        return available(tier).stream().sorted(java.util.Comparator
+        return available(level, tier).stream().sorted(java.util.Comparator
                 .<Entry>comparingInt(r -> r.inputs.size()).reversed()
                 .thenComparing(java.util.Comparator.<Entry>comparingInt(
                         r -> r.inputs.stream().mapToInt(ItemStack::getCount).sum()).reversed()))

@@ -29,6 +29,8 @@ public final class MachineAvailability {
             Map.entry("ae_fluid_laser_base", Set.of("industrialforegoing", "ifeu")),
             Map.entry("ae_salvaging_table", Set.of("apotheosis")),
             Map.entry("ae_time_crystal_grower", Set.of("justdirethings")),
+            Map.entry("ae_atomic_reconstructor", Set.of("actuallyadditions")),
+            Map.entry("ae_empowerer", Set.of("actuallyadditions")),
             Map.entry("ae_reactors_shell", Set.of("bigreactors")),
             Map.entry("ae_reactors_controller", Set.of("bigreactors")),
             Map.entry("ae_reactors_pattern", Set.of("bigreactors")),

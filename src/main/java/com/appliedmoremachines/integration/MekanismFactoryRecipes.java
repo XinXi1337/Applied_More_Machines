@@ -6,6 +6,9 @@ import appeng.api.stacks.AEKey;
 import appeng.api.stacks.GenericStack;
 import appeng.api.config.PowerUnit;
 import com.appliedmoremachines.factory.FactoryRecipes;
+import com.appliedmoremachines.factory.FactoryAmounts;
+import com.appliedmoremachines.processing.MachineProcessingRecipe;
+import com.appliedmoremachines.processing.MachineProcessingRecipes;
 import com.appliedmoremachines.factory.FactoryMachineTiers;
 import com.appliedmoremachines.factory.FactoryStructure.Upgrade;
 import java.util.ArrayList;
@@ -61,32 +64,53 @@ public final class MekanismFactoryRecipes {
 
     public static FactoryRecipes.Match match(Level level, Set<ResourceLocation> machines,
             Map<AEKey, Long> inputs, Map<AEKey, Long> outputs) {
-        var supplemental = sodiumHeating(inputs, outputs);
+        var catalog = MachineProcessingRecipes.forMachine(level, MachineProcessingRecipe.FACTORY);
+        for (var holder : catalog.additions()) {
+            var recipe = holder.value();
+            if (customAvailable(recipe, machines) && inputs.equals(FactoryAmounts.of(recipe.inputs()))
+                    && outputs.equals(FactoryAmounts.of(recipe.outputs())))
+                return new FactoryRecipes.Match(holder.id().toString(), inputs, outputs, Map.of(), recipe.energy());
+        }
+        var supplemental = catalog.allows(SODIUM_HEATING) ? sodiumHeating(inputs, outputs) : null;
         if (supplemental != null) return supplemental;
         if (FactoryRecipes.chemicalsAvailable()) for (var recipe : reactorRecipes(machines)) {
-            if (inputs.equals(amounts(recipe.inputs().toArray())) && outputs.equals(amounts(recipe.outputs().toArray()))) {
+            if (catalog.allows(recipe.id()) && inputs.equals(amounts(recipe.inputs().toArray())) && outputs.equals(amounts(recipe.outputs().toArray()))) {
                 return new FactoryRecipes.Match(recipe.id().toString(), inputs, outputs, Map.of(), recipe.energyAE());
             }
         }
         for (var type : recipeTypes(machines)) for (var holder : type.getRecipeType().getRecipes(level)) {
             var recipe = holder.value();
-            if (recipe.isIncomplete()) continue;
+            if (recipe.isIncomplete() || !catalog.allows(holder.id())) continue;
             String id = holder.id().toString();
             FactoryRecipes.Match result = nativeMatch(id, recipe, inputs, outputs);
-            if (result != null) return result;
+            if (result != null && catalog.allows(ResourceLocation.parse(result.recipe()))) return result;
         }
         if (machines.stream().map(FactoryMachineTiers::baseMachine)
                 .anyMatch(ResourceLocation.parse("mekanism:nutritional_liquifier")::equals)) {
             for (AEKey key : inputs.keySet()) {
                 if (!(key instanceof AEItemKey item)) continue;
+                var id = nutritionalId(key.getId());
+                if (!catalog.allows(id)) continue;
                 var recipe = TileEntityNutritionalLiquifier.getRecipe(item.toStack(1));
                 if (recipe != null) {
-                    var result = nativeMatch("mekanism:nutritional_liquification/" + key.getId(), recipe, inputs, outputs);
+                    var result = nativeMatch(id.toString(), recipe, inputs, outputs);
                     if (result != null) return result;
                 }
             }
         }
         return null;
+    }
+
+    public static ResourceLocation nutritionalId(ResourceLocation item) {
+        return ResourceLocation.fromNamespaceAndPath("mekanism", "nutritional_liquification/" + item.getNamespace() + "/" + item.getPath());
+    }
+
+    public static boolean customAvailable(MachineProcessingRecipe recipe, Set<ResourceLocation> machines) {
+        return recipe.requires().map(required -> machines.contains(required)
+                || machines.stream().map(FactoryMachineTiers::baseMachine).anyMatch(required::equals)).orElse(true)
+                && java.util.stream.Stream.concat(recipe.inputs().stream(), recipe.outputs().stream()).allMatch(s ->
+                        s.what() instanceof AEItemKey || s.what() instanceof AEFluidKey
+                        || FactoryRecipes.chemicalsAvailable() && FactoryChemicalKeys.isChemical(s.what()));
     }
 
     public record ReactorRecipe(ResourceLocation id, List<Object> inputs, List<Object> outputs, double energyAE) {}

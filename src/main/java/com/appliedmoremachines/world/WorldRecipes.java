@@ -2,6 +2,9 @@ package com.appliedmoremachines.world;
 
 import appeng.recipes.transform.TransformRecipe;
 import appeng.recipes.transform.TransformRecipeInput;
+import appeng.api.stacks.AEItemKey;
+import com.appliedmoremachines.processing.MachineProcessingRecipe;
+import com.appliedmoremachines.processing.MachineProcessingRecipes;
 import java.util.*;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -76,8 +79,15 @@ public final class WorldRecipes {
     static List<Need> anvilNeeds(AnvilRecipe r) {var list=new ArrayList<Need>();r.ingredients().forEach(i->list.add(Need.of(i)));r.catalysts().forEach(i->list.add(new Need(i,1,false,ItemStack.EMPTY)));return list;}
     static boolean matchAnvil(AnvilRecipe r,RecipeInput in) { var items=new ArrayList<ItemStack>();for(int i=0;i<in.size();i++)items.add(in.getItem(i));return allocate(anvilNeeds(r),items)!=null; }
     private static final Map<RecipeManager,List<Entry>> CACHE=new WeakHashMap<>();
-    public static synchronized void invalidate(){CACHE.clear();}
-    public static synchronized List<Entry> all(Level level){return CACHE.computeIfAbsent(level.getRecipeManager(),manager->collect(level,manager));}
+    private static final Map<RecipeManager, Collection<RecipeHolder<?>>> SOURCES = new WeakHashMap<>();
+    public static synchronized void invalidate(){CACHE.clear(); SOURCES.clear();}
+    public static synchronized List<Entry> all(Level level) {
+        var manager = level.getRecipeManager();
+        var loaded = manager.getRecipes();
+        var previous = SOURCES.put(manager, loaded);
+        if (previous != null && previous != loaded) CACHE.remove(manager);
+        return CACHE.computeIfAbsent(manager, key -> collect(level, key));
+    }
     public static List<Entry> forJei(Level level) {
         // Read current recipe data and optional mod config, independent of the processing cache.
         var entries = new ArrayList<>(collect(level, level.getRecipeManager()));
@@ -131,6 +141,19 @@ public final class WorldRecipes {
         if (ModList.get() != null && ModList.get().isLoaded("productivebees")) WorldBees.collectRadioactive(entries);
         if (lightningTechLoaded()) WorldResearchExplosion.collect(entries);
         if (ModList.get() != null && ModList.get().isLoaded("ae2cs")) WorldWaterSeeds.collect(entries);
+        var catalog = MachineProcessingRecipes.forMachine(level, MachineProcessingRecipe.WORLD);
+        entries.removeIf(e -> !catalog.allows(ResourceLocation.parse(e.id())));
+        for (var holder : catalog.additions()) {
+            // The native secret recipe ID is reserved for the native seeded outcome.
+            if (WorldResearchExplosion.ID.equals(holder.id().toString())) continue;
+            var custom = holder.value();
+            var kind = Kind.valueOf(custom.operation().toUpperCase(Locale.ROOT));
+            entries.add(new Entry(holder.id().toString(), kind, custom.inputs().stream().map(input -> {
+                var stack = ((AEItemKey) input.what()).toStack(1);
+                return new Need(Ingredient.of(stack), (int) input.amount(), true, stack);
+            }).toList(), custom.outputs().stream().map(output -> ((AEItemKey) output.what()).toStack((int) output.amount())).toList(),
+                    null, 1, custom.energy() < 0 ? kind.cost : (int) custom.energy(), custom.ticks()));
+        }
         entries.removeIf(e->e.needs.isEmpty()||e.needs.stream().anyMatch(n->n.ingredient.hasNoItems())||e.results.stream().anyMatch(ItemStack::isEmpty));
         entries.sort(Comparator.comparingInt(Entry::weight).reversed().thenComparing(Comparator.comparingInt(Entry::priority).reversed()).thenComparing(Entry::id));return List.copyOf(entries);
     }

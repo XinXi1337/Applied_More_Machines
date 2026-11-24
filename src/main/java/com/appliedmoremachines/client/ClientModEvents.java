@@ -54,6 +54,10 @@ public final class ClientModEvents {
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(ModBlockEntities.AE_WORLD_INTERACTION_MACHINE.get(), WorldInteractionRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.AE_ADAPTIVE_COMPACT_FACTORY.get(), AdaptiveCompactFactoryRenderer::new);
+        if (ModBlockEntities.AE_ATOMIC_RECONSTRUCTOR != null)
+            event.registerBlockEntityRenderer(ModBlockEntities.AE_ATOMIC_RECONSTRUCTOR.get(), ReconstructorRenderer::new);
+        if (ModBlockEntities.AE_EMPOWERER != null)
+            event.registerBlockEntityRenderer(ModBlockEntities.AE_EMPOWERER.get(), EmpowererRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.INSCRIBER_X8.get(), appeng.client.render.tesr.InscriberTESR::new);
         event.registerBlockEntityRenderer(ModBlockEntities.INSCRIBER_X64.get(), appeng.client.render.tesr.InscriberTESR::new);
         event.registerBlockEntityRenderer(ModBlockEntities.AE_ENCHANTING_TABLE.get(), AEEnchantingTableRenderer::new);
@@ -79,6 +83,10 @@ public final class ClientModEvents {
             event.register(ModMenus.AE_SALVAGING_TABLE.get(), SalvagingTableScreen::new);
         if (ModMenus.AE_TIME_CRYSTAL_GROWER != null)
             event.register(ModMenus.AE_TIME_CRYSTAL_GROWER.get(), TimeCrystalGrowerScreen::new);
+        if (ModMenus.AE_ATOMIC_RECONSTRUCTOR != null)
+            event.register(ModMenus.AE_ATOMIC_RECONSTRUCTOR.get(), ReconstructorScreen::new);
+        if (ModMenus.AE_EMPOWERER != null)
+            event.register(ModMenus.AE_EMPOWERER.get(), EmpowererScreen::new);
         if (ModMenus.AE_WORLD_INTERACTION_MACHINE != null)
             event.register(ModMenus.AE_WORLD_INTERACTION_MACHINE.get(), WorldInteractionScreen::new);
         if (ModMenus.AE_DISSOLUTION_CHAMBER_FRONT != null)

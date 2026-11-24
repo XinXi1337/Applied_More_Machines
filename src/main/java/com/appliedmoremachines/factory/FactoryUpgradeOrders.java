@@ -8,13 +8,17 @@ import appeng.api.networking.crafting.ICraftingLink;
 import appeng.api.networking.crafting.ICraftingPlan;
 import appeng.api.networking.crafting.ICraftingRequester;
 import appeng.api.networking.crafting.CraftingSubmitErrorCode;
+import appeng.api.networking.crafting.ICraftingService;
 import appeng.api.networking.security.IActionSource;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
 import appeng.crafting.CraftingLink;
 import com.appliedmoremachines.FactoryControllerBlockEntity;
 import com.google.common.collect.ImmutableSet;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
@@ -29,6 +33,7 @@ public final class FactoryUpgradeOrders implements ICraftingRequester {
     private Future<ICraftingPlan> calculation;
     private IGrid planningGrid;
     private IActionSource submitSource;
+    private Attempt attempt;
     private boolean failed;
     private long retryAt;
 
@@ -37,11 +42,26 @@ public final class FactoryUpgradeOrders implements ICraftingRequester {
     public boolean busy() { return link != null || !pending.isEmpty(); }
     public boolean failed() { return failed; }
 
+    public static final class Attempt {
+        private List<AEKey> missingIngredients = List.of();
+
+        public List<AEKey> missingIngredients() { return missingIngredients; }
+    }
+
+    public static List<AEKey> missingPatterns(ICraftingService service, Collection<AEItemKey> items) {
+        return items.stream().filter(key -> !service.isCraftable(key)).map(AEKey.class::cast).toList();
+    }
+
     public boolean start(IGrid grid, Map<AEItemKey, Long> shortages, IActionSource source) {
+        return start(grid, shortages, source, null);
+    }
+
+    public boolean start(IGrid grid, Map<AEItemKey, Long> shortages, IActionSource source, Attempt attempt) {
         if (busy() || shortages.isEmpty() || grid != owner.upgradeGrid()) return false;
         if (!shortages.keySet().stream().allMatch(grid.getCraftingService()::isCraftable)) return false;
         pending.putAll(shortages);
         submitSource = source;
+        this.attempt = attempt;
         failed = false;
         retryAt = 0;
         owner.setChanged();
@@ -53,6 +73,7 @@ public final class FactoryUpgradeOrders implements ICraftingRequester {
             if (link.isCanceled()) { stop(false); return; }
             if (!link.isDone()) return;
             link = null;
+            if (pending.isEmpty()) attempt = null;
             owner.setChanged();
         }
         if (pending.isEmpty() || !owner.isUpgradeController()) return;
@@ -73,7 +94,15 @@ public final class FactoryUpgradeOrders implements ICraftingRequester {
             if (!calculation.isDone()) return;
             var plan = calculation.get();
             resetCalculation();
-            if (plan.simulation()) { stop(true); return; }
+            if (plan.simulation()) {
+                if (attempt != null) {
+                    var missing = new ArrayList<AEKey>();
+                    for (var entry : plan.missingItems()) if (entry.getLongValue() > 0) missing.add(entry.getKey());
+                    attempt.missingIngredients = List.copyOf(missing);
+                }
+                stop(true);
+                return;
+            }
             var submission = service.submitJob(plan, this, null, false, source);
             if (submission.successful() && submission.link() != null) {
                 link = submission.link();
@@ -110,6 +139,7 @@ public final class FactoryUpgradeOrders implements ICraftingRequester {
         pending.clear();
         link = null;
         submitSource = null;
+        attempt = null;
         failed = error;
         owner.setChanged();
     }

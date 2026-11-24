@@ -88,6 +88,14 @@ public final class ModBlocks {
             com.appliedmoremachines.grower.TimeCrystalGrowerItems.ID,
             () -> new TimeCrystalGrowerBlock(BlockBehaviour.Properties.of().strength(3.5F).sound(SoundType.METAL).noOcclusion()));
     public static final DeferredItem<BlockItem> AE_TIME_CRYSTAL_GROWER_ITEM = registerMachineItem(AE_TIME_CRYSTAL_GROWER);
+    public static final DeferredBlock<ReconstructorBlock> AE_ATOMIC_RECONSTRUCTOR = registerMachine(
+            ReconstructorBlockEntity.ID,
+            () -> new ReconstructorBlock(BlockBehaviour.Properties.of().strength(3.5F).sound(SoundType.METAL).noOcclusion()));
+    public static final DeferredItem<BlockItem> AE_ATOMIC_RECONSTRUCTOR_ITEM = registerMachineItem(AE_ATOMIC_RECONSTRUCTOR);
+    public static final DeferredBlock<EmpowererBlock> AE_EMPOWERER = registerMachine(
+            EmpowererBlockEntity.ID,
+            () -> new EmpowererBlock(BlockBehaviour.Properties.of().strength(3.5F).sound(SoundType.METAL).noOcclusion()));
+    public static final DeferredItem<BlockItem> AE_EMPOWERER_ITEM = registerMachineItem(AE_EMPOWERER);
     public static final DeferredBlock<WorldInteractionBlock> AE_WORLD_INTERACTION_MACHINE = registerMachine(
             com.appliedmoremachines.world.WorldInteractionItems.ID,
             () -> new WorldInteractionBlock(BlockBehaviour.Properties.of().strength(-1F, 3_600_000F).sound(SoundType.METAL).noOcclusion().pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK).lightLevel(state -> state.getValue(WorldInteractionBlock.LAMP) == WorldInteractionBlock.Lamp.GREEN ? 8 : 0)));
@@ -206,6 +214,8 @@ public final class ModBlocks {
             if (AE_SALVAGING_TABLE_ITEM != null) event.accept(AE_SALVAGING_TABLE_ITEM.get());
             event.accept(AE_WORLD_INTERACTION_MACHINE_ITEM.get());
             if (AE_TIME_CRYSTAL_GROWER_ITEM != null) event.accept(AE_TIME_CRYSTAL_GROWER_ITEM.get());
+            if (AE_ATOMIC_RECONSTRUCTOR_ITEM != null) event.accept(AE_ATOMIC_RECONSTRUCTOR_ITEM.get());
+            if (AE_EMPOWERER_ITEM != null) event.accept(AE_EMPOWERER_ITEM.get());
             if (AE_REACTORS_SHELL_ITEM != null) event.accept(AE_REACTORS_SHELL_ITEM.get());
             if (AE_REACTORS_FUELROD_ITEM != null) event.accept(AE_REACTORS_FUELROD_ITEM.get());
             if (AE_REACTORS_PATTERN_ITEM != null) event.accept(AE_REACTORS_PATTERN_ITEM.get());

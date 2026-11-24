@@ -19,10 +19,12 @@ public final class AppliedMoreMachines {
     public static final Logger LOGGER = LogUtils.getLogger();
     public AppliedMoreMachines(IEventBus modEventBus) {
         com.appliedmoremachines.world.AnvilRecipe.register(modEventBus);
+        com.appliedmoremachines.processing.MachineProcessingRecipe.register(modEventBus);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, WorldInteractionUpgradeInteraction::onRightClickBlock);
         ModBlocks.register(modEventBus);
         modEventBus.addListener(com.appliedmoremachines.protection.ProtectionNetwork::register);
         modEventBus.addListener(com.appliedmoremachines.adaptive.CatalyzerSelectionPacket::register);
+        modEventBus.addListener(com.appliedmoremachines.factory.FactoryUpgradeFeedback::register);
         NeoForge.EVENT_BUS.addListener(com.appliedmoremachines.protection.ProtectionNetwork::tick);
         NeoForge.EVENT_BUS.addListener(com.appliedmoremachines.protection.ProtectionNetwork::logout);
         NeoForge.EVENT_BUS.addListener(com.appliedmoremachines.protection.ProtectionNetwork::stopped);
@@ -48,6 +50,10 @@ public final class AppliedMoreMachines {
         if (ModBlocks.AE_SALVAGING_TABLE != null) SalvageProgress.registerEvents();
         if (ModBlocks.AE_TIME_CRYSTAL_GROWER != null)
             NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, TimeCrystalGrowerUpgradeInteraction::onRightClickBlock);
+        if (ModBlocks.AE_ATOMIC_RECONSTRUCTOR != null)
+            NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ReconstructorUpgradeInteraction::onRightClickBlock);
+        if (ModBlocks.AE_EMPOWERER != null)
+            NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, EmpowererUpgradeInteraction::onRightClickBlock);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, LatexUpgradeInteraction::onRightClickBlock);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, FactoryTierUpgradeInteraction::onRightClickBlock);
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.TagsUpdatedEvent event) -> {
@@ -130,6 +136,18 @@ public final class AppliedMoreMachines {
             event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST, grower, (machine, side) -> machine);
             event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, grower, WorldInteractionBlockEntity::getAutomationInventory);
             event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, grower, (machine, side) -> machine.getForgeEnergyStorage());
+        }
+        if (ModBlockEntities.AE_ATOMIC_RECONSTRUCTOR != null) {
+            var type = ModBlockEntities.AE_ATOMIC_RECONSTRUCTOR.get();
+            event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST, type, (machine, side) -> machine);
+            event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, type, ReconstructorBlockEntity::getAutomationInventory);
+            event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, type, (machine, side) -> machine.getForgeEnergyStorage());
+        }
+        if (ModBlockEntities.AE_EMPOWERER != null) {
+            var type = ModBlockEntities.AE_EMPOWERER.get();
+            event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST, type, (machine, side) -> machine);
+            event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, type, EmpowererBlockEntity::getAutomationInventory);
+            event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, type, (machine, side) -> machine.getForgeEnergyStorage());
         }
         if (ModBlockEntities.AE_DISSOLUTION_CHAMBER_FRONT != null) {
             event.registerBlockEntity(Capabilities.ItemHandler.BLOCK,

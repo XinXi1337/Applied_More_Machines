@@ -430,7 +430,7 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
             var inputs=items.subList(0,kind().inputs);boolean found=false;
             var recipes=NativeRecipes.all(level,kind());
             if (kind().isFake() && !getItem(OUTPUT).isEmpty()) {
-                recipes=FakeRecipes.selectedNativeEntries(kind().fakeTier(), getItem(OUTPUT));
+                recipes=FakeRecipes.selectedNativeEntries(level, kind().fakeTier(), getItem(OUTPUT));
             }
             for(var recipe:recipes){
                 if(recipe.match(inputs,inputFluid,1)==null)continue;found=true;

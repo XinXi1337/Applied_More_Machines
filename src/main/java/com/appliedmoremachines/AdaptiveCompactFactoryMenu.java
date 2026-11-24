@@ -45,7 +45,7 @@ public final class AdaptiveCompactFactoryMenu extends AbstractContainerMenu {
             for(int i=0;i<kind.inputs;i++)addSlot(new FactorySlot(machine,i,kind.inputX(i),kind.inputY(i),kind));
             if(kind!=AdaptiveKind.TESLA)addSlot(new FactorySlot(machine,AdaptiveCompactFactoryBlockEntity.OUTPUT,kind.outputX+1,49,kind){
                 @Override public boolean mayPlace(ItemStack stack){
-                    return isActive() && machine.kind().isFake() && FakeRecipes.isOutput(machine.kind().fakeTier(), stack);
+                    return isActive() && machine.kind().isFake() && FakeRecipes.isOutput(machine.getLevel(), machine.kind().fakeTier(), stack);
                 }
                 @Override public int getMaxStackSize(){return machine.kind().isFake()?64:super.getMaxStackSize();}
                 @Override public int getMaxStackSize(ItemStack stack){
@@ -238,7 +238,7 @@ public final class AdaptiveCompactFactoryMenu extends AbstractContainerMenu {
         else if(AdaptiveCompactFactoryBlockEntity.acceptsMachine(stack))AltarTransfers.move(stack,List.of(slots.getFirst()));
         else if(AdaptiveCompactFactoryBlockEntity.card(stack)>0)AltarTransfers.move(stack,slots.subList(upgradeStart,upgradeStart+4));
         else if(AdaptiveCompactFactoryBlockEntity.matrix(stack)&&(kind()==AdaptiveKind.OVERLOAD||kind()==AdaptiveKind.TESLA))AltarTransfers.move(stack,List.of(slots.get(kind()==AdaptiveKind.TESLA?teslaMatrixSlot:playerStart-1)));
-        else if(kind().isFake()&&FakeRecipes.isOutput(kind().fakeTier(),stack)){
+        else if(kind().isFake()&&FakeRecipes.isOutput(machine.getLevel(),kind().fakeTier(),stack)){
             var output=fakeOutputSlot();
             if(output==null||!AltarTransfers.move(stack,List.of(output)))
                 AltarTransfers.move(stack,index<hotbarStart?slots.subList(hotbarStart,playerEnd):slots.subList(playerStart,hotbarStart));

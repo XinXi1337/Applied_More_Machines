@@ -57,11 +57,13 @@ public final class FactoryProcessor {
     private final Map<UUID, Integer> jobCounts = new LinkedHashMap<>();
     private int queued, active;
     private Map<AEItemKey, IPatternDetails> available = new LinkedHashMap<>();
+    private Set<AEItemKey> illegalPatterns = Set.of();
     private Set<ResourceLocation> machines = Set.of();
     private List<AEItemKey> installed = List.of();
     private FactoryControllerBlockEntity advertisedHost;
     private final Set<FactoryControllerBlockEntity> pendingProviderUpdates = new LinkedHashSet<>();
     private long refreshed = Long.MIN_VALUE, generation = -1, lastTick = Long.MIN_VALUE;
+    private Object loadedRecipes;
     private long lastAccepted = Long.MIN_VALUE;
     private Map<AEItemKey, FactoryRecipes.Match> matches = new LinkedHashMap<>();
     private int bulkRecipeKinds;
@@ -515,15 +517,17 @@ public final class FactoryProcessor {
         if (!(owner.getLevel() instanceof ServerLevel level)) return;
         long now = level.getGameTime();
         FactoryControllerBlockEntity nextHost = host(owner);
+        var nextRecipes = level.getRecipeManager().getRecipes();
         boolean formed = owner.isFormed();
         var structure = FactoryStructure.definition();
         int nextUpgrades = formed ? structure.installedUpgrades(FactoryStructures.view(level), owner.formation()) : 0;
-        if (refreshed != Long.MIN_VALUE && now - refreshed < 20 && generation == FactoryRecipes.generation()
+        if (refreshed != Long.MIN_VALUE && now - refreshed < 20 && generation == FactoryRecipes.generation() && loadedRecipes == nextRecipes
                 && installedUpgrades == nextUpgrades && advertisedHost == nextHost && (formed || available.isEmpty())) return;
         installedUpgrades = nextUpgrades;
         refreshed = now;
         long nextGeneration = FactoryRecipes.generation();
         List<AEItemKey> nextInstalled = new ArrayList<>();
+        List<FactoryPatternBlockEntity> assemblies = new ArrayList<>();
         Set<ResourceLocation> nextMachines = new LinkedHashSet<>();
         if (formed) {
             for (var upgrade : FactoryStructure.Upgrade.values()) if ((nextUpgrades & upgrade.bit()) != 0) nextMachines.add(upgrade.machine);
@@ -538,18 +542,21 @@ public final class FactoryProcessor {
                 var pos = owner.formation().position(offset);
                 if (!level.hasChunkAt(pos)) continue;
                 if (level.getBlockEntity(pos) instanceof FactoryPatternBlockEntity assembly) {
+                    assemblies.add(assembly);
                     for (int slot = 0; slot < assembly.getContainerSize(); slot++) {
                         if (!assembly.getItem(slot).isEmpty()) nextInstalled.add(AEItemKey.of(assembly.getItem(slot)));
                     }
                 }
             }
         }
-        if (!installed.equals(nextInstalled) || !machines.equals(nextMachines) || generation != nextGeneration) {
+        if (!installed.equals(nextInstalled) || !machines.equals(nextMachines) || generation != nextGeneration || loadedRecipes != nextRecipes) {
             installed = List.copyOf(nextInstalled); machines = Set.copyOf(nextMachines);
             matches.clear();
             validationRequired = true;
             generation = nextGeneration;
+            loadedRecipes = nextRecipes;
             Map<AEItemKey, IPatternDetails> nextAvailable = new LinkedHashMap<>();
+            Set<AEItemKey> nextIllegal = new LinkedHashSet<>();
             illegal = 0; chemicalPaused = 0;
             for (AEItemKey key : installed) {
                 IPatternDetails details = decode(key, owner);
@@ -559,14 +566,19 @@ public final class FactoryProcessor {
                 }
                 if (details != null && cachedMatch(owner, details, null) != null) {
                     nextAvailable.put(key, details);
-                } else illegal++;
+                } else {
+                    illegal++;
+                    nextIllegal.add(key);
+                }
             }
             available = nextAvailable;
+            illegalPatterns = Set.copyOf(nextIllegal);
             bulkRecipeKinds = (int) nextAvailable.keySet().stream().map(matches::get)
                     .filter(match -> match.parallelMultiplier() == FactoryRecipes.BULK_MULTIPLIER)
                     .map(FactoryRecipes.Match::recipe).distinct().count();
             queueProviderUpdates(owner);
         }
+        for (var assembly : assemblies) assembly.updateIllegalPatterns(illegalPatterns);
         if (advertisedHost != nextHost) {
             if (advertisedHost != null) pendingProviderUpdates.add(advertisedHost);
             advertisedHost = nextHost;

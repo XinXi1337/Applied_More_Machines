@@ -2,7 +2,11 @@ package com.appliedmoremachines.integration.jei;
 
 import com.appliedmoremachines.factory.FactoryStructure;
 import com.appliedmoremachines.integration.MekanismFactoryRecipes;
+import com.appliedmoremachines.integration.FactoryChemicalKeys;
 import com.appliedmoremachines.integration.jei.FactoryProcessingJeiRecipe.Cell;
+import com.appliedmoremachines.processing.MachineProcessingRecipe;
+import com.appliedmoremachines.processing.MachineProcessingRecipes;
+import com.appliedmoremachines.reactor.ReactorRecipes;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -30,30 +34,46 @@ public final class FactoryProcessingJeiRecipes {
             if (FactoryStructure.definition().upgradeAvailable(upgrade)) machines.add(upgrade.machine);
         }
         List<FactoryProcessingJeiRecipe> result = new ArrayList<>();
+        var catalog = MachineProcessingRecipes.forMachine(level, MachineProcessingRecipe.FACTORY);
+        for (var holder : catalog.additions()) {
+            var recipe = holder.value();
+            if (!MekanismFactoryRecipes.customAvailable(recipe, machines)) continue;
+            var display = new FactoryProcessingJeiRecipe(holder.id(), recipe.inputs().stream().map(FactoryProcessingJeiRecipes::customCell).toList(),
+                    recipe.outputs().stream().map(FactoryProcessingJeiRecipes::customCell).toList(), recipe.energy());
+            if (display.fits()) result.add(display);
+        }
         for (var recipe : MekanismFactoryRecipes.reactorRecipes(machines)) {
+            if (!catalog.allows(recipe.id())) continue;
             var display = new FactoryProcessingJeiRecipe(recipe.id(),
                     recipe.inputs().stream().map(x -> cell(List.of(x))).toList(),
                     recipe.outputs().stream().map(x -> cell(List.of(x))).toList(), recipe.energyAE());
             if (display.fits()) result.add(display);
         }
         for (var type : MekanismFactoryRecipes.recipeTypes(machines)) {
-            for (var holder : type.getRecipeType().getRecipes(level)) result.addAll(display(holder.id(), holder.value()));
+            for (var holder : type.getRecipeType().getRecipes(level)) if (catalog.allows(holder.id()))
+                display(holder.id(), holder.value()).stream().filter(entry -> catalog.allows(entry.id())).forEach(result::add);
         }
         if (machines.contains(ResourceLocation.parse("mekanism:nutritional_liquifier"))) {
             for (var item : BuiltInRegistries.ITEM) {
                 var recipe = TileEntityNutritionalLiquifier.getRecipe(new ItemStack(item));
                 var itemId = BuiltInRegistries.ITEM.getKey(item);
-                if (recipe != null) result.addAll(display(ResourceLocation.fromNamespaceAndPath("mekanism",
-                        "nutritional_liquification/" + itemId.getNamespace() + "/" + itemId.getPath()), recipe));
+                var id = MekanismFactoryRecipes.nutritionalId(itemId);
+                if (recipe != null && catalog.allows(id)) result.addAll(display(id, recipe));
             }
         }
         var registry = MekanismAPI.CHEMICAL_REGISTRY;
-        if (registry.containsKey(MekanismFactoryRecipes.SODIUM) && registry.containsKey(MekanismFactoryRecipes.SUPERHEATED_SODIUM)) {
+        if (catalog.allows(MekanismFactoryRecipes.SODIUM_HEATING) && registry.containsKey(MekanismFactoryRecipes.SODIUM)
+                && registry.containsKey(MekanismFactoryRecipes.SUPERHEATED_SODIUM)) {
             add(result, MekanismFactoryRecipes.SODIUM_HEATING,
                     List.of(cell(List.of(new ChemicalStack(registry.wrapAsHolder(registry.get(MekanismFactoryRecipes.SODIUM)), MekanismFactoryRecipes.SODIUM_AMOUNT)))),
                     List.of(cell(List.of(new ChemicalStack(registry.wrapAsHolder(registry.get(MekanismFactoryRecipes.SUPERHEATED_SODIUM)), MekanismFactoryRecipes.SODIUM_AMOUNT)))));
         }
         return List.copyOf(result);
+    }
+
+    private static Cell customCell(appeng.api.stacks.GenericStack entry) {
+        Object stack = ReactorRecipes.stack(entry.what(), entry.amount());
+        return cell(List.of(stack != null ? stack : FactoryChemicalKeys.stack(entry.what(), entry.amount())));
     }
 
     /** Uses the same full-operation amounts and guaranteed secondary outputs as the processor. */

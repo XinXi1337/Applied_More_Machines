@@ -7,6 +7,7 @@ import com.appliedmoremachines.FactoryControllerMenu;
 import com.appliedmoremachines.FactoryUpgradeCards;
 import com.appliedmoremachines.factory.FactoryProcessor;
 import com.appliedmoremachines.factory.FactoryStructure.Upgrade;
+import com.appliedmoremachines.factory.FactoryUpgradeFeedback;
 import com.appliedmoremachines.factory.FactoryUpgrades;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,6 +18,7 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -44,8 +46,14 @@ public final class FactoryControllerScreen extends AbstractContainerScreen<Facto
     private static final int[] BUTTON_X = {13, 65, 117};
     private static final int UPGRADE_BUTTON_Y = 77;
     private static final int GRID_X = 7, GRID_Y = 6;
+    private static final int MATERIAL_X = 7, MATERIAL_Y = 26, MATERIAL_WIDTH = 158;
+    private static final int MATERIAL_ROWS = 5, MATERIAL_LINE_HEIGHT = 10;
+    private static final int UPGRADE_BACKGROUND = 0xffcbccd4, MISSING_PATTERN_TEXT = 0xff725600;
     private int heldUpgradeClick = -1;
     private int orderTooltipState = -1;
+    private int materialSelection = -1, materialScroll;
+    private FactoryUpgradeFeedback materialFeedback;
+    private List<FormattedCharSequence> materialLines = List.of();
     private static final int INFO_X = 94;
     private FactoryProgressMask progressMask;
 
@@ -65,6 +73,10 @@ public final class FactoryControllerScreen extends AbstractContainerScreen<Facto
         if (menu.upgradePage()) {
             drawInventoryPanel(graphics);
             graphics.blit(UPGRADE_TEXTURE, leftPos, topPos, 0, 0, 176, 100, TEXTURE_SIZE, TEXTURE_SIZE);
+            // The same texture still needs all three rows in JEI.
+            graphics.fill(leftPos + GRID_X, topPos + GRID_Y + 18, leftPos + GRID_X + 9 * 18,
+                    topPos + GRID_Y + 3 * 18, UPGRADE_BACKGROUND);
+            drawUpgradeMaterials(graphics);
             drawUpgradePanel(graphics);
             int available = FactoryUpgrades.availableMask();
             for (var upgrade : Upgrade.values()) {
@@ -90,6 +102,58 @@ public final class FactoryControllerScreen extends AbstractContainerScreen<Facto
         drawInventoryPanel(graphics);
         drawUpgradePanel(graphics);
 
+    }
+
+    private void refreshUpgradeMaterials() {
+        int selection = menu.selectedUpgrades();
+        var feedback = menu.upgradeFeedback();
+        if (materialSelection == selection && materialFeedback == feedback) return;
+        materialSelection = selection;
+        materialFeedback = feedback;
+        materialScroll = 0;
+        materialLines = font.split(upgradeMaterialText(selection, feedback), MATERIAL_WIDTH);
+    }
+
+    static Component upgradeMaterialText(int selection, FactoryUpgradeFeedback feedback) {
+        if (selection == 0) return Component.empty();
+        var text = Component.empty();
+        var separator = Component.translatable("gui.ae2mm.factory.upgrades.material_separator");
+        if (feedback != null && !feedback.materials().isEmpty()) {
+            if (!feedback.missingPatterns()) text.append(Component.translatable("gui.ae2mm.factory.upgrades.missing_ingredients"));
+            boolean first = true;
+            for (var key : feedback.materials()) {
+                if (!first) text.append(separator);
+                var name = Component.literal(key.getDisplayName().getString());
+                text.append(feedback.missingPatterns()
+                        ? Component.translatable("gui.ae2mm.factory.upgrades.missing_pattern", name) : name);
+                first = false;
+            }
+        } else {
+            boolean first = true;
+            for (var stack : FactoryUpgrades.materialIcons(selection)) {
+                if (!first) text.append(separator);
+                text.append(Component.literal(stack.getHoverName().getString() + " \u00d7" + stack.getCount()));
+                first = false;
+            }
+        }
+        return text;
+    }
+
+    private void drawUpgradeMaterials(GuiGraphics graphics) {
+        refreshUpgradeMaterials();
+        int color = materialFeedback == null || materialFeedback.materials().isEmpty() ? 0xff000000
+                : materialFeedback.missingPatterns() ? MISSING_PATTERN_TEXT : BAD;
+        int x = leftPos + MATERIAL_X, y = topPos + MATERIAL_Y;
+        for (int row = 0; row < MATERIAL_ROWS && materialScroll + row < materialLines.size(); row++) {
+            graphics.drawString(font, materialLines.get(materialScroll + row), x, y + row * MATERIAL_LINE_HEIGHT, color, false);
+        }
+        if (materialLines.size() > MATERIAL_ROWS) {
+            int height = MATERIAL_ROWS * MATERIAL_LINE_HEIGHT;
+            int thumb = Math.max(3, height * MATERIAL_ROWS / materialLines.size());
+            int offset = (height - thumb) * materialScroll / (materialLines.size() - MATERIAL_ROWS);
+            graphics.fill(x + MATERIAL_WIDTH + 2, y, x + MATERIAL_WIDTH + 4, y + height, 0xffb6b8c3);
+            graphics.fill(x + MATERIAL_WIDTH + 2, y + offset, x + MATERIAL_WIDTH + 4, y + offset + thumb, BORDER);
+        }
     }
 
     private void drawInventoryPanel(GuiGraphics graphics) {
@@ -302,6 +366,18 @@ public final class FactoryControllerScreen extends AbstractContainerScreen<Facto
             return true;
         }
         return super.mouseReleased(mouseX, mouseY, button);
+    }
+
+    @Override public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
+        if (menu.upgradePage() && vertical != 0 && isHovering(MATERIAL_X, MATERIAL_Y, MATERIAL_WIDTH + 4,
+                MATERIAL_ROWS * MATERIAL_LINE_HEIGHT, mouseX, mouseY)) {
+            refreshUpgradeMaterials();
+            if (materialLines.size() > MATERIAL_ROWS) {
+                materialScroll = Math.clamp(materialScroll + (vertical > 0 ? -1 : 1), 0, materialLines.size() - MATERIAL_ROWS);
+                return true;
+            }
+        }
+        return super.mouseScrolled(mouseX, mouseY, horizontal, vertical);
     }
 
     @Override

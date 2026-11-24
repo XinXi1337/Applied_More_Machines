@@ -1,0 +1,13 @@
+{
+  "neoforge:conditions": [{"type":"neoforge:mod_loaded","modid":"actuallyadditions"}],
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": ["PEP","MRM","PEP"],
+  "key": {
+    "P": {"item":"ae2:crafting_accelerator"},
+    "E": {"item":"ae2:dense_energy_cell"},
+    "M": {"item":"ae2:molecular_assembler"},
+    "R": {"item":"actuallyadditions:atomic_reconstructor"}
+  },
+  "result": {"id":"ae2mm:ae_atomic_reconstructor","count":1}
+}

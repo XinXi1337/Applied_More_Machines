@@ -68,6 +68,7 @@ public final class ReactorProcessor {
     private ReactorControllerBlockEntity advertisedHost;
     private final Set<ReactorControllerBlockEntity> pendingProviderUpdates = new LinkedHashSet<>();
     private long refreshed = Long.MIN_VALUE, generation = -1, lastTick = Long.MIN_VALUE;
+    private Object loadedRecipes;
     private long lastAccepted = Long.MIN_VALUE;
     private Map<AEItemKey, ReactorRecipes.Match> matches = new LinkedHashMap<>();
     private int bulkRecipeKinds;
@@ -460,8 +461,9 @@ public final class ReactorProcessor {
         if (!(owner.getLevel() instanceof ServerLevel level)) return;
         long now = level.getGameTime();
         ReactorControllerBlockEntity nextHost = host(owner);
+        var nextRecipes = level.getRecipeManager().getRecipes();
         boolean formed = owner.isFormed();
-        if (refreshed != Long.MIN_VALUE && now - refreshed < 20 && generation == ReactorRecipes.generation()
+        if (refreshed != Long.MIN_VALUE && now - refreshed < 20 && generation == ReactorRecipes.generation() && loadedRecipes == nextRecipes
                 && advertisedHost == nextHost && (formed || available.isEmpty())) return;
         refreshed = now;
         long nextGeneration = ReactorRecipes.generation();
@@ -479,11 +481,12 @@ public final class ReactorProcessor {
                 }
             }
         }
-        if (!installed.equals(nextInstalled) || !machines.equals(nextMachines) || generation != nextGeneration) {
+        if (!installed.equals(nextInstalled) || !machines.equals(nextMachines) || generation != nextGeneration || loadedRecipes != nextRecipes) {
             installed = List.copyOf(nextInstalled); machines = Set.copyOf(nextMachines);
             matches.clear();
             validationRequired = true;
             generation = nextGeneration;
+            loadedRecipes = nextRecipes;
             Map<AEItemKey, IPatternDetails> nextAvailable = new LinkedHashMap<>();
             illegal = 0; chemicalPaused = 0;
             for (AEItemKey key : installed) {

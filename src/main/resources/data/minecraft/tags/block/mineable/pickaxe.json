@@ -69,6 +69,14 @@
     {
       "id": "ae2mm:ae_time_crystal_grower",
       "required": false
+    },
+    {
+      "id": "ae2mm:ae_atomic_reconstructor",
+      "required": false
+    },
+    {
+      "id": "ae2mm:ae_empowerer",
+      "required": false
     }
   ]
 }

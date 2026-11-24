@@ -1,0 +1,12 @@
+{
+  "neoforge:conditions": [{"type":"neoforge:mod_loaded","modid":"actuallyadditions"}],
+  "type":"minecraft:crafting_shaped",
+  "category":"misc",
+  "pattern":["PDP","DED","PDP"],
+  "key":{
+    "P":{"item":"ae2:crafting_accelerator"},
+    "D":{"item":"actuallyadditions:display_stand"},
+    "E":{"item":"actuallyadditions:empowerer"}
+  },
+  "result":{"id":"ae2mm:ae_empowerer","count":1}
+}

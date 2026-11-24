@@ -1,0 +1,8 @@
+{
+  "keys": [
+    { "name": "result", "type": "item_stack", "role": "output" },
+    { "name": "ingredients", "type": { "type": "list", "component": "ingredient" }, "role": "input" },
+    { "name": "catalysts", "type": { "type": "list", "component": "ingredient" }, "role": "input", "optional": [] }
+  ],
+  "unique": ["result", "ingredients"]
+}

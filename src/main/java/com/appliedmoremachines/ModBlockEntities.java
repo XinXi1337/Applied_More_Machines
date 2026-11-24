@@ -59,6 +59,12 @@ public final class ModBlockEntities {
             ModBlocks.AE_TIME_CRYSTAL_GROWER == null ? null : BLOCK_ENTITIES.register(
                     com.appliedmoremachines.grower.TimeCrystalGrowerItems.ID, () -> BlockEntityType.Builder.of(
                             TimeCrystalGrowerBlockEntity::new, ModBlocks.AE_TIME_CRYSTAL_GROWER.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ReconstructorBlockEntity>> AE_ATOMIC_RECONSTRUCTOR =
+            ModBlocks.AE_ATOMIC_RECONSTRUCTOR == null ? null : BLOCK_ENTITIES.register(ReconstructorBlockEntity.ID,
+                    () -> BlockEntityType.Builder.of(ReconstructorBlockEntity::new, ModBlocks.AE_ATOMIC_RECONSTRUCTOR.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<EmpowererBlockEntity>> AE_EMPOWERER =
+            ModBlocks.AE_EMPOWERER == null ? null : BLOCK_ENTITIES.register(EmpowererBlockEntity.ID,
+                    () -> BlockEntityType.Builder.of(EmpowererBlockEntity::new, ModBlocks.AE_EMPOWERER.get()).build(null));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<WorldInteractionBlockEntity>> AE_WORLD_INTERACTION_MACHINE =
             ModBlocks.AE_WORLD_INTERACTION_MACHINE == null ? null : BLOCK_ENTITIES.register(
                     com.appliedmoremachines.world.WorldInteractionItems.ID, () -> BlockEntityType.Builder.of(

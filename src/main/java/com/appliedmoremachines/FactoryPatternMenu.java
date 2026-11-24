@@ -5,6 +5,7 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
@@ -19,6 +20,7 @@ public final class FactoryPatternMenu extends AbstractContainerMenu {
     public static final int PLAYER_END = HOTBAR_START + 9;
 
     private final Container patternInventory;
+    private final SimpleContainerData illegalSlots = new SimpleContainerData((PATTERN_SLOT_COUNT + 15) / 16);
 
     public FactoryPatternMenu(int containerId, Inventory playerInventory) {
         this(containerId, playerInventory, new SimpleContainer(PATTERN_SLOT_COUNT));
@@ -28,6 +30,8 @@ public final class FactoryPatternMenu extends AbstractContainerMenu {
         super(ModMenus.AE_FACTORY_PATTERN.get(), containerId);
         checkContainerSize(patternInventory, PATTERN_SLOT_COUNT);
         this.patternInventory = patternInventory;
+        addDataSlots(illegalSlots);
+        refreshIllegalSlots();
         patternInventory.startOpen(playerInventory.player);
 
         for (int row = 0; row < 4; row++) {
@@ -55,6 +59,24 @@ public final class FactoryPatternMenu extends AbstractContainerMenu {
     }
 
     @Override public boolean stillValid(Player player) { return patternInventory.stillValid(player); }
+
+    private void refreshIllegalSlots() {
+        if (!(patternInventory instanceof FactoryPatternBlockEntity assembly)) return;
+        long marked = assembly.illegalPatternSlots();
+        for (int word = 0; word < illegalSlots.getCount(); word++) {
+            illegalSlots.set(word, (int) (marked >>> (word * 16)) & 0xffff);
+        }
+    }
+
+    @Override public void broadcastChanges() {
+        refreshIllegalSlots();
+        super.broadcastChanges();
+    }
+
+    public boolean isIllegalPattern(int slot) {
+        return slot >= 0 && slot < PATTERN_SLOT_COUNT && getSlot(slot).hasItem()
+                && ((illegalSlots.get(slot / 16) & 0xffff) & (1 << (slot % 16))) != 0;
+    }
 
     @Override public ItemStack quickMoveStack(Player player, int slotIndex) {
         if (slotIndex < 0 || slotIndex >= slots.size()) return ItemStack.EMPTY;

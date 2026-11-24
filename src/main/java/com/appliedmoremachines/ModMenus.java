@@ -58,6 +58,12 @@ public final class ModMenus {
             ModBlocks.AE_TIME_CRYSTAL_GROWER == null ? null : MENUS.register(
                     com.appliedmoremachines.grower.TimeCrystalGrowerItems.ID,
                     () -> new MenuType<>(TimeCrystalGrowerMenu::new, FeatureFlags.DEFAULT_FLAGS));
+    public static final DeferredHolder<MenuType<?>, MenuType<ReconstructorMenu>> AE_ATOMIC_RECONSTRUCTOR =
+            ModBlocks.AE_ATOMIC_RECONSTRUCTOR == null ? null : MENUS.register(ReconstructorBlockEntity.ID,
+                    () -> new MenuType<>(ReconstructorMenu::new, FeatureFlags.DEFAULT_FLAGS));
+    public static final DeferredHolder<MenuType<?>, MenuType<EmpowererMenu>> AE_EMPOWERER =
+            ModBlocks.AE_EMPOWERER == null ? null : MENUS.register(EmpowererBlockEntity.ID,
+                    () -> new MenuType<>(EmpowererMenu::new, FeatureFlags.DEFAULT_FLAGS));
     public static final DeferredHolder<MenuType<?>, MenuType<WorldInteractionMenu>> AE_WORLD_INTERACTION_MACHINE =
             ModBlocks.AE_WORLD_INTERACTION_MACHINE == null ? null : MENUS.register(
                     com.appliedmoremachines.world.WorldInteractionItems.ID,

@@ -4,6 +4,7 @@ import appeng.api.config.Actionable;
 import appeng.api.networking.IGrid;
 import appeng.api.networking.security.IActionSource;
 import appeng.api.stacks.AEItemKey;
+import appeng.api.storage.MEStorage;
 import com.appliedmoremachines.factory.FactoryFormation;
 import com.appliedmoremachines.factory.FactoryStructure;
 import com.appliedmoremachines.factory.FactoryStructures;
@@ -13,9 +14,11 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Inventory;
@@ -164,51 +167,31 @@ public final class FactoryOperations {
 
         IGrid grid = controller.aeGrid();
         IActionSource source = IActionSource.ofPlayer(player);
-        Map<AEItemKey, Long> aeExtract = new LinkedHashMap<>();
-        Map<AEItemKey, Long> playerExtract = new LinkedHashMap<>();
-        List<ItemStack> playerBefore = playerSlots(player);
-        long missingTotal = 0;
-        long shortageTotal = 0;
-
-        for (var entry : required.entrySet()) {
-            Block block = BuiltInRegistries.BLOCK.get(entry.getKey());
-            ItemStack sample = new ItemStack(block);
-            long amount = entry.getValue();
-            missingTotal += amount;
-            long fromAe = grid == null ? 0
-                    : grid.getStorageService().getInventory().extract(
-                            AEItemKey.of(sample), amount, Actionable.SIMULATE, source);
-            fromAe = Math.min(amount, Math.max(0, fromAe));
-            if (fromAe > 0) aeExtract.put(AEItemKey.of(sample), fromAe);
-            long fromPlayer = amount - fromAe;
-            long availableInPlayer = countInPlayer(player, sample);
-            if (fromPlayer > availableInPlayer) shortageTotal += fromPlayer - availableInPlayer;
-            if (fromPlayer > 0) playerExtract.put(AEItemKey.of(sample), fromPlayer);
-        }
-        if (shortageTotal > 0) {
-            controller.setActionStatus(FactoryControllerBlockEntity.STATUS_MATERIALS, safeInt(shortageTotal));
+        var storage = grid == null ? null : grid.getStorageService().getInventory();
+        var funding = measureMaterials(required, player, storage, source);
+        if (!funding.missing().isEmpty()) {
+            reportMaterialShortage(controller, player, funding.missing());
             return;
         }
-
+        List<ItemStack> playerBefore = playerSlots(player);
         Map<AEItemKey, Long> extractedFromAe = new LinkedHashMap<>();
-        if (grid != null) {
-            for (var entry : aeExtract.entrySet()) {
-                long extracted = grid.getStorageService().getInventory().extract(
-                        entry.getKey(), entry.getValue(), Actionable.MODULATE, source);
+        if (storage != null) {
+            for (var entry : funding.network().entrySet()) {
+                long extracted = storage.extract(entry.getKey(), entry.getValue(), Actionable.MODULATE, source);
                 if (extracted > 0) extractedFromAe.put(entry.getKey(), extracted);
                 if (extracted != entry.getValue()) {
                     restoreToAe(grid, extractedFromAe, source);
-                    controller.setActionStatus(FactoryControllerBlockEntity.STATUS_MATERIALS, safeInt(missingTotal));
+                    reportMaterialShortage(controller, player, measureMaterials(required, player, storage, source).missing());
                     return;
                 }
             }
         }
-        for (var entry : playerExtract.entrySet()) {
+        for (var entry : funding.player().entrySet()) {
             int count = safeInt(entry.getValue());
             if (takeFromPlayer(player, entry.getKey().getReadOnlyStack(), count) != count) {
                 restoreToAe(grid, extractedFromAe, source);
                 restorePlayer(player, playerBefore);
-                controller.setActionStatus(FactoryControllerBlockEntity.STATUS_PLACEMENT_FAILED, 0);
+                reportMaterialShortage(controller, player, measureMaterials(required, player, storage, source).missing());
                 return;
             }
         }
@@ -222,6 +205,48 @@ public final class FactoryOperations {
 
         refreshFactory(level, controller, formation);
         controller.setActionStatus(FactoryControllerBlockEntity.STATUS_PLACED, 0);
+    }
+
+    private record BuildMaterials(Map<AEItemKey, Long> network, Map<AEItemKey, Long> player,
+            Map<AEItemKey, Long> missing) {}
+
+    private static BuildMaterials measureMaterials(Map<ResourceLocation, Integer> required, Player player,
+            MEStorage storage, IActionSource source) {
+        var network = new LinkedHashMap<AEItemKey, Long>();
+        var inventory = new LinkedHashMap<AEItemKey, Long>();
+        var missing = new LinkedHashMap<AEItemKey, Long>();
+        for (var entry : required.entrySet()) {
+            var sample = new ItemStack(BuiltInRegistries.BLOCK.get(entry.getKey()));
+            var key = AEItemKey.of(sample);
+            long amount = entry.getValue();
+            long fromAe = storage == null ? 0 : Math.clamp(storage.extract(key, amount, Actionable.SIMULATE, source), 0, amount);
+            if (fromAe > 0) network.put(key, fromAe);
+            long fromPlayer = amount - fromAe;
+            if (fromPlayer > 0) {
+                inventory.put(key, fromPlayer);
+                long shortage = fromPlayer - countInPlayer(player, sample);
+                if (shortage > 0) missing.put(key, shortage);
+            }
+        }
+        return new BuildMaterials(network, inventory, missing);
+    }
+
+    private static void reportMaterialShortage(FactoryControllerBlockEntity controller, Player player, Map<AEItemKey, Long> missing) {
+        if (missing.isEmpty()) {
+            controller.setActionStatus(FactoryControllerBlockEntity.STATUS_PLACEMENT_FAILED, 0);
+            return;
+        }
+        var items = Component.empty();
+        long total = 0;
+        for (var entry : missing.entrySet()) {
+            if (total > 0) items.append(Component.translatable("gui.ae2mm.factory.upgrades.material_separator"));
+            long count = entry.getValue();
+            items.append(entry.getKey().getDisplayName()).append(" \u00d7" + count);
+            total += count;
+        }
+        controller.setActionStatus(FactoryControllerBlockEntity.STATUS_MATERIALS, safeInt(total));
+        player.displayClientMessage(Component.translatable("gui.ae2mm.factory.build_missing_materials", items)
+                .withStyle(ChatFormatting.RED), false);
     }
 
     private static void refreshFactory(ServerLevel level, FactoryControllerBlockEntity controller,

@@ -1,0 +1,2460 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "body": "ae2mm:block/ae_aa/ae_empowerer",
+    "particle": "ae2:block/generics/top"
+  },
+  "elements": [
+    {
+      "name": "Empowerer foot: up",
+      "from": [
+        1,
+        0,
+        0
+      ],
+      "to": [
+        15,
+        1,
+        1
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            4.25,
+            0.0,
+            7.75,
+            0.25
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Empowerer foot: up",
+      "from": [
+        0,
+        0,
+        1
+      ],
+      "to": [
+        1,
+        1,
+        15
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            4.0,
+            0.25,
+            4.25,
+            3.75
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Empowerer foot: up",
+      "from": [
+        15,
+        0,
+        1
+      ],
+      "to": [
+        16,
+        1,
+        15
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            7.75,
+            0.25,
+            8.0,
+            3.75
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Empowerer foot: up",
+      "from": [
+        1,
+        0,
+        15
+      ],
+      "to": [
+        15,
+        1,
+        16
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            4.25,
+            3.75,
+            7.75,
+            4.0
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Empowerer foot",
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        1,
+        16
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            4.0,
+            7.75,
+            8.0,
+            8.0
+          ],
+          "texture": "#body",
+          "cullface": "north"
+        },
+        "south": {
+          "uv": [
+            12.0,
+            7.75,
+            16.0,
+            8.0
+          ],
+          "texture": "#body",
+          "cullface": "south"
+        },
+        "west": {
+          "uv": [
+            0.0,
+            7.75,
+            4.0,
+            8.0
+          ],
+          "texture": "#body",
+          "cullface": "west"
+        },
+        "east": {
+          "uv": [
+            8.0,
+            7.75,
+            12.0,
+            8.0
+          ],
+          "texture": "#body",
+          "cullface": "east"
+        },
+        "down": {
+          "uv": [
+            4.0,
+            8.0,
+            8.0,
+            12.0
+          ],
+          "texture": "#body",
+          "cullface": "down"
+        }
+      }
+    },
+    {
+      "name": "Empowerer chassis",
+      "from": [
+        1,
+        1,
+        1
+      ],
+      "to": [
+        15,
+        5,
+        15
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            4.25,
+            6.75,
+            7.75,
+            7.75
+          ],
+          "texture": "#body"
+        },
+        "south": {
+          "uv": [
+            12.25,
+            6.75,
+            15.75,
+            7.75
+          ],
+          "texture": "#body"
+        },
+        "west": {
+          "uv": [
+            0.25,
+            6.75,
+            3.75,
+            7.75
+          ],
+          "texture": "#body"
+        },
+        "east": {
+          "uv": [
+            8.25,
+            6.75,
+            11.75,
+            7.75
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Empowerer deck: down",
+      "from": [
+        1,
+        5,
+        0
+      ],
+      "to": [
+        15,
+        6,
+        1
+      ],
+      "faces": {
+        "down": {
+          "uv": [
+            4.25,
+            11.75,
+            7.75,
+            12.0
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Empowerer deck: down",
+      "from": [
+        0,
+        5,
+        1
+      ],
+      "to": [
+        1,
+        6,
+        15
+      ],
+      "faces": {
+        "down": {
+          "uv": [
+            4.0,
+            8.25,
+            4.25,
+            11.75
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Empowerer deck: down",
+      "from": [
+        15,
+        5,
+        1
+      ],
+      "to": [
+        16,
+        6,
+        15
+      ],
+      "faces": {
+        "down": {
+          "uv": [
+            7.75,
+            8.25,
+            8.0,
+            11.75
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Empowerer deck: down",
+      "from": [
+        1,
+        5,
+        15
+      ],
+      "to": [
+        15,
+        6,
+        16
+      ],
+      "faces": {
+        "down": {
+          "uv": [
+            4.25,
+            8.0,
+            7.75,
+            8.25
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Empowerer deck: up",
+      "from": [
+        0,
+        5,
+        0
+      ],
+      "to": [
+        16,
+        6,
+        2
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            4.0,
+            0.0,
+            8.0,
+            0.5
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Empowerer deck: up",
+      "from": [
+        0,
+        5,
+        2
+      ],
+      "to": [
+        6,
+        6,
+        4
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            4.0,
+            0.5,
+            5.5,
+            1.0
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Empowerer deck: up",
+      "from": [
+        10,
+        5,
+        2
+      ],
+      "to": [
+        16,
+        6,
+        4
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            6.5,
+            0.5,
+            8.0,
+            1.0
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Empowerer deck: up",
+      "from": [
+        0,
+        5,
+        4
+      ],
+      "to": [
+        4,
+        6,
+        6
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            4.0,
+            1.0,
+            5.0,
+            1.5
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Empowerer deck: up",
+      "from": [
+        12,
+        5,
+        4
+      ],
+      "to": [
+        16,
+        6,
+        6
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            7.0,
+            1.0,
+            8.0,
+            1.5
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Empowerer deck: up",
+      "from": [
+        0,
+        5,
+        6
+      ],
+      "to": [
+        2,
+        6,
+        16
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            4.0,
+            1.5,
+            4.5,
+            4.0
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Empowerer deck: up",
+      "from": [
+        14,
+        5,
+        6
+      ],
+      "to": [
+        16,
+        6,
+        16
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            7.5,
+            1.5,
+            8.0,
+            4.0
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Empowerer deck: up",
+      "from": [
+        2,
+        5,
+        10
+      ],
+      "to": [
+        4,
+        6,
+        16
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            4.5,
+            2.5,
+            5.0,
+            4.0
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Empowerer deck: up",
+      "from": [
+        12,
+        5,
+        10
+      ],
+      "to": [
+        14,
+        6,
+        16
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            7.0,
+            2.5,
+            7.5,
+            4.0
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Empowerer deck: up",
+      "from": [
+        4,
+        5,
+        12
+      ],
+      "to": [
+        6,
+        6,
+        16
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            5.0,
+            3.0,
+            5.5,
+            4.0
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Empowerer deck: up",
+      "from": [
+        10,
+        5,
+        12
+      ],
+      "to": [
+        12,
+        6,
+        16
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            6.5,
+            3.0,
+            7.0,
+            4.0
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Empowerer deck: up",
+      "from": [
+        6,
+        5,
+        14
+      ],
+      "to": [
+        10,
+        6,
+        16
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            5.5,
+            3.5,
+            6.5,
+            4.0
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Empowerer deck",
+      "from": [
+        0,
+        5,
+        0
+      ],
+      "to": [
+        16,
+        6,
+        16
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            4.0,
+            6.5,
+            8.0,
+            6.75
+          ],
+          "texture": "#body",
+          "cullface": "north"
+        },
+        "south": {
+          "uv": [
+            12.0,
+            6.5,
+            16.0,
+            6.75
+          ],
+          "texture": "#body",
+          "cullface": "south"
+        },
+        "west": {
+          "uv": [
+            0.0,
+            6.5,
+            4.0,
+            6.75
+          ],
+          "texture": "#body",
+          "cullface": "west"
+        },
+        "east": {
+          "uv": [
+            8.0,
+            6.5,
+            12.0,
+            6.75
+          ],
+          "texture": "#body",
+          "cullface": "east"
+        }
+      }
+    },
+    {
+      "name": "Empowerer center pad: north",
+      "from": [
+        4,
+        6,
+        4
+      ],
+      "to": [
+        6,
+        7,
+        5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            6.5,
+            6.25,
+            7.0,
+            6.5
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Empowerer center pad: north",
+      "from": [
+        10,
+        6,
+        4
+      ],
+      "to": [
+        12,
+        7,
+        5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5.0,
+            6.25,
+            5.5,
+            6.5
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Empowerer center pad: south",
+      "from": [
+        4,
+        6,
+        11
+      ],
+      "to": [
+        6,
+        7,
+        12
+      ],
+      "faces": {
+        "south": {
+          "uv": [
+            13.0,
+            6.25,
+            13.5,
+            6.5
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Empowerer center pad: south",
+      "from": [
+        10,
+        6,
+        11
+      ],
+      "to": [
+        12,
+        7,
+        12
+      ],
+      "faces": {
+        "south": {
+          "uv": [
+            14.5,
+            6.25,
+            15.0,
+            6.5
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Empowerer center pad: west",
+      "from": [
+        4,
+        6,
+        4
+      ],
+      "to": [
+        5,
+        7,
+        6
+      ],
+      "faces": {
+        "west": {
+          "uv": [
+            1.0,
+            6.25,
+            1.5,
+            6.5
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Empowerer center pad: west",
+      "from": [
+        4,
+        6,
+        10
+      ],
+      "to": [
+        5,
+        7,
+        12
+      ],
+      "faces": {
+        "west": {
+          "uv": [
+            2.5,
+            6.25,
+            3.0,
+            6.5
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Empowerer center pad: east",
+      "from": [
+        11,
+        6,
+        4
+      ],
+      "to": [
+        12,
+        7,
+        6
+      ],
+      "faces": {
+        "east": {
+          "uv": [
+            10.5,
+            6.25,
+            11.0,
+            6.5
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Empowerer center pad: east",
+      "from": [
+        11,
+        6,
+        10
+      ],
+      "to": [
+        12,
+        7,
+        12
+      ],
+      "faces": {
+        "east": {
+          "uv": [
+            9.0,
+            6.25,
+            9.5,
+            6.5
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Empowerer center pad",
+      "from": [
+        4,
+        6,
+        4
+      ],
+      "to": [
+        12,
+        7,
+        12
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            5.0,
+            1.0,
+            7.0,
+            3.0
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Empowerer north contact",
+      "from": [
+        6,
+        6,
+        2
+      ],
+      "to": [
+        10,
+        7,
+        4
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5.5,
+            6.25,
+            6.5,
+            6.5
+          ],
+          "texture": "#body"
+        },
+        "west": {
+          "uv": [
+            0.5,
+            6.25,
+            1.0,
+            6.5
+          ],
+          "texture": "#body"
+        },
+        "east": {
+          "uv": [
+            11.0,
+            6.25,
+            11.5,
+            6.5
+          ],
+          "texture": "#body"
+        },
+        "up": {
+          "uv": [
+            5.5,
+            0.5,
+            6.5,
+            1.0
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Empowerer south contact",
+      "from": [
+        6,
+        6,
+        12
+      ],
+      "to": [
+        10,
+        7,
+        14
+      ],
+      "faces": {
+        "south": {
+          "uv": [
+            13.5,
+            6.25,
+            14.5,
+            6.5
+          ],
+          "texture": "#body"
+        },
+        "west": {
+          "uv": [
+            3.0,
+            6.25,
+            3.5,
+            6.5
+          ],
+          "texture": "#body"
+        },
+        "east": {
+          "uv": [
+            8.5,
+            6.25,
+            9.0,
+            6.5
+          ],
+          "texture": "#body"
+        },
+        "up": {
+          "uv": [
+            5.5,
+            3.0,
+            6.5,
+            3.5
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Empowerer west contact",
+      "from": [
+        2,
+        6,
+        6
+      ],
+      "to": [
+        4,
+        7,
+        10
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            7.0,
+            6.25,
+            7.5,
+            6.5
+          ],
+          "texture": "#body"
+        },
+        "south": {
+          "uv": [
+            12.5,
+            6.25,
+            13.0,
+            6.5
+          ],
+          "texture": "#body"
+        },
+        "west": {
+          "uv": [
+            1.5,
+            6.25,
+            2.5,
+            6.5
+          ],
+          "texture": "#body"
+        },
+        "up": {
+          "uv": [
+            4.5,
+            1.5,
+            5.0,
+            2.5
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Empowerer east contact",
+      "from": [
+        12,
+        6,
+        6
+      ],
+      "to": [
+        14,
+        7,
+        10
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            4.5,
+            6.25,
+            5.0,
+            6.5
+          ],
+          "texture": "#body"
+        },
+        "south": {
+          "uv": [
+            15.0,
+            6.25,
+            15.5,
+            6.5
+          ],
+          "texture": "#body"
+        },
+        "east": {
+          "uv": [
+            9.5,
+            6.25,
+            10.5,
+            6.5
+          ],
+          "texture": "#body"
+        },
+        "up": {
+          "uv": [
+            7.0,
+            1.5,
+            7.5,
+            2.5
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Display stand underside: up",
+      "from": [
+        2,
+        12,
+        2
+      ],
+      "to": [
+        14,
+        13,
+        3
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            4.5,
+            0.5,
+            7.5,
+            0.75
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Display stand underside: up",
+      "from": [
+        2,
+        12,
+        3
+      ],
+      "to": [
+        3,
+        13,
+        14
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            4.5,
+            0.75,
+            4.75,
+            3.5
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Display stand underside: up",
+      "from": [
+        13,
+        12,
+        3
+      ],
+      "to": [
+        14,
+        13,
+        14
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            7.25,
+            0.75,
+            7.5,
+            3.5
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Display stand underside: up",
+      "from": [
+        3,
+        12,
+        13
+      ],
+      "to": [
+        13,
+        13,
+        14
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            4.75,
+            3.25,
+            7.25,
+            3.5
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Display stand underside",
+      "from": [
+        2,
+        12,
+        2
+      ],
+      "to": [
+        14,
+        13,
+        14
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            4.5,
+            4.75,
+            7.5,
+            5.0
+          ],
+          "texture": "#body"
+        },
+        "south": {
+          "uv": [
+            12.5,
+            4.75,
+            15.5,
+            5.0
+          ],
+          "texture": "#body"
+        },
+        "west": {
+          "uv": [
+            0.5,
+            4.75,
+            3.5,
+            5.0
+          ],
+          "texture": "#body"
+        },
+        "east": {
+          "uv": [
+            8.5,
+            4.75,
+            11.5,
+            5.0
+          ],
+          "texture": "#body"
+        },
+        "down": {
+          "uv": [
+            4.5,
+            8.5,
+            7.5,
+            11.5
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Display stand neck",
+      "from": [
+        3,
+        13,
+        3
+      ],
+      "to": [
+        13,
+        14,
+        13
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            4.75,
+            4.5,
+            7.25,
+            4.75
+          ],
+          "texture": "#body"
+        },
+        "south": {
+          "uv": [
+            12.75,
+            4.5,
+            15.25,
+            4.75
+          ],
+          "texture": "#body"
+        },
+        "west": {
+          "uv": [
+            0.75,
+            4.5,
+            3.25,
+            4.75
+          ],
+          "texture": "#body"
+        },
+        "east": {
+          "uv": [
+            8.75,
+            4.5,
+            11.25,
+            4.75
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Display stand tray: down",
+      "from": [
+        2,
+        14,
+        2
+      ],
+      "to": [
+        14,
+        15,
+        3
+      ],
+      "faces": {
+        "down": {
+          "uv": [
+            4.5,
+            11.25,
+            7.5,
+            11.5
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Display stand tray: down",
+      "from": [
+        2,
+        14,
+        3
+      ],
+      "to": [
+        3,
+        15,
+        14
+      ],
+      "faces": {
+        "down": {
+          "uv": [
+            4.5,
+            8.5,
+            4.75,
+            11.25
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Display stand tray: down",
+      "from": [
+        13,
+        14,
+        3
+      ],
+      "to": [
+        14,
+        15,
+        14
+      ],
+      "faces": {
+        "down": {
+          "uv": [
+            7.25,
+            8.5,
+            7.5,
+            11.25
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Display stand tray: down",
+      "from": [
+        3,
+        14,
+        13
+      ],
+      "to": [
+        13,
+        15,
+        14
+      ],
+      "faces": {
+        "down": {
+          "uv": [
+            4.75,
+            8.5,
+            7.25,
+            8.75
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Display stand tray: up",
+      "from": [
+        2,
+        14,
+        2
+      ],
+      "to": [
+        14,
+        15,
+        4
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            4.5,
+            0.5,
+            7.5,
+            1.0
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Display stand tray: up",
+      "from": [
+        2,
+        14,
+        4
+      ],
+      "to": [
+        4,
+        15,
+        14
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            4.5,
+            1.0,
+            5.0,
+            3.5
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Display stand tray: up",
+      "from": [
+        5,
+        14,
+        4
+      ],
+      "to": [
+        6,
+        15,
+        6
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            5.25,
+            1.0,
+            5.5,
+            1.5
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Display stand tray: up",
+      "from": [
+        10,
+        14,
+        4
+      ],
+      "to": [
+        11,
+        15,
+        6
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            6.5,
+            1.0,
+            6.75,
+            1.5
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Display stand tray: up",
+      "from": [
+        12,
+        14,
+        4
+      ],
+      "to": [
+        14,
+        15,
+        14
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            7.0,
+            1.0,
+            7.5,
+            3.5
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Display stand tray: up",
+      "from": [
+        4,
+        14,
+        5
+      ],
+      "to": [
+        5,
+        15,
+        6
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            5.0,
+            1.25,
+            5.25,
+            1.5
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Display stand tray: up",
+      "from": [
+        11,
+        14,
+        5
+      ],
+      "to": [
+        12,
+        15,
+        6
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            6.75,
+            1.25,
+            7.0,
+            1.5
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Display stand tray: up",
+      "from": [
+        4,
+        14,
+        10
+      ],
+      "to": [
+        6,
+        15,
+        11
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            5.0,
+            2.5,
+            5.5,
+            2.75
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Display stand tray: up",
+      "from": [
+        10,
+        14,
+        10
+      ],
+      "to": [
+        12,
+        15,
+        11
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            6.5,
+            2.5,
+            7.0,
+            2.75
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Display stand tray: up",
+      "from": [
+        5,
+        14,
+        11
+      ],
+      "to": [
+        6,
+        15,
+        14
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            5.25,
+            2.75,
+            5.5,
+            3.5
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Display stand tray: up",
+      "from": [
+        10,
+        14,
+        11
+      ],
+      "to": [
+        11,
+        15,
+        14
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            6.5,
+            2.75,
+            6.75,
+            3.5
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Display stand tray: up",
+      "from": [
+        4,
+        14,
+        12
+      ],
+      "to": [
+        5,
+        15,
+        14
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            5.0,
+            3.0,
+            5.25,
+            3.5
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Display stand tray: up",
+      "from": [
+        6,
+        14,
+        12
+      ],
+      "to": [
+        10,
+        15,
+        14
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            5.5,
+            3.0,
+            6.5,
+            3.5
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Display stand tray: up",
+      "from": [
+        11,
+        14,
+        12
+      ],
+      "to": [
+        12,
+        15,
+        14
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            6.75,
+            3.0,
+            7.0,
+            3.5
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Display stand tray",
+      "from": [
+        2,
+        14,
+        2
+      ],
+      "to": [
+        14,
+        15,
+        14
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            4.5,
+            4.25,
+            7.5,
+            4.5
+          ],
+          "texture": "#body"
+        },
+        "south": {
+          "uv": [
+            12.5,
+            4.25,
+            15.5,
+            4.5
+          ],
+          "texture": "#body"
+        },
+        "west": {
+          "uv": [
+            0.5,
+            4.25,
+            3.5,
+            4.5
+          ],
+          "texture": "#body"
+        },
+        "east": {
+          "uv": [
+            8.5,
+            4.25,
+            11.5,
+            4.5
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Display stand center",
+      "from": [
+        6,
+        15,
+        6
+      ],
+      "to": [
+        10,
+        16,
+        10
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            5.5,
+            1.5,
+            6.5,
+            2.5
+          ],
+          "texture": "#body",
+          "cullface": "up"
+        }
+      }
+    },
+    {
+      "name": "Display stand north tab",
+      "from": [
+        6,
+        15,
+        4
+      ],
+      "to": [
+        10,
+        16,
+        6
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5.5,
+            4.0,
+            6.5,
+            4.25
+          ],
+          "texture": "#body"
+        },
+        "west": {
+          "uv": [
+            1.0,
+            4.0,
+            1.5,
+            4.25
+          ],
+          "texture": "#body"
+        },
+        "east": {
+          "uv": [
+            10.5,
+            4.0,
+            11.0,
+            4.25
+          ],
+          "texture": "#body"
+        },
+        "up": {
+          "uv": [
+            5.5,
+            1.0,
+            6.5,
+            1.5
+          ],
+          "texture": "#body",
+          "cullface": "up"
+        }
+      }
+    },
+    {
+      "name": "Display stand south tab",
+      "from": [
+        6,
+        15,
+        10
+      ],
+      "to": [
+        10,
+        16,
+        12
+      ],
+      "faces": {
+        "south": {
+          "uv": [
+            13.5,
+            4.0,
+            14.5,
+            4.25
+          ],
+          "texture": "#body"
+        },
+        "west": {
+          "uv": [
+            2.5,
+            4.0,
+            3.0,
+            4.25
+          ],
+          "texture": "#body"
+        },
+        "east": {
+          "uv": [
+            9.0,
+            4.0,
+            9.5,
+            4.25
+          ],
+          "texture": "#body"
+        },
+        "up": {
+          "uv": [
+            5.5,
+            2.5,
+            6.5,
+            3.0
+          ],
+          "texture": "#body",
+          "cullface": "up"
+        }
+      }
+    },
+    {
+      "name": "Display stand west tab",
+      "from": [
+        4,
+        15,
+        6
+      ],
+      "to": [
+        6,
+        16,
+        10
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            6.5,
+            4.0,
+            7.0,
+            4.25
+          ],
+          "texture": "#body"
+        },
+        "south": {
+          "uv": [
+            13.0,
+            4.0,
+            13.5,
+            4.25
+          ],
+          "texture": "#body"
+        },
+        "west": {
+          "uv": [
+            1.5,
+            4.0,
+            2.5,
+            4.25
+          ],
+          "texture": "#body"
+        },
+        "up": {
+          "uv": [
+            5.0,
+            1.5,
+            5.5,
+            2.5
+          ],
+          "texture": "#body",
+          "cullface": "up"
+        }
+      }
+    },
+    {
+      "name": "Display stand east tab",
+      "from": [
+        10,
+        15,
+        6
+      ],
+      "to": [
+        12,
+        16,
+        10
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5.0,
+            4.0,
+            5.5,
+            4.25
+          ],
+          "texture": "#body"
+        },
+        "south": {
+          "uv": [
+            14.5,
+            4.0,
+            15.0,
+            4.25
+          ],
+          "texture": "#body"
+        },
+        "east": {
+          "uv": [
+            9.5,
+            4.0,
+            10.5,
+            4.25
+          ],
+          "texture": "#body"
+        },
+        "up": {
+          "uv": [
+            6.5,
+            1.5,
+            7.0,
+            2.5
+          ],
+          "texture": "#body",
+          "cullface": "up"
+        }
+      }
+    },
+    {
+      "name": "Empowerer corner 0-0",
+      "from": [
+        0,
+        1,
+        0
+      ],
+      "to": [
+        1,
+        5,
+        1
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            7.75,
+            6.75,
+            8.0,
+            7.75
+          ],
+          "texture": "#body",
+          "cullface": "north"
+        },
+        "south": {
+          "uv": [
+            12.0,
+            6.75,
+            12.25,
+            7.75
+          ],
+          "texture": "#body"
+        },
+        "west": {
+          "uv": [
+            0.0,
+            6.75,
+            0.25,
+            7.75
+          ],
+          "texture": "#body",
+          "cullface": "west"
+        },
+        "east": {
+          "uv": [
+            11.75,
+            6.75,
+            12.0,
+            7.75
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Empowerer corner 0-15",
+      "from": [
+        0,
+        1,
+        15
+      ],
+      "to": [
+        1,
+        5,
+        16
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            7.75,
+            6.75,
+            8.0,
+            7.75
+          ],
+          "texture": "#body"
+        },
+        "south": {
+          "uv": [
+            12.0,
+            6.75,
+            12.25,
+            7.75
+          ],
+          "texture": "#body",
+          "cullface": "south"
+        },
+        "west": {
+          "uv": [
+            3.75,
+            6.75,
+            4.0,
+            7.75
+          ],
+          "texture": "#body",
+          "cullface": "west"
+        },
+        "east": {
+          "uv": [
+            8.0,
+            6.75,
+            8.25,
+            7.75
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Empowerer corner 15-0",
+      "from": [
+        15,
+        1,
+        0
+      ],
+      "to": [
+        16,
+        5,
+        1
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            4.0,
+            6.75,
+            4.25,
+            7.75
+          ],
+          "texture": "#body",
+          "cullface": "north"
+        },
+        "south": {
+          "uv": [
+            15.75,
+            6.75,
+            16.0,
+            7.75
+          ],
+          "texture": "#body"
+        },
+        "west": {
+          "uv": [
+            0.0,
+            6.75,
+            0.25,
+            7.75
+          ],
+          "texture": "#body"
+        },
+        "east": {
+          "uv": [
+            11.75,
+            6.75,
+            12.0,
+            7.75
+          ],
+          "texture": "#body",
+          "cullface": "east"
+        }
+      }
+    },
+    {
+      "name": "Empowerer corner 15-15",
+      "from": [
+        15,
+        1,
+        15
+      ],
+      "to": [
+        16,
+        5,
+        16
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            4.0,
+            6.75,
+            4.25,
+            7.75
+          ],
+          "texture": "#body"
+        },
+        "south": {
+          "uv": [
+            15.75,
+            6.75,
+            16.0,
+            7.75
+          ],
+          "texture": "#body",
+          "cullface": "south"
+        },
+        "west": {
+          "uv": [
+            3.75,
+            6.75,
+            4.0,
+            7.75
+          ],
+          "texture": "#body"
+        },
+        "east": {
+          "uv": [
+            8.0,
+            6.75,
+            8.25,
+            7.75
+          ],
+          "texture": "#body",
+          "cullface": "east"
+        }
+      }
+    },
+    {
+      "name": "Display stand peg 4-4",
+      "from": [
+        4,
+        15,
+        4
+      ],
+      "to": [
+        5,
+        16,
+        5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            6.75,
+            4.0,
+            7.0,
+            4.25
+          ],
+          "texture": "#body"
+        },
+        "south": {
+          "uv": [
+            13.0,
+            4.0,
+            13.25,
+            4.25
+          ],
+          "texture": "#body"
+        },
+        "west": {
+          "uv": [
+            1.0,
+            4.0,
+            1.25,
+            4.25
+          ],
+          "texture": "#body"
+        },
+        "east": {
+          "uv": [
+            10.75,
+            4.0,
+            11.0,
+            4.25
+          ],
+          "texture": "#body"
+        },
+        "up": {
+          "uv": [
+            5.0,
+            1.0,
+            5.25,
+            1.25
+          ],
+          "texture": "#body",
+          "cullface": "up"
+        }
+      }
+    },
+    {
+      "name": "Display stand peg 4-11",
+      "from": [
+        4,
+        15,
+        11
+      ],
+      "to": [
+        5,
+        16,
+        12
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            6.75,
+            4.0,
+            7.0,
+            4.25
+          ],
+          "texture": "#body"
+        },
+        "south": {
+          "uv": [
+            13.0,
+            4.0,
+            13.25,
+            4.25
+          ],
+          "texture": "#body"
+        },
+        "west": {
+          "uv": [
+            2.75,
+            4.0,
+            3.0,
+            4.25
+          ],
+          "texture": "#body"
+        },
+        "east": {
+          "uv": [
+            9.0,
+            4.0,
+            9.25,
+            4.25
+          ],
+          "texture": "#body"
+        },
+        "up": {
+          "uv": [
+            5.0,
+            2.75,
+            5.25,
+            3.0
+          ],
+          "texture": "#body",
+          "cullface": "up"
+        }
+      }
+    },
+    {
+      "name": "Display stand peg 11-4",
+      "from": [
+        11,
+        15,
+        4
+      ],
+      "to": [
+        12,
+        16,
+        5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5.0,
+            4.0,
+            5.25,
+            4.25
+          ],
+          "texture": "#body"
+        },
+        "south": {
+          "uv": [
+            14.75,
+            4.0,
+            15.0,
+            4.25
+          ],
+          "texture": "#body"
+        },
+        "west": {
+          "uv": [
+            1.0,
+            4.0,
+            1.25,
+            4.25
+          ],
+          "texture": "#body"
+        },
+        "east": {
+          "uv": [
+            10.75,
+            4.0,
+            11.0,
+            4.25
+          ],
+          "texture": "#body"
+        },
+        "up": {
+          "uv": [
+            6.75,
+            1.0,
+            7.0,
+            1.25
+          ],
+          "texture": "#body",
+          "cullface": "up"
+        }
+      }
+    },
+    {
+      "name": "Display stand peg 11-11",
+      "from": [
+        11,
+        15,
+        11
+      ],
+      "to": [
+        12,
+        16,
+        12
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5.0,
+            4.0,
+            5.25,
+            4.25
+          ],
+          "texture": "#body"
+        },
+        "south": {
+          "uv": [
+            14.75,
+            4.0,
+            15.0,
+            4.25
+          ],
+          "texture": "#body"
+        },
+        "west": {
+          "uv": [
+            2.75,
+            4.0,
+            3.0,
+            4.25
+          ],
+          "texture": "#body"
+        },
+        "east": {
+          "uv": [
+            9.0,
+            4.0,
+            9.25,
+            4.25
+          ],
+          "texture": "#body"
+        },
+        "up": {
+          "uv": [
+            6.75,
+            2.75,
+            7.0,
+            3.0
+          ],
+          "texture": "#body",
+          "cullface": "up"
+        }
+      }
+    }
+  ]
+}

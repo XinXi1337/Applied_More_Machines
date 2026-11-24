@@ -63,10 +63,25 @@ public final class FactoryPatternBlockEntity extends BaseContainerBlockEntity
     }
     public boolean isStructureFormed() { return structureFormed; }
 
+    private Set<AEItemKey> illegalPatterns = Set.of();
+
+    public void updateIllegalPatterns(Set<AEItemKey> patterns) { illegalPatterns = patterns; }
+
+    public long illegalPatternSlots() {
+        if (!structureFormed || illegalPatterns.isEmpty()) return 0;
+        long marked = 0;
+        for (int slot = 0; slot < SLOT_COUNT; slot++) {
+            var stack = getItem(slot);
+            if (!stack.isEmpty() && illegalPatterns.contains(AEItemKey.of(stack))) marked |= 1L << slot;
+        }
+        return marked;
+    }
+
     /** Keep one managed node for its whole lifetime; exposure changes sever existing cable links. */
     public void setStructureFormed(boolean formed) {
         if (structureFormed == formed) return;
         structureFormed = formed;
+        if (!formed) illegalPatterns = Set.of();
         // Neighbors must see the new host availability while AE2 rebuilds connections.
         if (level != null && !level.isClientSide) level.invalidateCapabilities(worldPosition);
         mainNode.setExposedOnSides(formed ? EnumSet.allOf(Direction.class) : Set.of());
@@ -164,6 +179,7 @@ public final class FactoryPatternBlockEntity extends BaseContainerBlockEntity
         ContainerHelper.loadAllItems(tag, items, registries);
         mainNode.loadFromNBT(tag);
         structureFormed = false;
+        illegalPatterns = Set.of();
         mainNode.setExposedOnSides(Set.of());
     }
 }

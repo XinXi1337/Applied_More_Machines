@@ -1,0 +1,1135 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "body": "ae2mm:block/ae_atomic_reconstructor",
+    "recess": "ae2:block/generics/back",
+    "particle": "ae2:block/generics/back"
+  },
+  "elements": [
+    {
+      "name": "Base / inset plate",
+      "from": [
+        2,
+        0,
+        2
+      ],
+      "to": [
+        14,
+        3,
+        14
+      ],
+      "faces": {
+        "down": {
+          "uv": [
+            4.5,
+            8.5,
+            7.5,
+            11.5
+          ],
+          "texture": "#body",
+          "cullface": "down"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#recess"
+        }
+      }
+    },
+    {
+      "name": "Base / north casing",
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        3,
+        2
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            4.0,
+            7.25,
+            8.0,
+            8.0
+          ],
+          "texture": "#body",
+          "cullface": "north"
+        },
+        "west": {
+          "uv": [
+            0.0,
+            7.25,
+            0.5,
+            8.0
+          ],
+          "texture": "#body",
+          "cullface": "west"
+        },
+        "east": {
+          "uv": [
+            11.5,
+            7.25,
+            12.0,
+            8.0
+          ],
+          "texture": "#body",
+          "cullface": "east"
+        },
+        "down": {
+          "uv": [
+            4.0,
+            11.5,
+            8.0,
+            12.0
+          ],
+          "texture": "#body",
+          "cullface": "down"
+        }
+      }
+    },
+    {
+      "name": "Base / north lip",
+      "from": [
+        2,
+        3,
+        0
+      ],
+      "to": [
+        14,
+        4,
+        2
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            4.5,
+            7.0,
+            7.5,
+            7.25
+          ],
+          "texture": "#body",
+          "cullface": "north"
+        },
+        "up": {
+          "uv": [
+            4.5,
+            0.0,
+            7.5,
+            0.5
+          ],
+          "texture": "#body"
+        },
+        "south": {
+          "uv": [
+            12.5,
+            7.5,
+            15.5,
+            7.75
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Base / north-west corner",
+      "from": [
+        0,
+        3,
+        0
+      ],
+      "to": [
+        2,
+        4,
+        2
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            7.5,
+            7.0,
+            8.0,
+            7.25
+          ],
+          "texture": "#body",
+          "cullface": "north"
+        },
+        "west": {
+          "uv": [
+            0.0,
+            7.0,
+            0.5,
+            7.25
+          ],
+          "texture": "#body",
+          "cullface": "west"
+        },
+        "up": {
+          "uv": [
+            4.0,
+            0.0,
+            4.5,
+            0.5
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Base / north-east corner",
+      "from": [
+        14,
+        3,
+        0
+      ],
+      "to": [
+        16,
+        4,
+        2
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            4.0,
+            7.0,
+            4.5,
+            7.25
+          ],
+          "texture": "#body",
+          "cullface": "north"
+        },
+        "east": {
+          "uv": [
+            11.5,
+            7.0,
+            12.0,
+            7.25
+          ],
+          "texture": "#body",
+          "cullface": "east"
+        },
+        "up": {
+          "uv": [
+            7.5,
+            0.0,
+            8.0,
+            0.5
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Base / south casing",
+      "from": [
+        0,
+        0,
+        14
+      ],
+      "to": [
+        16,
+        3,
+        16
+      ],
+      "faces": {
+        "south": {
+          "uv": [
+            12.0,
+            7.25,
+            16.0,
+            8.0
+          ],
+          "texture": "#body",
+          "cullface": "south"
+        },
+        "west": {
+          "uv": [
+            3.5,
+            7.25,
+            4.0,
+            8.0
+          ],
+          "texture": "#body",
+          "cullface": "west"
+        },
+        "east": {
+          "uv": [
+            8.0,
+            7.25,
+            8.5,
+            8.0
+          ],
+          "texture": "#body",
+          "cullface": "east"
+        },
+        "down": {
+          "uv": [
+            4.0,
+            8.0,
+            8.0,
+            8.5
+          ],
+          "texture": "#body",
+          "cullface": "down"
+        }
+      }
+    },
+    {
+      "name": "Base / south lip",
+      "from": [
+        2,
+        3,
+        14
+      ],
+      "to": [
+        14,
+        4,
+        16
+      ],
+      "faces": {
+        "south": {
+          "uv": [
+            12.5,
+            7.0,
+            15.5,
+            7.25
+          ],
+          "texture": "#body",
+          "cullface": "south"
+        },
+        "up": {
+          "uv": [
+            4.5,
+            3.5,
+            7.5,
+            4.0
+          ],
+          "texture": "#body"
+        },
+        "north": {
+          "uv": [
+            4.5,
+            7.5,
+            7.5,
+            7.75
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Base / south-west corner",
+      "from": [
+        0,
+        3,
+        14
+      ],
+      "to": [
+        2,
+        4,
+        16
+      ],
+      "faces": {
+        "south": {
+          "uv": [
+            12.0,
+            7.0,
+            12.5,
+            7.25
+          ],
+          "texture": "#body",
+          "cullface": "south"
+        },
+        "west": {
+          "uv": [
+            3.5,
+            7.0,
+            4.0,
+            7.25
+          ],
+          "texture": "#body",
+          "cullface": "west"
+        },
+        "up": {
+          "uv": [
+            4.0,
+            3.5,
+            4.5,
+            4.0
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Base / south-east corner",
+      "from": [
+        14,
+        3,
+        14
+      ],
+      "to": [
+        16,
+        4,
+        16
+      ],
+      "faces": {
+        "south": {
+          "uv": [
+            15.5,
+            7.0,
+            16.0,
+            7.25
+          ],
+          "texture": "#body",
+          "cullface": "south"
+        },
+        "east": {
+          "uv": [
+            8.0,
+            7.0,
+            8.5,
+            7.25
+          ],
+          "texture": "#body",
+          "cullface": "east"
+        },
+        "up": {
+          "uv": [
+            7.5,
+            3.5,
+            8.0,
+            4.0
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Base / west casing",
+      "from": [
+        0,
+        0,
+        2
+      ],
+      "to": [
+        2,
+        3,
+        14
+      ],
+      "faces": {
+        "west": {
+          "uv": [
+            0.5,
+            7.25,
+            3.5,
+            8.0
+          ],
+          "texture": "#body",
+          "cullface": "west"
+        },
+        "down": {
+          "uv": [
+            4.0,
+            8.5,
+            4.5,
+            11.5
+          ],
+          "texture": "#body",
+          "cullface": "down"
+        }
+      }
+    },
+    {
+      "name": "Base / west lip",
+      "from": [
+        0,
+        3,
+        2
+      ],
+      "to": [
+        2,
+        4,
+        14
+      ],
+      "faces": {
+        "west": {
+          "uv": [
+            0.5,
+            7.0,
+            3.5,
+            7.25
+          ],
+          "texture": "#body",
+          "cullface": "west"
+        },
+        "up": {
+          "uv": [
+            4.0,
+            0.5,
+            4.5,
+            3.5
+          ],
+          "texture": "#body"
+        },
+        "east": {
+          "uv": [
+            8.5,
+            7.5,
+            11.5,
+            7.75
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Base / east casing",
+      "from": [
+        14,
+        0,
+        2
+      ],
+      "to": [
+        16,
+        3,
+        14
+      ],
+      "faces": {
+        "east": {
+          "uv": [
+            8.5,
+            7.25,
+            11.5,
+            8.0
+          ],
+          "texture": "#body",
+          "cullface": "east"
+        },
+        "down": {
+          "uv": [
+            7.5,
+            8.5,
+            8.0,
+            11.5
+          ],
+          "texture": "#body",
+          "cullface": "down"
+        }
+      }
+    },
+    {
+      "name": "Base / east lip",
+      "from": [
+        14,
+        3,
+        2
+      ],
+      "to": [
+        16,
+        4,
+        14
+      ],
+      "faces": {
+        "east": {
+          "uv": [
+            8.5,
+            7.0,
+            11.5,
+            7.25
+          ],
+          "texture": "#body",
+          "cullface": "east"
+        },
+        "up": {
+          "uv": [
+            7.5,
+            0.5,
+            8.0,
+            3.5
+          ],
+          "texture": "#body"
+        },
+        "west": {
+          "uv": [
+            0.5,
+            7.5,
+            3.5,
+            7.75
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Cap / inset plate",
+      "from": [
+        2,
+        14,
+        2
+      ],
+      "to": [
+        14,
+        16,
+        14
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            4.5,
+            0.5,
+            7.5,
+            3.5
+          ],
+          "texture": "#body",
+          "cullface": "up"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#recess"
+        }
+      }
+    },
+    {
+      "name": "Cap / north casing",
+      "from": [
+        0,
+        14,
+        0
+      ],
+      "to": [
+        16,
+        16,
+        2
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            4.0,
+            4.0,
+            8.0,
+            4.5
+          ],
+          "texture": "#body",
+          "cullface": "north"
+        },
+        "west": {
+          "uv": [
+            0.0,
+            4.0,
+            0.5,
+            4.5
+          ],
+          "texture": "#body",
+          "cullface": "west"
+        },
+        "east": {
+          "uv": [
+            11.5,
+            4.0,
+            12.0,
+            4.5
+          ],
+          "texture": "#body",
+          "cullface": "east"
+        },
+        "up": {
+          "uv": [
+            4.0,
+            0.0,
+            8.0,
+            0.5
+          ],
+          "texture": "#body",
+          "cullface": "up"
+        }
+      }
+    },
+    {
+      "name": "Cap / north lip",
+      "from": [
+        2,
+        13,
+        0
+      ],
+      "to": [
+        14,
+        14,
+        2
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            4.5,
+            4.5,
+            7.5,
+            4.75
+          ],
+          "texture": "#body",
+          "cullface": "north"
+        },
+        "down": {
+          "uv": [
+            4.5,
+            11.5,
+            7.5,
+            12.0
+          ],
+          "texture": "#body"
+        },
+        "south": {
+          "uv": [
+            12.5,
+            4.25,
+            15.5,
+            4.5
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Cap / north-west corner",
+      "from": [
+        0,
+        13,
+        0
+      ],
+      "to": [
+        2,
+        14,
+        2
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            7.5,
+            4.5,
+            8.0,
+            4.75
+          ],
+          "texture": "#body",
+          "cullface": "north"
+        },
+        "west": {
+          "uv": [
+            0.0,
+            4.5,
+            0.5,
+            4.75
+          ],
+          "texture": "#body",
+          "cullface": "west"
+        },
+        "down": {
+          "uv": [
+            4.0,
+            11.5,
+            4.5,
+            12.0
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Cap / north-east corner",
+      "from": [
+        14,
+        13,
+        0
+      ],
+      "to": [
+        16,
+        14,
+        2
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            4.0,
+            4.5,
+            4.5,
+            4.75
+          ],
+          "texture": "#body",
+          "cullface": "north"
+        },
+        "east": {
+          "uv": [
+            11.5,
+            4.5,
+            12.0,
+            4.75
+          ],
+          "texture": "#body",
+          "cullface": "east"
+        },
+        "down": {
+          "uv": [
+            7.5,
+            11.5,
+            8.0,
+            12.0
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Cap / south casing",
+      "from": [
+        0,
+        14,
+        14
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "faces": {
+        "south": {
+          "uv": [
+            12.0,
+            4.0,
+            16.0,
+            4.5
+          ],
+          "texture": "#body",
+          "cullface": "south"
+        },
+        "west": {
+          "uv": [
+            3.5,
+            4.0,
+            4.0,
+            4.5
+          ],
+          "texture": "#body",
+          "cullface": "west"
+        },
+        "east": {
+          "uv": [
+            8.0,
+            4.0,
+            8.5,
+            4.5
+          ],
+          "texture": "#body",
+          "cullface": "east"
+        },
+        "up": {
+          "uv": [
+            4.0,
+            3.5,
+            8.0,
+            4.0
+          ],
+          "texture": "#body",
+          "cullface": "up"
+        }
+      }
+    },
+    {
+      "name": "Cap / south lip",
+      "from": [
+        2,
+        13,
+        14
+      ],
+      "to": [
+        14,
+        14,
+        16
+      ],
+      "faces": {
+        "south": {
+          "uv": [
+            12.5,
+            4.5,
+            15.5,
+            4.75
+          ],
+          "texture": "#body",
+          "cullface": "south"
+        },
+        "down": {
+          "uv": [
+            4.5,
+            8.0,
+            7.5,
+            8.5
+          ],
+          "texture": "#body"
+        },
+        "north": {
+          "uv": [
+            4.5,
+            4.25,
+            7.5,
+            4.5
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Cap / south-west corner",
+      "from": [
+        0,
+        13,
+        14
+      ],
+      "to": [
+        2,
+        14,
+        16
+      ],
+      "faces": {
+        "south": {
+          "uv": [
+            12.0,
+            4.5,
+            12.5,
+            4.75
+          ],
+          "texture": "#body",
+          "cullface": "south"
+        },
+        "west": {
+          "uv": [
+            3.5,
+            4.5,
+            4.0,
+            4.75
+          ],
+          "texture": "#body",
+          "cullface": "west"
+        },
+        "down": {
+          "uv": [
+            4.0,
+            8.0,
+            4.5,
+            8.5
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Cap / south-east corner",
+      "from": [
+        14,
+        13,
+        14
+      ],
+      "to": [
+        16,
+        14,
+        16
+      ],
+      "faces": {
+        "south": {
+          "uv": [
+            15.5,
+            4.5,
+            16.0,
+            4.75
+          ],
+          "texture": "#body",
+          "cullface": "south"
+        },
+        "east": {
+          "uv": [
+            8.0,
+            4.5,
+            8.5,
+            4.75
+          ],
+          "texture": "#body",
+          "cullface": "east"
+        },
+        "down": {
+          "uv": [
+            7.5,
+            8.0,
+            8.0,
+            8.5
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Cap / west casing",
+      "from": [
+        0,
+        14,
+        2
+      ],
+      "to": [
+        2,
+        16,
+        14
+      ],
+      "faces": {
+        "west": {
+          "uv": [
+            0.5,
+            4.0,
+            3.5,
+            4.5
+          ],
+          "texture": "#body",
+          "cullface": "west"
+        },
+        "up": {
+          "uv": [
+            4.0,
+            0.5,
+            4.5,
+            3.5
+          ],
+          "texture": "#body",
+          "cullface": "up"
+        }
+      }
+    },
+    {
+      "name": "Cap / west lip",
+      "from": [
+        0,
+        13,
+        2
+      ],
+      "to": [
+        2,
+        14,
+        14
+      ],
+      "faces": {
+        "west": {
+          "uv": [
+            0.5,
+            4.5,
+            3.5,
+            4.75
+          ],
+          "texture": "#body",
+          "cullface": "west"
+        },
+        "down": {
+          "uv": [
+            4.0,
+            8.5,
+            4.5,
+            11.5
+          ],
+          "texture": "#body"
+        },
+        "east": {
+          "uv": [
+            8.5,
+            4.25,
+            11.5,
+            4.5
+          ],
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "name": "Cap / east casing",
+      "from": [
+        14,
+        14,
+        2
+      ],
+      "to": [
+        16,
+        16,
+        14
+      ],
+      "faces": {
+        "east": {
+          "uv": [
+            8.5,
+            4.0,
+            11.5,
+            4.5
+          ],
+          "texture": "#body",
+          "cullface": "east"
+        },
+        "up": {
+          "uv": [
+            7.5,
+            0.5,
+            8.0,
+            3.5
+          ],
+          "texture": "#body",
+          "cullface": "up"
+        }
+      }
+    },
+    {
+      "name": "Cap / east lip",
+      "from": [
+        14,
+        13,
+        2
+      ],
+      "to": [
+        16,
+        14,
+        14
+      ],
+      "faces": {
+        "east": {
+          "uv": [
+            8.5,
+            4.5,
+            11.5,
+            4.75
+          ],
+          "texture": "#body",
+          "cullface": "east"
+        },
+        "down": {
+          "uv": [
+            7.5,
+            8.5,
+            8.0,
+            11.5
+          ],
+          "texture": "#body"
+        },
+        "west": {
+          "uv": [
+            0.5,
+            4.25,
+            3.5,
+            4.5
+          ],
+          "texture": "#body"
+        }
+      }
+    }
+  ]
+}

@@ -70,6 +70,7 @@ public final class FakeJeiCategory implements IRecipeCategory<FakeRecipes.Entry>
     @SuppressWarnings("removal")
     @Override public List<Component> getTooltipStrings(FakeRecipes.Entry recipe, IRecipeSlotsView slots, double x, double y) {
         return x >= 94 && x < 118 && y >= 48 && y < 66
-                ? List.of(Component.translatable("gui.ae2mm.fake.cost")) : List.of();
+                ? List.of(recipe.custom() ? Component.literal(String.format(java.util.Locale.ROOT, "%,.2f AE", recipe.energy()))
+                        : Component.translatable("gui.ae2mm.fake.cost")) : List.of();
     }
 }

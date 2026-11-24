@@ -5,6 +5,8 @@ import appeng.api.stacks.*;
 import appeng.crafting.pattern.AEProcessingPattern;
 import com.appliedmoremachines.AppliedMoreMachines;
 import com.appliedmoremachines.factory.FactoryAmounts;
+import com.appliedmoremachines.processing.MachineProcessingRecipe;
+import com.appliedmoremachines.processing.MachineProcessingRecipes;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.math.BigInteger;
@@ -29,7 +31,7 @@ public final class ReactorRecipes {
             RECIPES + "fluidizer.recipe.FluidizerFluidMixingRecipe");
     private static long generation;
     private static final Map<Level, Snapshot> CACHE = new WeakHashMap<>();
-    private record Snapshot(long generation, Object manager, List<Entry> entries) {}
+    private record Snapshot(long generation, Object manager, Object loaded, List<Entry> entries) {}
     private ReactorRecipes() {}
     public static void invalidate() { generation++; CACHE.clear(); }
     public static long generation() { return generation; }
@@ -77,10 +79,19 @@ public final class ReactorRecipes {
     public static List<Entry> entries(Level level) {
         if (level == null || !ModList.get().isLoaded("bigreactors")) return List.of();
         Object manager = level.getRecipeManager();
+        var loaded = level.getRecipeManager().getRecipes();
         Snapshot cached = CACHE.get(level);
-        if (cached != null && cached.generation() == generation && cached.manager() == manager) return cached.entries();
+        if (cached != null && cached.generation() == generation && cached.manager() == manager && cached.loaded() == loaded) return cached.entries();
+        var catalog = MachineProcessingRecipes.forMachine(level, MachineProcessingRecipe.REACTOR);
         List<Entry> result = new ArrayList<>();
-        for (var holder : level.getRecipeManager().getRecipes()) {
+        for (var holder : catalog.additions()) {
+            var recipe = holder.value();
+            result.add(new Entry(holder.id(), recipe.inputs().stream().map(stack -> new Ingredient(List.of(stack),
+                    stack.what()::equals, key -> stack.amount())).toList(), recipe.outputs()));
+        }
+        int customCount = result.size();
+        for (var holder : loaded) {
+            if (!catalog.allows(holder.id())) continue;
             Object recipe = holder.value();
             boolean supported = false;
             for (Class<?> type = recipe.getClass(); type != null; type = type.getSuperclass())
@@ -106,8 +117,9 @@ public final class ReactorRecipes {
         catch (ReflectiveOperationException | RuntimeException ex) {
             AppliedMoreMachines.LOGGER.warn("Cannot read Extreme Reactors fuel mappings", ex);
         }
+        result.subList(customCount, result.size()).removeIf(entry -> !catalog.allows(entry.id()));
         List<Entry> snapshot = List.copyOf(result);
-        CACHE.put(level, new Snapshot(generation, manager, snapshot));
+        CACHE.put(level, new Snapshot(generation, manager, loaded, snapshot));
         return snapshot;
     }
 

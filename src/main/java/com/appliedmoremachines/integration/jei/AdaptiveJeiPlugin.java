@@ -42,7 +42,9 @@ public final class AdaptiveJeiPlugin implements IModPlugin {
     }
     @Override public void registerRecipes(IRecipeRegistration registration) {
         registration.addRecipes(SUPPORTED_MACHINES, AdaptiveMachinesJeiCategory.pages());
-        for(var tier:FakeTier.values())registration.addRecipes(fakeType(tier),FakeRecipes.available(tier));
+        var client = net.minecraft.client.Minecraft.getInstance();
+        var level = client == null ? null : client.level;
+        for(var tier:FakeTier.values())registration.addRecipes(fakeType(tier),FakeRecipes.available(level, tier));
     }
     @Override public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
         registration.addRecipeCatalyst(com.appliedmoremachines.ModBlocks.AE_ADAPTIVE_COMPACT_FACTORY.get(), SUPPORTED_MACHINES);
