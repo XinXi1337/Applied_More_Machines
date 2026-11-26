@@ -1,6 +1,7 @@
 package com.appliedmoremachines.empowerer;
 
 import appeng.api.config.PowerUnit;
+import com.appliedmoremachines.processing.MachineProcessingRecipes;
 import de.ellpeck.actuallyadditions.mod.crafting.ActuallyRecipes;
 import de.ellpeck.actuallyadditions.mod.crafting.EmpowererRecipe;
 import java.util.ArrayList;
@@ -32,24 +33,12 @@ public final class EmpowererRecipes {
 
     public static boolean accepts(Level level, ItemStack stack) {
         if (level == null || stack.isEmpty()) return false;
-        for (var holder : level.getRecipeManager().getAllRecipesFor(ActuallyRecipes.Types.EMPOWERING.get())) {
-            var recipe = holder.value();
-            if (recipe.getOutput().isEmpty() || nativeTotalFe(recipe.getEnergyPerStand(), recipe.getTime()) < 0) continue;
-            for (var ingredient : ingredients(recipe)) if (ingredient.test(stack)) return true;
-        }
-        return false;
+        return forJei(level).stream().anyMatch(recipe -> recipe.ingredients().stream().anyMatch(i -> i.test(stack)));
     }
 
     public static Entry find(Level level, List<ItemStack> materials) {
         if (level == null || materials.size() != INPUT_COUNT || materials.stream().anyMatch(ItemStack::isEmpty)) return null;
-        for (var holder : level.getRecipeManager().getAllRecipesFor(ActuallyRecipes.Types.EMPOWERING.get())) {
-            var recipe = holder.value();
-            var ingredients = ingredients(recipe);
-            long fee = nativeTotalFe(recipe.getEnergyPerStand(), recipe.getTime());
-            if (fee >= 0 && !recipe.getOutput().isEmpty() && matches(ingredients, materials))
-                return new Entry(holder.id(), ingredients, recipe.getOutput().copy(), fee);
-        }
-        return null;
+        return forJei(level).stream().filter(entry -> matches(entry.ingredients(), materials)).findFirst().orElse(null);
     }
 
     public static boolean matches(List<Ingredient> ingredients, List<ItemStack> materials) {
@@ -74,13 +63,20 @@ public final class EmpowererRecipes {
 
     public static List<Entry> forJei(Level level) {
         if (level == null) return List.of();
+        var rules = MachineProcessingRecipes.forMachine(level, "empowerer");
         var entries = new ArrayList<Entry>();
+        for (var holder : rules.additions()) {
+            var rule = holder.value();
+            entries.add(new Entry(holder.id(), rule.itemInputs(), rule.getResultItem(level.registryAccess()),
+                    MachineProcessingRecipes.fe(rule.energy() < 0 ? 4000 : rule.energy())));
+        }
         for (var holder : level.getRecipeManager().getAllRecipesFor(ActuallyRecipes.Types.EMPOWERING.get())) {
+            if (!rules.allows(holder.id())) continue;
             var recipe = holder.value();
             var ingredients = ingredients(recipe);
             long fee = nativeTotalFe(recipe.getEnergyPerStand(), recipe.getTime());
             if (fee >= 0 && !recipe.getOutput().isEmpty() && ingredients.stream().noneMatch(i -> i.getItems().length == 0))
-                entries.add(new Entry(holder.id(), ingredients, recipe.getOutput().copy(), fee));
+                entries.add(new Entry(holder.id(), ingredients, recipe.getOutput().copy(), rules.fe(holder.id(), fee)));
         }
         return List.copyOf(entries);
     }

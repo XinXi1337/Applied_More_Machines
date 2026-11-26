@@ -165,6 +165,11 @@ public final class ModBlocks {
             "ae_container_protection", () -> new AEContainerProtectionBlock(BlockBehaviour.Properties.of().strength(3.5F).sound(SoundType.METAL)));
     public static final DeferredItem<BlockItem> AE_CONTAINER_PROTECTION_ITEM = registerMachineItem(AE_CONTAINER_PROTECTION);
 
+    public static final DeferredBlock<MultiblockDisplayBlock> AE_MULTIBLOCK_DISPLAY = registerMachine(
+            MultiblockDisplayBlock.ID, () -> new MultiblockDisplayBlock(BlockBehaviour.Properties.of()
+                    .strength(3.5F).sound(SoundType.METAL)));
+    public static final DeferredItem<BlockItem> AE_MULTIBLOCK_DISPLAY_ITEM = registerMachineItem(AE_MULTIBLOCK_DISPLAY);
+
     public static final DeferredItem<com.appliedmoremachines.items.FakeCoreItem> AE_FLAWED_FAKE =
             ITEMS.register("ae_flawed_fake", () -> new com.appliedmoremachines.items.FakeCoreItem(com.appliedmoremachines.adaptive.FakeTier.FLAWED));
     public static final DeferredItem<com.appliedmoremachines.items.FakeCoreItem> AE_PERFECT_FAKE =
@@ -192,6 +197,7 @@ public final class ModBlocks {
 
     private static void addCreativeTabContents(BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey().equals(CreativeModeTabs.FUNCTIONAL_BLOCKS)) {
+            event.accept(AE_MULTIBLOCK_DISPLAY_ITEM.get());
             if (AE_INFUSION_PEDESTA_ITEM != null) event.accept(AE_INFUSION_PEDESTA_ITEM.get());
             if (AE_CRAFTING_CORE_ITEM != null) event.accept(AE_CRAFTING_CORE_ITEM.get());
             event.accept(AE_ENCHANTING_TABLE_ITEM.get());

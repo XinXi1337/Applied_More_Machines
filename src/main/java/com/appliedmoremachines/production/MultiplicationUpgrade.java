@@ -9,12 +9,12 @@ import com.appliedmoremachines.*;
 import com.appliedmoremachines.factory.FactoryAmounts;
 import java.util.*;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.*;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.neoforged.fml.ModList;
 
 /** One dedicated card and already-owned, undelivered production. No optional API types. */
 public final class MultiplicationUpgrade extends SimpleContainer {
@@ -24,9 +24,9 @@ public final class MultiplicationUpgrade extends SimpleContainer {
     private ListTag unresolved = new ListTag();
 
     public MultiplicationUpgrade(BlockEntity owner) { super(1); this.owner = owner; }
-    public static boolean enabled() { return ModList.get() != null && ModList.get().isLoaded("data_energistics"); }
+    public static boolean enabled() { return BuiltInRegistries.ITEM.containsKey(CARD); }
     public static boolean isCard(ItemStack stack) {
-        return enabled() && !stack.isEmpty() && CARD.equals(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()));
+        return !stack.isEmpty() && CARD.equals(BuiltInRegistries.ITEM.getKey(stack.getItem()));
     }
     public boolean installed() { return isCard(getItem(0)); }
     private List<? extends MultiplicationHost> partners() {

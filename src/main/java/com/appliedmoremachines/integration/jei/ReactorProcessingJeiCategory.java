@@ -76,7 +76,7 @@ public final class ReactorProcessingJeiCategory implements IRecipeCategory<React
         if (x >= 84 && x < 124 && y >= 69 && y < 97) {
             tooltip.add(Component.translatable("gui.ae2mm.factory_jei.operation"));
             tooltip.add(Component.translatable("gui.ae2mm.factory_jei.round_cost",
-                    NumberFormat.getIntegerInstance(Locale.ROOT).format(FactoryEnergy.ROUND_COST)));
+                    NumberFormat.getNumberInstance(Locale.ROOT).format(recipe.energy())));
         }
     }
 }

@@ -89,6 +89,9 @@ public final class ModMenus {
     public static final DeferredHolder<MenuType<?>, MenuType<AEContainerProtectionMenu>> AE_CONTAINER_PROTECTION =
             MENUS.register("ae_container_protection", () -> new MenuType<>(AEContainerProtectionMenu::new, FeatureFlags.DEFAULT_FLAGS));
 
+    public static final DeferredHolder<MenuType<?>, MenuType<MultiblockDisplayMenu>> AE_MULTIBLOCK_DISPLAY =
+            MENUS.register(MultiblockDisplayBlock.ID, () -> new MenuType<>(MultiblockDisplayMenu::new, FeatureFlags.DEFAULT_FLAGS));
+
     private ModMenus() {}
 
     public static void register(IEventBus modEventBus) {

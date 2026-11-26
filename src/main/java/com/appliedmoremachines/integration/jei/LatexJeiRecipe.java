@@ -13,7 +13,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.Fluids;
 
 /** Base, single-operation snapshots of the same recipes used by the machine. */
-public record LatexJeiRecipe(ResourceLocation id, List<ItemStack> logs, int latex, int water, ItemStack result) {
+public record LatexJeiRecipe(ResourceLocation id, List<ItemStack> logs, int latex, int water, ItemStack result, double energy) {
     private static final LatexUpgrades.Stats BASE = new LatexUpgrades.Stats(0, 0, 0, 0, 0);
 
     public LatexJeiRecipe {
@@ -26,7 +26,7 @@ public record LatexJeiRecipe(ResourceLocation id, List<ItemStack> logs, int late
 
     public static List<LatexJeiRecipe> get(Level level) {
         if (level == null || BuiltInRegistries.FLUID.get(LatexRecipes.LATEX) == Fluids.EMPTY) return List.of();
-        return snapshots(LatexRecipes.all(level), LatexRecipes.rubber());
+        return snapshots(LatexRecipes.all(level), LatexRecipes.rubber(level));
     }
 
     public static List<LatexJeiRecipe> snapshots(List<LatexRecipes.Extraction> extractions, LatexRecipes.Rubber rubber) {
@@ -39,12 +39,11 @@ public record LatexJeiRecipe(ResourceLocation id, List<ItemStack> logs, int late
             if (!logs.isEmpty() && recipe.amount() > 0) {
                 result.add(new LatexJeiRecipe(ResourceLocation.fromNamespaceAndPath(AppliedMoreMachines.MOD_ID,
                         "latex/extraction/" + recipe.id().getNamespace() + "/" + recipe.id().getPath()),
-                        logs, recipe.amount(), 0, ItemStack.EMPTY));
+                        logs, recipe.amount(), 0, ItemStack.EMPTY, recipe.energy()));
             }
         }
         if (rubber != null && rubber.latex() > 0 && rubber.water() > 0 && !rubber.result().isEmpty()) {
-            result.add(new LatexJeiRecipe(ResourceLocation.fromNamespaceAndPath(AppliedMoreMachines.MOD_ID,
-                    "latex/rubber"), List.of(), rubber.latex(), rubber.water(), rubber.result()));
+            result.add(new LatexJeiRecipe(rubber.id(), List.of(), rubber.latex(), rubber.water(), rubber.result(), rubber.energy()));
         }
         return List.copyOf(result);
     }

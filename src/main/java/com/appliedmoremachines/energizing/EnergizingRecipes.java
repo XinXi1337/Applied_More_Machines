@@ -28,12 +28,18 @@ public final class EnergizingRecipes {
  public static List<ItemStack> rods() {return BuiltInRegistries.ITEM.stream().map(ItemStack::new).filter(EnergizingRecipes::rod).toList();}
  public static List<Entry> all(Level level) {
   if(level==null)return List.of();
-  return level.getRecipeManager().getRecipes().stream().filter(h->h.value() instanceof EnergizingRecipe)
+  var catalog = com.appliedmoremachines.processing.MachineProcessingRecipes.forMachine(level, "energizing");
+  var custom = catalog.additions().stream().map(h -> new Entry(h.id(), h.value().itemInputs(),
+      h.value().getResultItem(level.registryAccess()),
+      com.appliedmoremachines.processing.MachineProcessingRecipes.fe(h.value().energy() < 0 ? 4000 : h.value().energy())));
+  var nativeRecipes = level.getRecipeManager().getRecipes().stream().filter(h->h.value() instanceof EnergizingRecipe && catalog.allows(h.id()))
    .map(h->{var r=(EnergizingRecipe)h.value();return new Entry(h.id(),List.copyOf(r.getIngredients()),r.getResultItem(level.registryAccess()).copy(),Math.max(0,r.getScaledEnergy()));})
-   .filter(EnergizingRecipes::valid).sorted(Comparator.comparing(e->e.id().toString())).toList();
+   .map(e -> new Entry(e.id(), e.ingredients(), e.output(), catalog.fe(e.id(), e.energy())))
+   .sorted(Comparator.comparing(e->e.id().toString()));
+  return java.util.stream.Stream.concat(custom, nativeRecipes).filter(EnergizingRecipes::valid).toList();
  }
  public static boolean valid(Entry e){return !e.output().isEmpty() && e.ingredients().size()>0 && e.ingredients().size()<=9 && e.ingredients().stream().allMatch(i->!i.isEmpty() && i.getItems().length>0);}
- public static boolean material(Level level,ItemStack s){return !s.isEmpty() && !rod(s) && all(level).stream().anyMatch(e->e.ingredients().stream().anyMatch(i->i.test(s)));}
+ public static boolean material(Level level,ItemStack s){return !s.isEmpty() && all(level).stream().anyMatch(e->e.ingredients().stream().anyMatch(i->i.test(s)));}
  /** Match ingredient units to item units with augmenting paths, including overlapping tags. */
  public static int[] plan(Entry entry, Container inventory) {
   int count = entry.ingredients().size();

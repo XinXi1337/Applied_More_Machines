@@ -1,5 +1,7 @@
 package com.appliedmoremachines;
 
+import com.appliedmoremachines.processing.MachineTime;
+
 import com.appliedmoremachines.automation.BulkItemExport;
 
 import com.appliedmoremachines.production.*;
@@ -30,7 +32,9 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.*;
 
 public final class DissolutionChamberBlockEntity extends BaseContainerBlockEntity
-        implements IGridConnectedBlockEntity, IAEPowerStorage, WorldlyContainer, DissolutionProcessor.Host, MultiplicationHost {
+        implements IGridConnectedBlockEntity, IAEPowerStorage, WorldlyContainer, DissolutionProcessor.Host, MultiplicationHost, MachineTime.Target {
+    private final MachineTime.State machineTime = new MachineTime.State();
+    @Override public MachineTime.State machineTime() { return machineTime; }
     private final MultiplicationUpgrade multiplicationUpgrade = new MultiplicationUpgrade(this);
     @Override public MultiplicationUpgrade multiplicationUpgrade() { return multiplicationUpgrade; }
 
@@ -187,6 +191,7 @@ public final class DissolutionChamberBlockEntity extends BaseContainerBlockEntit
         }
     }
     public void serverTick() {
+        if (!MachineTime.enter(this)) return;
         if (!multiplicationUpgrade.tick()) return;
         if (level == null || level.isClientSide) return;
         if (mainNode.isActive() && getAECurrentPower() < getAEMaxPower()) mainNode.ifPresent(grid ->
@@ -199,8 +204,12 @@ public final class DissolutionChamberBlockEntity extends BaseContainerBlockEntit
     @Override public FluidStack inputFluid() { return inputFluid; }
     @Override public FluidStack outputFluid() { return outputFluid; }
     @Override public boolean powered() { return getAECurrentPower() >= DissolutionProcessor.COST; }
+    @Override public boolean powered(double fee) { return getAECurrentPower() >= fee; }
     @Override public void commit(DissolutionProcessor.Plan plan) {
-        extractAEPower(DissolutionProcessor.COST, Actionable.MODULATE, PowerMultiplier.ONE);
+        commit(plan, DissolutionProcessor.COST);
+    }
+    @Override public void commit(DissolutionProcessor.Plan plan, double fee) {
+        extractAEPower(fee, Actionable.MODULATE, PowerMultiplier.ONE);
         for (int i = 0; i < 8; i++) items.get(i).shrink(plan.consumed()[i]);
         inputFluid.shrink(plan.fluidConsumed());
         for (int i = 0; i < 3; i++) items.set(8 + i, plan.outputs().get(i).copy());

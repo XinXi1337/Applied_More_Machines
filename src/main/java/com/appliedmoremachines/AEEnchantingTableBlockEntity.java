@@ -1,5 +1,7 @@
 package com.appliedmoremachines;
 
+import com.appliedmoremachines.processing.MachineTime;
+
 import appeng.api.config.AccessRestriction;
 import appeng.api.config.Actionable;
 import appeng.api.config.PowerMultiplier;
@@ -38,7 +40,10 @@ import net.neoforged.neoforge.energy.IEnergyStorage;
 
 /** Single manual slot, private AE buffer and persistent, channel-gated enchantment payments. */
 public final class AEEnchantingTableBlockEntity extends EnchantingTableBlockEntity
-        implements WorldlyContainer, MenuProvider, IGridConnectedBlockEntity, IAEPowerStorage {
+        implements WorldlyContainer, MenuProvider, IGridConnectedBlockEntity, IAEPowerStorage, MachineTime.Target {
+    private final MachineTime.State machineTime = new MachineTime.State();
+    @Override public MachineTime.State machineTime() { return machineTime; }
+    @Override public boolean acceptsMachineTime() { return false; }
     private NonNullList<ItemStack> items = NonNullList.withSize(1, ItemStack.EMPTY);
     private final Map<ResourceLocation, Integer> targets = new LinkedHashMap<>();
     private ItemStack selectionInput = ItemStack.EMPTY;
@@ -111,13 +116,15 @@ public final class AEEnchantingTableBlockEntity extends EnchantingTableBlockEnti
     public boolean hasChannel() { return mainNode.isActive(); }
     public long paidEnergy() { return Math.max(0, (long) Math.floor(paid)); }
     public long energyCost(List<Holder<Enchantment>> catalog) {
-        return working ? totalCost : EnchantingRules.cost(getItem(0), targets, catalog);
+        return working ? totalCost : Math.max(0, EnchantingRules.configuredCost(level, getItem(0), targets, catalog));
     }
     public boolean changeTarget(Holder<Enchantment> enchantment, int action, List<Holder<Enchantment>> catalog) {
         if (working || !EnchantingRules.applicable(getItem(0), enchantment)) return false;
         int existing = EnchantingRules.existingLevel(getItem(0), enchantment);
         int maximum = EnchantingRules.maxLevel(enchantment);
         ResourceLocation key = EnchantingRules.id(enchantment);
+        if (action != AEEnchantingTableMenu.DESELECT && !com.appliedmoremachines.processing.MachineProcessingRecipes
+                .forMachine(level, "enchanting").allows(key)) return false;
         int current = targets.getOrDefault(key, 0);
         if (current == 0 && (existing >= maximum || EnchantingRules.blocked(getItem(0), enchantment, targets, catalog))) return false;
         int minimum = existing + 1;
@@ -138,8 +145,8 @@ public final class AEEnchantingTableBlockEntity extends EnchantingTableBlockEnti
     public boolean confirm() {
         if (level == null || level.isClientSide || working || !hasChannel()) return false;
         List<Holder<Enchantment>> catalog = EnchantingRules.catalog(level);
-        long cost = EnchantingRules.cost(getItem(0), targets, catalog);
-        if (cost <= 0) return false;
+        long cost = EnchantingRules.configuredCost(level, getItem(0), targets, catalog);
+        if (cost < 0) return false;
         ItemStack result = EnchantingRules.result(getItem(0), targets, catalog);
         if (result.isEmpty()) return false;
         pendingInput = getItem(0).copy();
@@ -156,8 +163,7 @@ public final class AEEnchantingTableBlockEntity extends EnchantingTableBlockEnti
         List<Holder<Enchantment>> catalog = EnchantingRules.catalog(level);
         // A datapack may change limits or compatibility while this paid job is saved.
         // Pause without discarding its ledger; never apply the item hook a second time.
-        if (!EnchantingRules.validTargets(getItem(0), targets, catalog)
-                || EnchantingRules.cost(getItem(0), targets, catalog) != totalCost) return;
+        if (EnchantingRules.configuredCost(level, getItem(0), targets, catalog) < 0) return;
         double taken = energy.extractAEPower(Math.max(0, totalCost - paid), Actionable.MODULATE, PowerMultiplier.ONE);
         paid += taken;
         if (paid >= totalCost) {
@@ -173,6 +179,7 @@ public final class AEEnchantingTableBlockEntity extends EnchantingTableBlockEnti
         if (taken > 0 || !working) setChanged();
     }
     public void serverTick() {
+        if (!MachineTime.enter(this)) return;
         if (level == null || level.isClientSide || !hasChannel()) return;
         double demand = getAEMaxPower() - getAECurrentPower();
         if (demand > 0) mainNode.ifPresent(grid -> injectAEPower(grid.getEnergyService()
@@ -234,7 +241,7 @@ public final class AEEnchantingTableBlockEntity extends EnchantingTableBlockEnti
         paid = work.getDouble("Paid");
         if (!Double.isFinite(paid)) paid = 0;
         paid = Math.clamp(paid, 0, totalCost);
-        working = totalCost > 0 && !pendingResult.isEmpty() && pendingResult.getCount() == 1 && same(pendingInput, getItem(0));
+        working = work.contains("Cost") && !pendingResult.isEmpty() && pendingResult.getCount() == 1 && same(pendingInput, getItem(0));
         if (!working) { totalCost = 0; paid = 0; pendingInput = ItemStack.EMPTY; pendingResult = ItemStack.EMPTY; }
         mainNode.loadFromNBT(tag);
     }

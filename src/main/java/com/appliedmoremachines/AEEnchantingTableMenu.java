@@ -24,6 +24,7 @@ public final class AEEnchantingTableMenu extends AbstractContainerMenu {
     public static final int CONFIRM = 0, SELECT = 0, DECREASE = 1, INCREASE = 2, MINIMUM = 3, MAXIMUM = 4, DESELECT = 5;
     private static final int HEADER = 12, ACTION_BASE = 100, ACTION_COUNT = 6;
     private final Container table;
+    private final net.minecraft.world.level.Level level;
     private final List<Holder<Enchantment>> catalog;
     private final ContainerData data;
 
@@ -32,6 +33,7 @@ public final class AEEnchantingTableMenu extends AbstractContainerMenu {
         super(ModMenus.AE_ENCHANTING_TABLE.get(), id);
         checkContainerSize(table, 1);
         this.table = table;
+        level = inventory.player.level();
         catalog = EnchantingRules.catalog(inventory.player.level());
         data = table instanceof AEEnchantingTableBlockEntity entity ? new ContainerData() {
             @Override public int getCount() { return HEADER + catalog.size(); }
@@ -84,18 +86,18 @@ public final class AEEnchantingTableMenu extends AbstractContainerMenu {
         return selected;
     }
     public boolean isBlocked(Holder<Enchantment> enchantment) {
-        return EnchantingRules.blocked(input(), enchantment, selections(), catalog);
+        return !com.appliedmoremachines.processing.MachineProcessingRecipes.forMachine(level, "enchanting").allows(EnchantingRules.id(enchantment))
+                || EnchantingRules.blocked(input(), enchantment, selections(), catalog);
     }
     public boolean isWorking() { return data.get(3) != 0; }
     public boolean isWorkValid() {
-        return !isWorking() || EnchantingRules.validTargets(input(), selections(), catalog)
-                && EnchantingRules.cost(input(), selections(), catalog) == energyCost();
+        return !isWorking() || EnchantingRules.configuredCost(level, input(), selections(), catalog) >= 0;
     }
     public boolean hasChannel() { return data.get(2) != 0; }
     public long energyCost() { return value(8); }
     public long paidEnergy() { return value(4); }
     public int storedEnergy() { return (data.get(0) & 65535) | ((data.get(1) & 65535) << 16); }
-    public boolean canConfirm() { return !isWorking() && hasChannel() && energyCost() > 0 && !input().isEmpty(); }
+    public boolean canConfirm() { return !isWorking() && hasChannel() && EnchantingRules.configuredCost(level, input(), selections(), catalog) >= 0; }
     public int actionId(Holder<Enchantment> enchantment, int action) {
         int index = catalog.indexOf(enchantment);
         return index < 0 || action < SELECT || action > DESELECT ? -1 : ACTION_BASE + index * ACTION_COUNT + action;

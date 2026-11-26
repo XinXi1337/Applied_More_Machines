@@ -23,9 +23,13 @@ public record ReconstructorBatch(ResourceLocation recipe, ItemStack input, ItemS
     }
 
     public static int fit(ItemStack material, ItemStack present, ReconstructorRecipes.Match match, double energy) {
+        return fit(material, present, match, energy, MAX_PARALLEL);
+    }
+
+    public static int fit(ItemStack material, ItemStack present, ReconstructorRecipes.Match match, double energy, int limit) {
         double fee = match.energyAe();
         if (!Double.isFinite(fee) || fee < 0) return 0;
-        int count = Math.min(MAX_PARALLEL, Math.min(material.getCount(),
+        int count = Math.min(limit, Math.min(material.getCount(),
                 outputRoom(present, match.output()) / match.output().getCount()));
         while (count > 0 && fee * count > energy) count--;
         return count;

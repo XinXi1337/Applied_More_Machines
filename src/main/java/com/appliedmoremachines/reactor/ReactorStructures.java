@@ -40,8 +40,7 @@ public final class ReactorStructures {
      * the plan with the fewest conflicts, then the fewest missing blocks.
      */
     public static ReactorFormation prospective(ReactorStructure.View view, Direction facing, BlockPos controller) {
-        // Blueprint front is east (+X); preserve both fixed controller anchors.
-        int turns = switch (facing) { case SOUTH -> 1; case WEST -> 2; case NORTH -> 3; default -> 0; };
+        int turns = switch (facing) { case WEST -> 1; case NORTH -> 2; case EAST -> 3; default -> 0; };
         ReactorStructure structure = ReactorStructure.definition();
         ReactorFormation best = null;
         int bestConflicts = Integer.MAX_VALUE;

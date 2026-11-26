@@ -7,7 +7,6 @@ import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
 import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.gui.ingredient.IRecipeSlotDrawable;
-import mezz.jei.api.gui.inputs.IJeiGuiEventListener;
 import mezz.jei.api.gui.widgets.IRecipeExtrasBuilder;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
@@ -15,9 +14,11 @@ import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 /** Interactive 3D view of the complete AE factory and its aggregated block costs. */
 public final class ReactorJeiRecipeCategory implements IRecipeCategory<ReactorJeiRecipe> {
@@ -58,11 +59,15 @@ public final class ReactorJeiRecipeCategory implements IRecipeCategory<ReactorJe
                     .setSlotName("material_" + i)
                     .addItemStack(new ItemStack(material.block(), material.count()));
         }
+        var book = new ItemStack(Items.WRITABLE_BOOK);
+        book.set(DataComponents.CUSTOM_NAME, Component.literal("AE\u53cd\u5e94\u5806"));
+        builder.addSlot(RecipeIngredientRole.OUTPUT, 7, 107).setSlotName("structure_pattern_output").addItemStack(book);
     }
 
     @Override
     public void createRecipeExtras(IRecipeExtrasBuilder extras, ReactorJeiRecipe recipe, IFocusGroup focuses) {
-        List<IRecipeSlotDrawable> materialSlots = extras.getRecipeSlots().getSlots();
+        List<IRecipeSlotDrawable> materialSlots = extras.getRecipeSlots().getSlots().stream()
+                .filter(slot -> slot.getRole() == RecipeIngredientRole.INPUT).toList();
         var scroll = new ReactorMaterialScroll(materialSlots.size());
         extras.addSlottedWidget(new ReactorMaterialGridWidget(materialSlots, scroll), materialSlots);
         extras.addGuiEventListener(new ReactorMaterialScrollHandler(scroll));

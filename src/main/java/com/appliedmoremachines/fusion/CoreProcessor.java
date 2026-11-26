@@ -1,5 +1,7 @@
 package com.appliedmoremachines.fusion;
 
+import com.appliedmoremachines.processing.MachineTime;
+
 import appeng.api.config.Actionable;
 import appeng.api.config.PowerMultiplier;
 import appeng.api.config.PowerUnit;
@@ -19,7 +21,6 @@ import net.minecraft.world.item.ItemStack;
 public final class CoreProcessor {
     private ResourceLocation recipeId;
     private NonNullList<ItemStack> snapshot;
-    private List<CoreRecipe> generation;
     private List<CoreRecipe> matchedGeneration;
     private NonNullList<ItemStack> matchedInputs;
     private CoreRecipe matched;
@@ -42,8 +43,6 @@ public final class CoreProcessor {
 
     private void advance(Container inventory, CoreEnergyStorage energy, List<CoreRecipe> recipes,
             Function<CoreRecipe, CoreRecipe.Plan> prepare, int requiredTicks, Consumer<CoreRecipe.Plan> complete) {
-        if (generation != null && generation != recipes) reset();
-        generation = recipes;
         if (matchedGeneration != recipes || !same(matchedInputs, inventory)) {
             matchedGeneration = recipes;
             matchedInputs = copy(inventory);
@@ -52,13 +51,14 @@ public final class CoreProcessor {
         if (matched == null) { reset(); return; }
         double requiredAE = PowerUnit.FE.convertTo(PowerUnit.AE, matched.energyFE());
         if (!Double.isFinite(requiredAE) || requiredAE < 0) { reset(); return; }
-        if (!matched.id().equals(recipeId) || !same(snapshot, inventory) || requiredAE != costAE) {
+        if (!matched.id().equals(recipeId) || !same(snapshot, inventory)) {
             reset(); recipeId = matched.id(); snapshot = copy(inventory); costAE = requiredAE;
         }
         if (duration != requiredTicks) { duration = requiredTicks; ticks = 0; }
         CoreRecipe.Plan plan = prepare.apply(matched);
         if (plan == null) { reset(); matchedInputs = null; return; }
-        double target = ticks + 1 >= duration ? costAE : costAE * (ticks + 1) / duration;
+        int nextTick = MachineTime.advance(matched.id(), ticks, duration);
+        double target = nextTick >= duration ? costAE : costAE * nextTick / duration;
         double due = Math.max(0, target - paidAE);
         if (due > 0) {
             double taken = energy.extractAEPower(due, Actionable.MODULATE, PowerMultiplier.ONE);
@@ -66,9 +66,11 @@ public final class CoreProcessor {
             if (taken < due) return;
             paidAE = Math.max(paidAE, target);
         }
-        if (++ticks >= duration) {
+        ticks = nextTick;
+        if (ticks >= duration) {
             // Revalidated plan + exact full payment: commit once, preserving a100% frame.
             complete.accept(plan);
+            MachineTime.completed(1);
             recipeId = null; snapshot = null; paidAE = 0; costAE = 0; matchedInputs = null;
         }
     }
@@ -98,7 +100,7 @@ public final class CoreProcessor {
         return tag;
     }
     public void load(CompoundTag tag, HolderLookup.Provider registries) {
-        reset(); generation = null; matchedGeneration = null; matchedInputs = null; matched = null;
+        reset(); matchedGeneration = null; matchedInputs = null; matched = null;
         recipeId = ResourceLocation.tryParse(tag.getString("Recipe"));
         if (recipeId == null) return;
         duration = Math.clamp(tag.getInt("Duration"), 1, 160);

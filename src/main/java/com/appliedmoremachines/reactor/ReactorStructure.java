@@ -5,10 +5,11 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 
-/** Fixed block-ID pattern derived from the user schematic; never reads block-state properties. */
+/** Structure and placement states derived from the user schematic. */
 public final class ReactorStructure {
     public static final ResourceLocation CASING = id("ae2mm:ae_reactors_shell");
     public static final ResourceLocation PATTERN = id("ae2mm:ae_reactors_pattern");
@@ -16,7 +17,10 @@ public final class ReactorStructure {
     private final List<Cell> cells;
     private final List<BlockPos> controllers;
     private final List<BlockPos> casings;
-    private static final java.util.Map<BlockPos, java.util.Map<String,String>> STATES = new java.util.HashMap<>();
+    private final List<BlockPos> patterns;
+    private final Map<BlockPos, Map<String, String>> states;
+    private final BlockPos size;
+    private final java.util.Set<ResourceLocation> blockTypes;
 
     public interface View {
         boolean loaded(BlockPos pos);
@@ -25,12 +29,16 @@ public final class ReactorStructure {
 
     public record Cell(BlockPos offset, ResourceLocation block) {}
 
-    private ReactorStructure(List<Cell> cells) {
+    private ReactorStructure(List<Cell> cells, Map<BlockPos, Map<String, String>> states, BlockPos size) {
         this.cells = List.copyOf(cells);
+        blockTypes = cells.stream().map(Cell::block).collect(java.util.stream.Collectors.toUnmodifiableSet());
+        this.states = Map.copyOf(states);
+        this.size = size;
         controllers = cells.stream().filter(cell -> cell.block().equals(CONTROLLER)).map(Cell::offset).toList();
         casings = cells.stream().filter(cell -> cell.block().equals(CASING)).map(Cell::offset).toList();
-        if (cells.size() != 1008 || controllers.size() != 2 || casings.size() != 164) {
-            throw new IllegalStateException("Invalid AE factory structure definition");
+        patterns = cells.stream().filter(cell -> cell.block().equals(PATTERN)).map(Cell::offset).toList();
+        if (controllers.size() != 2 || casings.isEmpty() || patterns.size() != 2) {
+            throw new IllegalStateException("Invalid AE reactor structure definition");
         }
     }
 
@@ -43,8 +51,17 @@ public final class ReactorStructure {
     }
 
     public List<Cell> cells() { return cells; }
+    public java.util.Set<ResourceLocation> blockTypes() { return blockTypes; }
+    public BlockPos size() { return size; }
     public List<BlockPos> controllerOffsets() { return controllers; }
     public List<BlockPos> casingOffsets() { return casings; }
+    public List<BlockPos> patternOffsets() { return patterns; }
+
+    public static int itemCount(net.minecraft.world.level.block.state.BlockState state) {
+        return state.hasProperty(net.minecraft.world.level.block.SlabBlock.TYPE)
+                && state.getValue(net.minecraft.world.level.block.SlabBlock.TYPE)
+                == net.minecraft.world.level.block.state.properties.SlabType.DOUBLE ? 2 : 1;
+    }
 
     public boolean matches(View view, ReactorFormation formation) {
         for (Cell cell : cells) {
@@ -75,7 +92,7 @@ public final class ReactorStructure {
 
     public net.minecraft.world.level.block.state.BlockState state(Cell cell, int turns) {
         var state = net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(cell.block()).defaultBlockState();
-        for (var entry : STATES.getOrDefault(cell.offset(), java.util.Map.of()).entrySet()) {
+        for (var entry : states.getOrDefault(cell.offset(), Map.of()).entrySet()) {
             var property = state.getBlock().getStateDefinition().getProperty(entry.getKey());
             if (property != null) state = property(state, property, entry.getValue());
         }
@@ -100,13 +117,14 @@ public final class ReactorStructure {
             var size = root.getAsJsonArray("size");
             int sx = size.get(0).getAsInt(), sy = size.get(1).getAsInt(), sz = size.get(2).getAsInt();
             var layers = root.getAsJsonArray("layers");
-            if (sx != 12 || sy != 11 || sz != 12 || layers.size() != sy) throw new IllegalStateException("Invalid factory dimensions");
+            if (sx <= 0 || sy <= 0 || sz <= 0 || layers.size() != sy) throw new IllegalStateException("Invalid reactor dimensions");
             var palette = root.getAsJsonObject("palette");
+            var states = new java.util.HashMap<BlockPos, Map<String, String>>();
             root.getAsJsonObject("states").entrySet().forEach(entry -> {
                 String[] coordinates = entry.getKey().split(",");
                 var properties = new java.util.HashMap<String,String>();
                 entry.getValue().getAsJsonObject().entrySet().forEach(p -> properties.put(p.getKey(), p.getValue().getAsString()));
-                STATES.put(new BlockPos(Integer.parseInt(coordinates[0]),Integer.parseInt(coordinates[1]),Integer.parseInt(coordinates[2])), properties);
+                states.put(new BlockPos(Integer.parseInt(coordinates[0]),Integer.parseInt(coordinates[1]),Integer.parseInt(coordinates[2])), Map.copyOf(properties));
             });
             var cells = new ArrayList<Cell>();
             for (int y = 0; y < sy; y++) {
@@ -122,7 +140,7 @@ public final class ReactorStructure {
                     }
                 }
             }
-            return new ReactorStructure(cells);
+            return new ReactorStructure(cells, states, new BlockPos(sx, sy, sz));
         } catch (Exception error) {
             throw new IllegalStateException("Cannot load AE factory structure", error);
         }

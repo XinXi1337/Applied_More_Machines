@@ -1,6 +1,10 @@
 package com.appliedmoremachines.dissolution;
 
 import java.util.*;
+import appeng.api.stacks.AEFluidKey;
+import appeng.api.stacks.AEItemKey;
+import com.appliedmoremachines.processing.MachineProcessingRecipe;
+import com.appliedmoremachines.processing.MachineProcessingRecipes;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.*;
@@ -18,7 +22,10 @@ public final class DissolutionRecipes {
 
     /** A null fluid means no fluid is required (precision crafting). */
     public record Entry(ResourceLocation id, List<Ingredient> inputs, SizedFluidIngredient fluid,
-                        ItemStack output, FluidStack outputFluid) {
+                        ItemStack output, FluidStack outputFluid, double energy) {
+        public Entry(ResourceLocation id, List<Ingredient> inputs, SizedFluidIngredient fluid, ItemStack output, FluidStack outputFluid) {
+            this(id, inputs, fluid, output, outputFluid, DissolutionProcessor.COST);
+        }
         public Entry {
             inputs = List.copyOf(inputs); output = output.copy(); outputFluid = outputFluid.copy();
         }
@@ -43,6 +50,7 @@ public final class DissolutionRecipes {
         public CompoundTag definition(HolderLookup.Provider lookup) {
             CompoundTag tag = new CompoundTag();
             tag.putString("Id", id.toString());
+            if (energy != DissolutionProcessor.COST) tag.putDouble("Energy", energy);
             ListTag ingredients = new ListTag();
             for (Ingredient ingredient : inputs) {
                 ListTag choices = new ListTag();
@@ -64,7 +72,7 @@ public final class DissolutionRecipes {
             return tag;
         }
     }
-    private record Cache(RecipeManager manager, List<Entry> entries) {}
+    private record Cache(RecipeManager manager, Object loaded, List<Entry> entries) {}
     private static final Map<Level, Cache> CACHE = Collections.synchronizedMap(new WeakHashMap<>());
     private static final String IFEU = "net.yxiao233.ifeu.common.recipe.";
     private static final ResourceLocation AIR = ResourceLocation.parse("ifeu:air");
@@ -72,10 +80,28 @@ public final class DissolutionRecipes {
     public static List<Entry> all(Level level) {
         if (level == null) return List.of();
         Cache cache = CACHE.get(level);
-        if (cache != null && cache.manager == level.getRecipeManager()) return cache.entries;
-        List<Entry> entries = decode(level.getRecipeManager().getRecipes());
-        CACHE.put(level, new Cache(level.getRecipeManager(), entries));
-        return entries;
+        var manager = level.getRecipeManager();
+        var loaded = manager.getRecipes();
+        if (cache != null && cache.manager == manager && cache.loaded == loaded) return cache.entries;
+        var rules = MachineProcessingRecipes.forMachine(level, "dissolution");
+        List<Entry> entries = new ArrayList<>();
+        for (var holder : rules.additions()) {
+            var rule = holder.value();
+            var input = fluid(rule.inputs());
+            var item = rule.outputs().stream().filter(s -> s.what() instanceof AEItemKey).findFirst()
+                    .map(MachineProcessingRecipe::item).orElse(ItemStack.EMPTY);
+            entries.add(new Entry(holder.id(), rule.itemInputs(), input.isEmpty() ? null : fluid(input), item, fluid(rule.outputs()),
+                    rule.energy() < 0 ? DissolutionProcessor.COST : rule.energy()));
+        }
+        for (var entry : decode(loaded)) if (rules.allows(entry.id())) entries.add(new Entry(entry.id(), entry.inputs(), entry.fluid(),
+                entry.output(), entry.outputFluid(), rules.energy(entry.id(), entry.energy())));
+        var result = List.copyOf(entries);
+        CACHE.put(level, new Cache(manager, loaded, result));
+        return result;
+    }
+    private static FluidStack fluid(List<appeng.api.stacks.GenericStack> stacks) {
+        return stacks.stream().filter(s -> s.what() instanceof AEFluidKey).findFirst()
+                .map(s -> ((AEFluidKey)s.what()).toStack((int)s.amount())).orElse(FluidStack.EMPTY);
     }
     public static List<Entry> decode(Collection<? extends RecipeHolder<?>> recipes) {
         List<Entry> entries = new ArrayList<>();

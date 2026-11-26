@@ -72,10 +72,10 @@ public final class MekanismFactoryRecipes {
                 return new FactoryRecipes.Match(holder.id().toString(), inputs, outputs, Map.of(), recipe.energy());
         }
         var supplemental = catalog.allows(SODIUM_HEATING) ? sodiumHeating(inputs, outputs) : null;
-        if (supplemental != null) return supplemental;
+        if (supplemental != null) return priced(catalog, supplemental, SODIUM_HEATING);
         if (FactoryRecipes.chemicalsAvailable()) for (var recipe : reactorRecipes(machines)) {
             if (catalog.allows(recipe.id()) && inputs.equals(amounts(recipe.inputs().toArray())) && outputs.equals(amounts(recipe.outputs().toArray()))) {
-                return new FactoryRecipes.Match(recipe.id().toString(), inputs, outputs, Map.of(), recipe.energyAE());
+                return new FactoryRecipes.Match(recipe.id().toString(), inputs, outputs, Map.of(), catalog.energy(recipe.id(), recipe.energyAE()));
             }
         }
         for (var type : recipeTypes(machines)) for (var holder : type.getRecipeType().getRecipes(level)) {
@@ -83,7 +83,7 @@ public final class MekanismFactoryRecipes {
             if (recipe.isIncomplete() || !catalog.allows(holder.id())) continue;
             String id = holder.id().toString();
             FactoryRecipes.Match result = nativeMatch(id, recipe, inputs, outputs);
-            if (result != null && catalog.allows(ResourceLocation.parse(result.recipe()))) return result;
+            if (result != null && catalog.allows(ResourceLocation.parse(result.recipe()))) return priced(catalog, result, holder.id());
         }
         if (machines.stream().map(FactoryMachineTiers::baseMachine)
                 .anyMatch(ResourceLocation.parse("mekanism:nutritional_liquifier")::equals)) {
@@ -94,11 +94,17 @@ public final class MekanismFactoryRecipes {
                 var recipe = TileEntityNutritionalLiquifier.getRecipe(item.toStack(1));
                 if (recipe != null) {
                     var result = nativeMatch(id.toString(), recipe, inputs, outputs);
-                    if (result != null) return result;
+                    if (result != null) return priced(catalog, result, id);
                 }
             }
         }
         return null;
+    }
+
+    private static FactoryRecipes.Match priced(MachineProcessingRecipes.Catalog catalog, FactoryRecipes.Match match, ResourceLocation source) {
+        double fee = catalog.energy(ResourceLocation.parse(match.recipe()), catalog.energy(source, match.nativeEnergyAE()));
+        return fee == match.nativeEnergyAE() ? match : new FactoryRecipes.Match(match.recipe(), match.inputs(),
+                match.outputs(), match.remainders(), fee);
     }
 
     public static ResourceLocation nutritionalId(ResourceLocation item) {

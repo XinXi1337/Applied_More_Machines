@@ -1,5 +1,7 @@
 package com.appliedmoremachines;
 
+import com.appliedmoremachines.processing.MachineTime;
+
 import appeng.api.config.AccessRestriction;
 import appeng.api.config.Actionable;
 import appeng.api.config.PowerMultiplier;
@@ -45,7 +47,9 @@ import com.appliedmoremachines.automation.BulkItemExport;
 import static com.appliedmoremachines.world.WorldInteractionItems.*;
 
 public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
-        implements IGridConnectedBlockEntity, IAEPowerStorage, WorldlyContainer {
+        implements IGridConnectedBlockEntity, IAEPowerStorage, WorldlyContainer, MachineTime.Target {
+    private final MachineTime.State machineTime = new MachineTime.State();
+    @Override public MachineTime.State machineTime() { return machineTime; }
     private static final int FLUX_EFFECT_COOLDOWN_TICKS = 80;
     private NonNullList<ItemStack> items = NonNullList.withSize(SIZE, ItemStack.EMPTY);
     private java.util.List<ItemStack> pending = new java.util.ArrayList<>(), reserved = new java.util.ArrayList<>();
@@ -236,6 +240,7 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
     }
 
     public void serverTick() {
+        if (!MachineTime.enter(this)) return;
         if (level == null || level.isClientSide || isRemoved()) return;
         boolean online = mainNode.isActive();
         if (online && getAECurrentPower() < getAEMaxPower()) mainNode.ifPresent(grid ->
@@ -255,7 +260,7 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
             if(kind!=null){
                 if(!fits(pendingProducts()) || !canFinishFire()) blocked=true;
                 else {
-                    running=true; if(ticks<duration)ticks++;
+                    running=true; if(ticks<duration)ticks=MachineTime.advance(ticks,duration);
                     if (ticks >= duration) {
                         deliver();
                         running = false;

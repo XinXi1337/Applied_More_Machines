@@ -2,6 +2,8 @@ package com.appliedmoremachines.reconstructor;
 
 import appeng.api.config.PowerUnit;
 import appeng.api.stacks.AEItemKey;
+import com.appliedmoremachines.processing.MachineProcessingRecipe;
+import com.appliedmoremachines.processing.MachineProcessingRecipes;
 import de.ellpeck.actuallyadditions.mod.AASounds;
 import de.ellpeck.actuallyadditions.mod.crafting.ActuallyRecipes;
 import de.ellpeck.actuallyadditions.mod.crafting.LaserRecipe;
@@ -38,15 +40,24 @@ public final class ReconstructorRecipes {
     }
 
     private static Match find(Level level, ItemStack stack, List<RecipeHolder<LaserRecipe>> recipes) {
+        var rules = MachineProcessingRecipes.forMachine(level, "reconstructor");
+        for (var holder : rules.additions()) {
+            var data = holder.value();
+            if (data.inputs().getFirst().what().equals(AEItemKey.of(stack)))
+                return new Match(holder.id(), data.getResultItem(level.registryAccess()), fee(data.energy() < 0 ? 4000 : data.energy()));
+        }
         for (var holder : recipes) {
+            if (!rules.allows(holder.id())) continue;
             var recipe = holder.value();
             if (!recipe.matches(stack)) continue;
             var result = recipe.assemble(new SingleRecipeInput(stack.copyWithCount(1)), level.registryAccess());
             if (result.isEmpty() || recipe.getEnergy() < 0) continue;
-            return new Match(holder.id(), result, recipe.getEnergy());
+            return new Match(holder.id(), result, (int) Math.min(Integer.MAX_VALUE, rules.fe(holder.id(), recipe.getEnergy())));
         }
         return null;
     }
+
+    private static int fee(double ae) { return (int) Math.min(Integer.MAX_VALUE, MachineProcessingRecipes.fe(ae)); }
 
     public static List<Display> forJei(Level level) {
         if (level == null) return List.of();
@@ -71,6 +82,12 @@ public final class ReconstructorRecipes {
             }
         }
         var displays = new ArrayList<Display>();
+        for (var holder : MachineProcessingRecipes.forMachine(level, "reconstructor").additions()) {
+            var sample = MachineProcessingRecipe.item(holder.value().inputs().getFirst());
+            var match = find(level, sample, recipes);
+            if (match != null && holder.id().equals(match.id())) displays.add(new Display(holder.id(), match, List.of(sample)));
+            groups.remove(holder.id());
+        }
         groups.forEach((id, variants) -> {
             for (int i = 0; i < variants.size(); i++) {
                 var variant = variants.get(i);

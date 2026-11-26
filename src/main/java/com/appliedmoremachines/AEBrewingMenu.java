@@ -26,7 +26,7 @@ public final class AEBrewingMenu extends AbstractContainerMenu {
         data = machine instanceof AEBrewingBlockEntity be ? be.getSettings() : new SimpleContainerData(DATA_COUNT);
         checkContainerSize(machine, 9); checkContainerDataCount(data, DATA_COUNT); addDataSlots(data);
         for (int i = 0; i < 4; i++) addSlot(new PageSlot(machine, i, INPUT_POSITIONS[i][0], INPUT_POSITIONS[i][1]) {
-            @Override public boolean mayPlace(ItemStack stack) { return !configurationOpen && BrewingRecipes.accepts(inventory.player.level().potionBrewing(), getContainerSlot(), stack); }
+            @Override public boolean mayPlace(ItemStack stack) { return !configurationOpen && BrewingRecipes.accepts(inventory.player.level(), getContainerSlot(), stack); }
             @Override public int getMaxStackSize() { return 1; }
             @Override public int getMaxStackSize(ItemStack stack) { return 1; }
         });

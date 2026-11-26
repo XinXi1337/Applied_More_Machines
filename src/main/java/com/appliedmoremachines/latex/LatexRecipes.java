@@ -1,6 +1,8 @@
 package com.appliedmoremachines.latex;
 
 import java.util.*;
+import com.appliedmoremachines.processing.MachineProcessingRecipe;
+import com.appliedmoremachines.processing.MachineProcessingRecipes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.ItemTags;
@@ -13,23 +15,39 @@ import net.neoforged.neoforge.fluids.FluidStack;
 /** Reflection stays confined here; Industrial Foregoing is optional and its loaded recipe manager is authoritative. */
 public final class LatexRecipes {
     public static final ResourceLocation LATEX = ResourceLocation.parse("industrialforegoing:latex");
-    public record Extraction(ResourceLocation id, Ingredient input, int amount, boolean fallback) {
+    public static final ResourceLocation RUBBER = ResourceLocation.parse("ae2mm:latex/rubber");
+    public record Extraction(ResourceLocation id, Ingredient input, int amount, boolean fallback, double energy) {
+        public Extraction(ResourceLocation id, Ingredient input, int amount, boolean fallback) {
+            this(id, input, amount, fallback, LatexProcessor.COST);
+        }
         public boolean matches(ItemStack stack) { return stack.is(ItemTags.LOGS) && input.test(stack); }
     }
-    public record Rubber(int latex, int water, ItemStack result) {
+    public record Rubber(ResourceLocation id, int latex, int water, ItemStack result, double energy) {
+        public Rubber(int latex, int water, ItemStack result) { this(RUBBER, latex, water, result, LatexProcessor.COST); }
         public Rubber { result = result.copy(); }
     }
-    private record Cache(RecipeManager manager, List<Extraction> recipes) {}
+    private record Cache(RecipeManager manager, Object loaded, List<Extraction> recipes) {}
     private static final Map<Level, Cache> CACHE = Collections.synchronizedMap(new WeakHashMap<>());
     private static java.lang.reflect.Field rubberLatex, rubberWater;
     public static void invalidate() { CACHE.clear(); }
     public static List<Extraction> all(Level level) {
         if (level == null || !ModList.get().isLoaded("industrialforegoing")) return List.of();
         Cache cache = CACHE.get(level);
-        if (cache != null && cache.manager == level.getRecipeManager()) return cache.recipes;
-        List<Extraction> recipes = decode(level.getRecipeManager().getRecipes());
-        CACHE.put(level, new Cache(level.getRecipeManager(), recipes));
-        return recipes;
+        var manager = level.getRecipeManager();
+        var loaded = manager.getRecipes();
+        if (cache != null && cache.manager == manager && cache.loaded == loaded) return cache.recipes;
+        var rules = MachineProcessingRecipes.forMachine(level, "latex");
+        List<Extraction> recipes = new ArrayList<>();
+        for (var holder : rules.additions()) {
+            var rule = holder.value();
+            if (rule.operation().isEmpty()) recipes.add(new Extraction(holder.id(), MachineProcessingRecipe.ingredient(rule.inputs().getFirst()),
+                    (int)rule.outputs().getFirst().amount(), false, rule.energy() < 0 ? LatexProcessor.COST : rule.energy()));
+        }
+        for (var recipe : decode(loaded)) if (rules.allows(recipe.id())) recipes.add(new Extraction(recipe.id(), recipe.input(),
+                recipe.amount(), recipe.fallback(), rules.energy(recipe.id(), recipe.energy())));
+        var result = List.copyOf(recipes);
+        CACHE.put(level, new Cache(manager, loaded, result));
+        return result;
     }
     public static List<Extraction> decode(Collection<? extends RecipeHolder<?>> loaded) {
         List<Extraction> result = new ArrayList<>();
@@ -64,6 +82,20 @@ public final class LatexRecipes {
             int l = rubberLatex.getInt(null), w = rubberWater.getInt(null);
             return l > 0 && w > 0 && item.isPresent() ? new Rubber(l, w, new ItemStack(item.get())) : null;
         } catch (ReflectiveOperationException | LinkageError ignored) { return null; }
+    }
+    public static Rubber rubber(Level level) {
+        var rules = MachineProcessingRecipes.forMachine(level, "latex");
+        for (var holder : rules.additions()) {
+            var rule = holder.value();
+            if (!rule.operation().equals("rubber")) continue;
+            int latex = (int)rule.inputs().stream().filter(s -> s.what().getId().equals(LATEX)).findFirst().orElseThrow().amount();
+            int water = (int)rule.inputs().stream().filter(s -> !s.what().getId().equals(LATEX)).findFirst().orElseThrow().amount();
+            return new Rubber(holder.id(), latex, water, MachineProcessingRecipe.item(rule.outputs().getFirst()),
+                    rule.energy() < 0 ? LatexProcessor.COST : rule.energy());
+        }
+        var nativeRubber = rules.allows(RUBBER) ? rubber() : null;
+        return nativeRubber == null ? null : new Rubber(RUBBER, nativeRubber.latex(), nativeRubber.water(), nativeRubber.result(),
+                rules.energy(RUBBER, nativeRubber.energy()));
     }
     private LatexRecipes() {}
 }

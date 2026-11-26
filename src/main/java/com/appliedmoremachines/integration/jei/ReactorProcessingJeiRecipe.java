@@ -4,7 +4,10 @@ import java.util.List;
 import net.minecraft.resources.ResourceLocation;
 
 /** Display snapshots; alternatives share a cell, while simultaneous products occupy separate cells. */
-public record ReactorProcessingJeiRecipe(ResourceLocation id, List<Cell> inputs, List<Cell> outputs) {
+public record ReactorProcessingJeiRecipe(ResourceLocation id, List<Cell> inputs, List<Cell> outputs, double energy) {
+    public ReactorProcessingJeiRecipe(ResourceLocation id, List<Cell> inputs, List<Cell> outputs) {
+        this(id, inputs, outputs, com.appliedmoremachines.factory.FactoryEnergy.ROUND_COST);
+    }
     public record Cell(List<?> alternatives) {
         public Cell { alternatives = List.copyOf(alternatives); }
     }

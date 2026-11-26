@@ -1,5 +1,7 @@
 package com.appliedmoremachines;
 
+import com.appliedmoremachines.processing.MachineTime;
+
 import com.appliedmoremachines.production.*;
 
 import appeng.api.config.AccessRestriction;
@@ -37,7 +39,9 @@ import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.items.IItemHandler;
 import com.appliedmoremachines.automation.BulkItemExport;
 
-public final class AEFishBlockEntity extends BaseContainerBlockEntity implements IGridConnectedBlockEntity, IAEPowerStorage, WorldlyContainer, MultiplicationHost {
+public final class AEFishBlockEntity extends BaseContainerBlockEntity implements IGridConnectedBlockEntity, IAEPowerStorage, WorldlyContainer, MultiplicationHost, MachineTime.Target {
+    private final MachineTime.State machineTime = new MachineTime.State();
+    @Override public MachineTime.State machineTime() { return machineTime; }
     private final MultiplicationUpgrade multiplicationUpgrade = new MultiplicationUpgrade(this);
     @Override public MultiplicationUpgrade multiplicationUpgrade() { return multiplicationUpgrade; }
 
@@ -126,6 +130,7 @@ public final class AEFishBlockEntity extends BaseContainerBlockEntity implements
     @Override public void onChunkUnloaded() { mainNode.destroy(); super.onChunkUnloaded(); }
 
     public void serverTick() {
+        if (!MachineTime.enter(this)) return;
         if (!multiplicationUpgrade.tick()) return;
         if (!(level instanceof ServerLevel server)) return;
         if (mainNode.isActive()) {
@@ -140,7 +145,7 @@ public final class AEFishBlockEntity extends BaseContainerBlockEntity implements
         }
         int selection = mode | (blockUnstackable ? FishingLoot.BLOCK_UNSTACKABLE : 0);
         processing.tick(this, energy, mainNode.isActive(), acceptsRod(getItem(ROD_SLOT)), speed, overload, selection,
-                selected -> FishingLoot.roll(server, worldPosition, selected), this::setChanged);
+                selected -> FishingLoot.roll(server, worldPosition, selected), this::setChanged, level);
         if (autoExport && outputSides != 0) {
             var front = getBlockState().getValue(AEFishBlock.FACING);
             for (var side : InfusionOutputSide.values()) {

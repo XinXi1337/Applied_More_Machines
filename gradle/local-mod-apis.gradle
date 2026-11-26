@@ -9,6 +9,7 @@ import java.util.zip.ZipFile
 // Compile APIs are pinned independently of the user-managed runtime modpack.
 // Only .class files are read out of existing JARs; no JAR is created or changed.
 ext.localModApiSpecs = [
+    [id: 'jdte', label: 'JDT Extras', directory: 'run/mods', pattern: '*jdte-*.jar', marker: 'com/jdte/common/blockentities/UltimateTimeWandTargetRuntime.class'],
     [id: 'aa', label: 'Actually Additions', directory: 'run/mods', pattern: '*actuallyadditions-*.jar', marker: 'de/ellpeck/actuallyadditions/mod/crafting/LaserRecipe.class'],
     [id: 'powah', label: 'Powah', directory: 'run/mods', pattern: '*Powah-*.jar', marker: 'owmii/powah/Powah.class'],
     [id: 'ma', label: 'Mystical Agriculture', directory: '.dependency-cache/compile-only', pattern: '*mysticalagriculture-*.jar', marker: 'com/blakebr0/mysticalagriculture/MysticalAgriculture.class'],

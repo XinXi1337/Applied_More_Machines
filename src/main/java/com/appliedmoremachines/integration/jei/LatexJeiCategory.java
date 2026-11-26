@@ -86,7 +86,7 @@ public final class LatexJeiCategory implements IRecipeCategory<LatexJeiRecipe> {
         var font = Minecraft.getInstance().font;
         graphics.drawString(font, text(recipe.extraction() ? "extraction" : "rubber"), 8, 12, 0xff413f54, false);
         graphics.drawString(font, text("time", recipe.ticks() / 20), 76, 90, 0xff413f54, false);
-        graphics.drawString(font, text("energy", NumberFormat.getIntegerInstance(Locale.ROOT).format(LatexProcessor.COST)),
+        graphics.drawString(font, text("energy", NumberFormat.getNumberInstance(Locale.ROOT).format(recipe.energy())),
                 76, 103, 0xff413f54, false);
     }
 

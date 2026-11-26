@@ -26,7 +26,7 @@ public record ReactorJeiRecipe(List<Material> materials, List<Cell> cells) {
             Block block = BuiltInRegistries.BLOCK.getOptional(cell.block()).orElseThrow(
                     () -> new IllegalStateException("Missing factory preview block: " + cell.block()));
             BlockState state = ReactorStructure.definition().state(cell, 0);
-            counts.merge(cell.block(), 1, Integer::sum);
+            counts.merge(cell.block(), ReactorStructure.itemCount(state), Integer::sum);
             cells.add(new Cell(cell.offset(), state));
         }
         List<Material> materials = counts.entrySet().stream()

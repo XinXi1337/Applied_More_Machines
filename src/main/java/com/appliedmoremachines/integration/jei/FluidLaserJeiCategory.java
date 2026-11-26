@@ -66,7 +66,7 @@ public final class FluidLaserJeiCategory implements IRecipeCategory<FluidLaserRe
         equipment(builder, FluidLaserSlots.LENS + lane);
         equipment(builder, FluidLaserSlots.DRILL + lane);
         builder.addSlot(RecipeIngredientRole.OUTPUT, 117 + 18 * lane, 82).setSlotName("fluid_" + lane)
-                .addIngredients(NeoForgeTypes.FLUID_STACK, List.of(recipe.fluid().copyWithAmount(FluidLaserProcessor.amount(1, 1))))
+                .addIngredients(NeoForgeTypes.FLUID_STACK, List.of(recipe.fluid().copyWithAmount(recipe.fluid().getAmount() + 5)))
                 .setFluidRenderer(FluidLaserProcessor.CAPACITY, false, 14, 44).setOverlay(GRADUATIONS, 0, 0);
     }
     private static void equipment(IRecipeLayoutBuilder builder, int slot) {
@@ -91,7 +91,7 @@ public final class FluidLaserJeiCategory implements IRecipeCategory<FluidLaserRe
             tooltip.add(Component.translatable("gui.ae2mm.fluid_laser.jei.preview"));
             tooltip.add(Component.translatable("gui.ae2mm.latex.jei.time", BASE_TICKS / 20));
             tooltip.add(Component.translatable("gui.ae2mm.latex.jei.energy",
-                    NumberFormat.getIntegerInstance(Locale.ROOT).format(FluidLaserProcessor.COST)));
+                    NumberFormat.getNumberInstance(Locale.ROOT).format(recipe.energy())));
         }
     }
 }

@@ -1,5 +1,7 @@
 package com.appliedmoremachines;
 
+import com.appliedmoremachines.processing.MachineTime;
+
 import com.appliedmoremachines.automation.BulkItemExport;
 
 import com.appliedmoremachines.production.*;
@@ -31,7 +33,9 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.*;
 
 public final class AEBrewingBlockEntity extends BaseContainerBlockEntity
-        implements IGridConnectedBlockEntity, IAEPowerStorage, WorldlyContainer, MultiplicationHost {
+        implements IGridConnectedBlockEntity, IAEPowerStorage, WorldlyContainer, MultiplicationHost, MachineTime.Target {
+    private final MachineTime.State machineTime = new MachineTime.State();
+    @Override public MachineTime.State machineTime() { return machineTime; }
     private final MultiplicationUpgrade multiplicationUpgrade = new MultiplicationUpgrade(this);
     @Override public MultiplicationUpgrade multiplicationUpgrade() { return multiplicationUpgrade; }
 
@@ -67,7 +71,7 @@ public final class AEBrewingBlockEntity extends BaseContainerBlockEntity
     public ContainerData getSettings() { return settings; }
     @Override public boolean canPlaceItem(int slot, ItemStack stack) {
         return slot >= UPGRADE_START ? BrewingUpgrades.accepts(this, slot, stack)
-                : level != null && BrewingRecipes.accepts(level.potionBrewing(), slot, stack);
+                : level != null && BrewingRecipes.accepts(level, slot, stack);
     }
     // Callers plan bounded insertions; preserve saved/legacy stacks rather than silently deleting excess items.
     @Override public void setItem(int slot, ItemStack stack) { items.set(slot, stack); setChanged(); }
@@ -144,11 +148,12 @@ public final class AEBrewingBlockEntity extends BaseContainerBlockEntity
         return accepted[0];
     }
     public void serverTick() {
+        if (!MachineTime.enter(this)) return;
         if (!multiplicationUpgrade.tick()) return;
         if (level == null || level.isClientSide) return;
         if (mainNode.isActive() && getAECurrentPower() < getAEMaxPower()) mainNode.ifPresent(grid ->
                 DissolutionCharging.charge(energy, FactoryEnergy.source(grid, IActionSource.ofMachine(this))));
-        processing.tick(this, energy, level.potionBrewing(), mainNode.isActive(), BrewingUpgrades.duration(this), this::insertReturn);
+        processing.tick(this, energy, level.potionBrewing(), level, mainNode.isActive(), BrewingUpgrades.duration(this), this::insertReturn);
         if (level.getGameTime() % 4 == 0) pushAdjacent();
     }
     @Override public IManagedGridNode getMainNode() { return mainNode; }

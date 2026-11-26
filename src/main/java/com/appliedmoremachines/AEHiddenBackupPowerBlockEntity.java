@@ -1,5 +1,7 @@
 package com.appliedmoremachines;
 
+import com.appliedmoremachines.processing.MachineTime;
+
 import appeng.api.config.*;
 import appeng.api.ids.AEComponents;
 import appeng.api.networking.*;
@@ -26,7 +28,10 @@ import net.neoforged.neoforge.energy.IEnergyStorage;
 
 /** One hidden FE disk and a 64M AE reservoir, with channel-controlled six-face power export. */
 public final class AEHiddenBackupPowerBlockEntity extends BaseContainerBlockEntity
-        implements IGridConnectedBlockEntity, IAEPowerStorage, WorldlyContainer, IStorageProvider {
+        implements IGridConnectedBlockEntity, IAEPowerStorage, WorldlyContainer, IStorageProvider, MachineTime.Target {
+    private final MachineTime.State machineTime = new MachineTime.State();
+    @Override public MachineTime.State machineTime() { return machineTime; }
+    @Override public boolean acceptsMachineTime() { return false; }
     public static final int FE_PER_FACE = 1_000_000;
     private NonNullList<ItemStack> items = NonNullList.withSize(1, ItemStack.EMPTY);
     private final HiddenPowerEnergy energy = new HiddenPowerEnergy(this::energyChanged);
@@ -124,6 +129,7 @@ public final class AEHiddenBackupPowerBlockEntity extends BaseContainerBlockEnti
     }
 
     public void serverTick() {
+        if (!MachineTime.enter(this)) return;
         if (level == null || level.isClientSide) return;
         if (storageRefresh) { storageRefresh = false; IStorageProvider.requestUpdate(mainNode); }
         if (energyRefresh) {

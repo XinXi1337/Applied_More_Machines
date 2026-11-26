@@ -12,6 +12,8 @@ import appeng.helpers.patternprovider.PatternContainer;
 import appeng.me.helpers.BlockEntityNodeListener;
 import appeng.me.helpers.IGridConnectedBlockEntity;
 import java.util.List;
+import java.util.Set;
+import com.appliedmoremachines.reactor.ReactorFormation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
@@ -30,6 +32,27 @@ public final class ReactorPatternBlockEntity extends BaseContainerBlockEntity
     public static final int SLOT_COUNT = 36;
 
     private NonNullList<ItemStack> items = NonNullList.withSize(SLOT_COUNT, ItemStack.EMPTY);
+    private ReactorFormation validationFormation;
+    private Set<AEItemKey> illegalPatterns = Set.of();
+
+    public void updateIllegalPatterns(ReactorFormation formation, Set<AEItemKey> patterns) {
+        validationFormation = formation;
+        illegalPatterns = patterns;
+    }
+
+    public long illegalPatternSlots() {
+        if (validationFormation == null || illegalPatterns.isEmpty() || level == null || !mainNode.isActive()) return 0;
+        boolean formed = com.appliedmoremachines.reactor.ReactorStructure.definition().controllerOffsets().stream()
+                .map(validationFormation::position).filter(level::hasChunkAt).map(level::getBlockEntity)
+                .anyMatch(be -> be instanceof ReactorControllerBlockEntity controller
+                        && validationFormation.equals(controller.formation()));
+        if (!formed) return 0;
+        long mask = 0;
+        for (int slot = 0; slot < SLOT_COUNT; slot++) {
+            if (!getItem(slot).isEmpty() && illegalPatterns.contains(AEItemKey.of(getItem(slot)))) mask |= 1L << slot;
+        }
+        return mask;
+    }
 
     private final IManagedGridNode mainNode = GridHelper.createManagedNode(this, BlockEntityNodeListener.INSTANCE)
             .setInWorldNode(true).setFlags(GridFlags.REQUIRE_CHANNEL).setTagName("MainNode").setIdlePowerUsage(0)

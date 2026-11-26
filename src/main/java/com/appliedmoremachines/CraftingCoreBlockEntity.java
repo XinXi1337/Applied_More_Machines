@@ -1,5 +1,7 @@
 package com.appliedmoremachines;
 
+import com.appliedmoremachines.processing.MachineTime;
+
 import com.appliedmoremachines.production.*;
 
 import net.minecraft.core.BlockPos;
@@ -33,7 +35,9 @@ import com.appliedmoremachines.automation.BulkItemExport;
 
 /** Fusion inventory with equipment-gated inputs and an in-place catalyst/product slot. */
 public final class CraftingCoreBlockEntity extends BaseContainerBlockEntity
-        implements IGridConnectedBlockEntity, IAEPowerStorage, MultiplicationHost {
+        implements IGridConnectedBlockEntity, IAEPowerStorage, MultiplicationHost, MachineTime.Target {
+    private final MachineTime.State machineTime = new MachineTime.State();
+    @Override public MachineTime.State machineTime() { return machineTime; }
     private final MultiplicationUpgrade multiplicationUpgrade = new MultiplicationUpgrade(this);
     @Override public MultiplicationUpgrade multiplicationUpgrade() { return multiplicationUpgrade; }
 
@@ -164,6 +168,7 @@ public final class CraftingCoreBlockEntity extends BaseContainerBlockEntity
     @Override public void onChunkUnloaded() { mainNode.destroy(); super.onChunkUnloaded(); }
 
     public void serverTick() {
+        if (!MachineTime.enter(this)) return;
         if (!multiplicationUpgrade.tick()) return;
         if (level == null || level.isClientSide) return;
         double demand = getAEMaxPower() - getAECurrentPower();

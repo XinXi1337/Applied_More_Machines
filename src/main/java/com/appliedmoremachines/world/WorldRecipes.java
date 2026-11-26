@@ -143,6 +143,10 @@ public final class WorldRecipes {
         if (ModList.get() != null && ModList.get().isLoaded("ae2cs")) WorldWaterSeeds.collect(entries);
         var catalog = MachineProcessingRecipes.forMachine(level, MachineProcessingRecipe.WORLD);
         entries.removeIf(e -> !catalog.allows(ResourceLocation.parse(e.id())));
+        entries.replaceAll(e -> {
+            int fee = (int)catalog.energy(ResourceLocation.parse(e.id()), e.cost());
+            return fee == e.cost() ? e : new Entry(e.id(), e.kind(), e.needs(), e.results(), e.transform(), e.priority(), fee, e.fixedTicks());
+        });
         for (var holder : catalog.additions()) {
             // The native secret recipe ID is reserved for the native seeded outcome.
             if (WorldResearchExplosion.ID.equals(holder.id().toString())) continue;

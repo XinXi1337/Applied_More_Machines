@@ -14,6 +14,9 @@ import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.Container;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Inventory;
@@ -78,7 +81,7 @@ public final class ReactorOperations {
             }
             BlockState state = ReactorStructure.definition().state(cell, formation.quarterTurns());
             missing.add(new MissingCell(pos, state));
-            required.merge(cell.block(), 1, Integer::sum);
+            required.merge(cell.block(), ReactorStructure.itemCount(state), Integer::sum);
         }
 
         if (conflicts > 0) {
@@ -108,6 +111,7 @@ public final class ReactorOperations {
         List<ItemStack> playerBefore = playerSlots(player);
         long missingTotal = 0;
         long shortageTotal = 0;
+        var shortages = Component.empty();
 
         for (var entry : required.entrySet()) {
             Block block = BuiltInRegistries.BLOCK.get(entry.getKey());
@@ -121,11 +125,18 @@ public final class ReactorOperations {
             if (fromAe > 0) aeExtract.put(AEItemKey.of(sample), fromAe);
             long fromPlayer = amount - fromAe;
             long availableInPlayer = countInPlayer(player, sample);
-            if (fromPlayer > availableInPlayer) shortageTotal += fromPlayer - availableInPlayer;
+            if (fromPlayer > availableInPlayer) {
+                if (shortageTotal > 0) shortages.append(Component.translatable("gui.ae2mm.factory.upgrades.material_separator"));
+                long shortage = fromPlayer - availableInPlayer;
+                shortageTotal += shortage;
+                shortages.append(sample.getHoverName()).append(" \u00d7" + shortage);
+            }
             if (fromPlayer > 0) playerExtract.put(AEItemKey.of(sample), fromPlayer);
         }
         if (shortageTotal > 0) {
             controller.setActionStatus(ReactorControllerBlockEntity.STATUS_MATERIALS, safeInt(shortageTotal));
+            player.displayClientMessage(Component.translatable("gui.ae2mm.factory.build_missing_materials", shortages)
+                    .withStyle(ChatFormatting.RED), false);
             return;
         }
 
@@ -204,6 +215,11 @@ public final class ReactorOperations {
             if (blockEntity instanceof appeng.blockentity.storage.SkyStoneTankBlockEntity tank && !tank.getTank().getFluid().isEmpty()) {
                 controller.setActionStatus(ReactorControllerBlockEntity.STATUS_TANK_NOT_EMPTY,0); return;
             }
+            if (blockEntity instanceof Container container && !(container instanceof ReactorPatternBlockEntity)
+                    && !container.isEmpty()) {
+                controller.setActionStatus(ReactorControllerBlockEntity.STATUS_CONTAINER_NOT_EMPTY, 0);
+                return;
+            }
             List<ItemStack> cellRecovered = new ArrayList<>();
             if (blockEntity instanceof ReactorPatternBlockEntity pattern) {
                 for (int slot = 0; slot < pattern.getContainerSize(); slot++) {
@@ -214,7 +230,7 @@ public final class ReactorOperations {
             List<ItemStack> drops = Block.getDrops(state, level, pos, blockEntity, player, player.getMainHandItem());
             if (drops.isEmpty()) {
                 Item item = state.getBlock().asItem();
-                if (item != net.minecraft.world.item.Items.AIR) drops = List.of(new ItemStack(item));
+                if (item != net.minecraft.world.item.Items.AIR) drops = List.of(new ItemStack(item, ReactorStructure.itemCount(state)));
             }
             cellRecovered.addAll(drops);
             recovered.addAll(cellRecovered);
@@ -255,6 +271,7 @@ public final class ReactorOperations {
 
     private static boolean removeBlocks(ServerLevel level, List<BlockPos> positions,
             Map<BlockPos, List<ItemStack>> recoveredByBlock, ReactorControllerBlockEntity controller) {
+        List<BlockPos> removed = new ArrayList<>();
         for (BlockPos pos : positions) {
             ReactorPatternBlockEntity assembly = level.getBlockEntity(pos) instanceof ReactorPatternBlockEntity found
                     ? found : null;
@@ -263,16 +280,18 @@ public final class ReactorOperations {
                 for (int slot = 0; slot < assembly.getContainerSize(); slot++) contents.add(assembly.getItem(slot).copy());
                 assembly.clearContent();
             }
-            level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
             if (!level.getBlockState(pos).isAir()) {
                 if (assembly != null) {
                     for (int slot = 0; slot < contents.size(); slot++) assembly.setItem(slot, contents.get(slot));
                 }
-                return false;
+                break;
             }
+            removed.add(pos);
             controller.retainStructureReturns(countByKey(recoveredByBlock.get(pos)));
         }
-        return true;
+        for (BlockPos pos : removed) level.updateNeighborsAt(pos, Blocks.AIR);
+        return removed.size() == positions.size();
     }
 
     private static long countInPlayer(Player player, ItemStack sample) {
@@ -355,18 +374,24 @@ public final class ReactorOperations {
     private static boolean placeMissing(ServerLevel level, List<MissingCell> missing) {
         List<BlockPos> placed = new ArrayList<>();
         for (MissingCell cell : missing) {
-            level.setBlock(cell.pos(), cell.state(), Block.UPDATE_ALL);
+            if (!level.setBlock(cell.pos(), cell.state(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE)) {
+                rollbackPlacement(level, placed);
+                return false;
+            }
             placed.add(cell.pos());
-            if (!level.getBlockState(cell.pos()).is(cell.state().getBlock())) {
+        }
+        for (MissingCell cell : missing) {
+            if (!level.getBlockState(cell.pos()).is(cell.state().getBlock()) || !cell.state().canSurvive(level, cell.pos())) {
                 rollbackPlacement(level, placed);
                 return false;
             }
         }
+        for (MissingCell cell : missing) level.updateNeighborsAt(cell.pos(), cell.state().getBlock());
         return true;
     }
 
     private static void rollbackPlacement(ServerLevel level, List<BlockPos> positions) {
-        for (BlockPos pos : positions) level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        for (BlockPos pos : positions) level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
     }
 
     private static int safeInt(long value) {

@@ -1,6 +1,7 @@
 package com.appliedmoremachines.energizing;
 
 import com.appliedmoremachines.production.*;
+import com.appliedmoremachines.processing.MachineTime;
 import appeng.api.config.*;
 import appeng.api.networking.energy.IAEPowerStorage;
 import java.util.*;
@@ -33,7 +34,8 @@ public final class EnergizingProcessor {
   ItemStack present=c.getItem(25);
   if(!MultiplicationUpgrade.active(c) && (output.getCount()>Math.min(c.getMaxStackSize(),output.getMaxStackSize()) || !present.isEmpty() &&
     (!ItemStack.isSameItemSameComponents(present,output)||present.getCount()+output.getCount()>Math.min(c.getMaxStackSize(),output.getMaxStackSize()))))return;
-  long request=Math.min(rate,cost-paid);
+  int factor=MachineTime.rate();
+  long request=Math.min(rate>Long.MAX_VALUE/factor?Long.MAX_VALUE:rate*factor,cost-paid);
   if(request>0){
    double ratio=PowerUnit.FE.convertTo(PowerUnit.AE,1);
    if(!Double.isFinite(ratio)||ratio<=0)return;

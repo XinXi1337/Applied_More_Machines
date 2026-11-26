@@ -41,6 +41,10 @@ public final class ReactorPatternScreen extends AbstractContainerScreen<ReactorP
             Slot slot = menu.getSlot(slotIndex);
             if (!slot.hasItem()) {
                 Icon.BACKGROUND_ENCODED_PATTERN.getBlitter().dest(x + slot.x, y + slot.y).blit(graphics);
+            } else if (menu.isIllegalPattern(slotIndex)) {
+                int sx = x + slot.x, sy = y + slot.y;
+                graphics.fill(sx - 1, sy - 1, sx + 17, sy + 17, 0xffb5474d);
+                graphics.fill(sx, sy, sx + 16, sy + 16, 0xff8b4a50);
             }
         }
     }

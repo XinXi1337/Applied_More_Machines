@@ -1,6 +1,7 @@
 package com.appliedmoremachines.brewing;
 
 import com.appliedmoremachines.production.*;
+import com.appliedmoremachines.processing.MachineTime;
 
 import appeng.api.config.*;
 import appeng.api.networking.energy.IAEPowerStorage;
@@ -36,6 +37,10 @@ public final class BrewingProcessor {
 
     public void tick(Container inventory, IAEPowerStorage energy, PotionBrewing brewing, boolean active, int normalDuration,
             ToLongBiFunction<ItemStack, Actionable> insertReturn) {
+        tick(inventory, energy, brewing, null, active, normalDuration, insertReturn);
+    }
+    public void tick(Container inventory, IAEPowerStorage energy, PotionBrewing brewing, net.minecraft.world.level.Level level,
+            boolean active, int normalDuration, ToLongBiFunction<ItemStack, Actionable> insertReturn) {
         if (!pendingReturn.isEmpty()) {
             if (active) flushReturn(inventory, insertReturn);
             if (!pendingReturn.isEmpty()) return;
@@ -44,12 +49,15 @@ public final class BrewingProcessor {
         boolean equal = first.getCount() == 1;
         for (int i = 1; i < 3; i++) equal &= ItemStack.matches(first, inventory.getItem(i));
         ItemStack ingredient = inventory.getItem(3);
-        ItemStack result = equal ? BrewingRecipes.result(brewing, first, ingredient) : ItemStack.EMPTY;
+        var entry = equal && level != null ? BrewingRecipes.find(level, first, ingredient) : null;
+        ItemStack result = !equal ? ItemStack.EMPTY : level == null ? BrewingRecipes.result(brewing, first, ingredient)
+                : entry == null ? ItemStack.EMPTY : entry.output();
         if (result.isEmpty()) {
             if (duration != 0) { reset(); inventory.setChanged(); }
             return;
         }
-        boolean free = first.is(Items.GLASS_BOTTLE);
+        boolean free = entry == null ? first.is(Items.GLASS_BOTTLE) : entry.free();
+        double fee = entry == null ? (free ? 0 : COST) : entry.energy();
         int needed = free ? 1 : normalDuration;
         boolean same = duration == needed && ItemStack.matches(snapshot.get(4), result);
         for (int i = 0; i < 4; i++) same &= ItemStack.matches(snapshot.get(i), inventory.getItem(i));
@@ -58,7 +66,7 @@ public final class BrewingProcessor {
             for (int i = 0; i < 4; i++) snapshot.set(i, inventory.getItem(i).copy());
             snapshot.set(4, result.copy()); inventory.setChanged();
         }
-        if (!active || !free && energy.getAECurrentPower() < COST) return;
+        if (!active || energy.getAECurrentPower() < fee) return;
         // Each physical output must have room for exactly its bottle, preserving native stack limits.
         for (int i = 4; i < 7 && (free || !MultiplicationUpgrade.active(inventory)); i++) {
             ItemStack present = inventory.getItem(i);
@@ -67,11 +75,11 @@ public final class BrewingProcessor {
         }
         ItemStack remainder = !free && ingredient.hasCraftingRemainingItem() ? ingredient.getCraftingRemainingItem() : ItemStack.EMPTY;
         if (!remainder.isEmpty() && remainder.getCount() > remainder.getMaxStackSize()) return;
-        ticks = Math.min(duration, ticks + 1); inventory.setChanged();
+        ticks = MachineTime.advance(ticks, duration); inventory.setChanged();
         if (ticks < duration) return;
         // Do not consume this batch until the network reports room for the complete return.
         if (!remainder.isEmpty() && insertReturn.applyAsLong(remainder.copy(), Actionable.SIMULATE) < remainder.getCount()) return;
-        if (!free) energy.extractAEPower(COST, Actionable.MODULATE, PowerMultiplier.ONE);
+        if (fee > 0) energy.extractAEPower(fee, Actionable.MODULATE, PowerMultiplier.ONE);
         for (int i = 0; i < 3; i++) {
             inventory.setItem(i, ItemStack.EMPTY);
             if (free || !MultiplicationUpgrade.active(inventory))

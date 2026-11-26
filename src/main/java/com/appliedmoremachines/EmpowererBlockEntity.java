@@ -1,5 +1,7 @@
 package com.appliedmoremachines;
 
+import com.appliedmoremachines.processing.MachineTime;
+
 import appeng.api.config.AccessRestriction;
 import appeng.api.config.Actionable;
 import appeng.api.config.PowerMultiplier;
@@ -47,7 +49,9 @@ import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.items.IItemHandler;
 
 public final class EmpowererBlockEntity extends BaseContainerBlockEntity
-        implements IGridConnectedBlockEntity, IAEPowerStorage, WorldlyContainer {
+        implements IGridConnectedBlockEntity, IAEPowerStorage, WorldlyContainer, MachineTime.Target {
+    private final MachineTime.State machineTime = new MachineTime.State();
+    @Override public MachineTime.State machineTime() { return machineTime; }
     public static final String ID = "ae_empowerer";
     public static final int INPUT_COUNT = EmpowererRecipes.INPUT_COUNT, OUTPUT = INPUT_COUNT, UPGRADE = OUTPUT + 1, SIZE = UPGRADE + 4;
     public static final int CAPACITY_AE = 1_000_000;
@@ -64,11 +68,11 @@ public final class EmpowererBlockEntity extends BaseContainerBlockEntity
     private List<ItemStack> displayed = List.of();
     private long hideUntil;
 
-    private record Work(ResourceLocation id, List<ItemStack> input, ItemStack output, long fee, int duration) {
+    private record Work(ResourceLocation id, List<ItemStack> input, ItemStack output, long fee, int duration, int copies) {
         boolean matches(List<ItemStack> stacks, EmpowererRecipes.Entry recipe) {
             if (recipe == null || !id.equals(recipe.id()) || fee != recipe.energyFe() || !ItemStack.matches(output, recipe.output())) return false;
             for (int i = 0; i < INPUT_COUNT; i++)
-                if (!ItemStack.isSameItemSameComponents(input.get(i), stacks.get(i))) return false;
+                if (!ItemStack.isSameItemSameComponents(input.get(i), stacks.get(i)) || stacks.get(i).getCount() < copies) return false;
             return true;
         }
     }
@@ -185,6 +189,7 @@ public final class EmpowererBlockEntity extends BaseContainerBlockEntity
     }
 
     public void serverTick() {
+        if (!MachineTime.enter(this)) return;
         if (!(level instanceof ServerLevel server) || isRemoved()) return;
         boolean active = mainNode.isActive();
         if (active && getAECurrentPower() < CAPACITY_AE) mainNode.ifPresent(grid ->
@@ -217,16 +222,26 @@ public final class EmpowererBlockEntity extends BaseContainerBlockEntity
         if (work == null) {
             int steps = 0;
             for (int slot = UPGRADE; slot < SIZE; slot++) steps += TimeCrystalGrowerItems.speedSteps(getItem(slot));
+            int duration = EmpowererRecipes.duration(steps);
+            int copies = Math.min(MachineTime.parallel(recipe.id(), 1, duration), room / result.getCount());
+            for (var stack : input) copies = Math.min(copies, stack.getCount());
+            while (copies > 0 && cost * copies > getAECurrentPower()) copies--;
+            if (copies <= 0) return false;
             work = new Work(recipe.id(), input.stream().map(stack -> stack.copyWithCount(1)).toList(),
-                    result.copy(), recipe.energyFe(), EmpowererRecipes.duration(steps));
+                    result.copy(), recipe.energyFe(), duration, copies);
         }
-        if (++progress < work.duration()) {
+        int produced = result.getCount() * work.copies();
+        cost *= work.copies();
+        if (room < produced || getAECurrentPower() < cost) return false;
+        progress = MachineTime.advance(work.id(), progress, work.duration());
+        if (progress < work.duration()) {
             setChanged();
             return false;
         }
         if (cost > 0) extractAEPower(cost, Actionable.MODULATE, PowerMultiplier.ONE);
-        for (int slot = 0; slot < INPUT_COUNT; slot++) removeItem(slot, 1);
-        setItem(OUTPUT, result.copyWithCount(present.getCount() + result.getCount()));
+        for (int slot = 0; slot < INPUT_COUNT; slot++) removeItem(slot, work.copies());
+        setItem(OUTPUT, result.copyWithCount(present.getCount() + produced));
+        MachineTime.completed(work.copies());
         work = null;
         progress = 0;
         setChanged();
@@ -311,6 +326,7 @@ public final class EmpowererBlockEntity extends BaseContainerBlockEntity
             saved.put("Output", work.output().save(lookup));
             saved.putLong("EnergyFE", work.fee());
             saved.putInt("Duration", work.duration());
+            saved.putInt("Copies", work.copies());
             saved.putInt("Progress", progress);
             tag.put("Work", saved);
         }
@@ -337,7 +353,7 @@ public final class EmpowererBlockEntity extends BaseContainerBlockEntity
         long fee = saved.getLong("EnergyFE");
         if (id != null && input.size() == INPUT_COUNT && input.stream().noneMatch(ItemStack::isEmpty) && !output.isEmpty()
                 && fee >= 0 && duration > 0 && duration <= EmpowererRecipes.BASE_TICKS) {
-            work = new Work(id, input, output, fee, duration);
+            work = new Work(id, input, output, fee, duration, Math.clamp(saved.getInt("Copies"), 1, 64));
             progress = Math.clamp(saved.getInt("Progress"), 0, duration - 1);
         }
         mainNode.loadFromNBT(tag);

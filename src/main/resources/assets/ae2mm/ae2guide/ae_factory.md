@@ -20,7 +20,7 @@ The controller runs recipes, pattern assemblies hold patterns, and casings compl
 
 ## Use
 
-1. Follow the JEI structure preview, or use the controller's **Project / Place** buttons. The **29×49×31** base structure requires 6,182 blocks, including two controllers and one required pattern assembly. The 12 optional pattern positions are left empty by automatic building. Hold a pattern assembly to highlight empty positions. The five machine upgrades are not part of the base structure.
+1. Follow the JEI structure preview, or use the controller's **Project / Place** buttons. The **29×49×31** base structure requires 6,182 blocks, including two controllers and one required pattern assembly. The controller wall has 21 optional pattern positions in rows of 5, 5, 7, and 4 from top to bottom. Automatic building leaves them empty. Hold a pattern assembly to highlight empty positions. The five machine upgrades are not part of the base structure.
 2. Connect controllers and pattern assemblies to an active ME network with channels. Put **AE processing patterns** in the assemblies and order through AE. Each assembly holds 36 patterns.
 3. Click the controller's **AE silhouette** with an empty cursor to view all processing recipes in JEI: inputs on the left, products on the right.
 

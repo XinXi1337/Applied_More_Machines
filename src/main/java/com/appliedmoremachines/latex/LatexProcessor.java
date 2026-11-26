@@ -1,6 +1,7 @@
 package com.appliedmoremachines.latex;
 
 import com.appliedmoremachines.production.*;
+import com.appliedmoremachines.processing.MachineTime;
 
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -14,6 +15,8 @@ public final class LatexProcessor {
         ItemStack input(); ItemStack output();
         int latex(); int water(); int mode();
         boolean powered();
+        default boolean powered(double fee) { return powered(); }
+        default void pay(double fee) { pay(); }
         void pay(); void consumeLogs(int count); void consumeFluids(int latex, int water);
         void addLatex(int amount); void addRubber(ItemStack result);
         long sendLatex(long amount, boolean simulate);
@@ -41,16 +44,19 @@ public final class LatexProcessor {
             if (sent > 0) { pendingNetwork -= sent; host.dirty(); }
         }
         if (!logs.isEmpty() && (!ItemStack.isSameItemSameComponents(logs, host.input())
-                || host.input().getCount() < logs.getCount())) { clearExtraction(); host.dirty(); }
-        if (!result.isEmpty() && (host.latex() < rubberLatex || host.water() < rubberWater)) {
+                || host.input().getCount() < logs.getCount() || extraction == null
+                || extractionAmount != MultiplicationUpgrade.amount(host, extraction.amount(), logs.getCount()))) { clearExtraction(); host.dirty(); }
+        if (!result.isEmpty() && (host.latex() < rubberLatex || host.water() < rubberWater || rubber == null
+                || rubberLatex % rubber.latex() != 0 || (long)rubberLatex / rubber.latex() * rubber.water() != rubberWater
+                || !ItemStack.matches(result, MultiplicationUpgrade.product(host, rubber.result(), rubberLatex / rubber.latex())))) {
             clearRubber(); host.dirty();
         }
         if (!result.isEmpty() && host.mode() == LATEX) {
             // This unpaid batch still owns no materials. Release its reservation so all tank latex can be exported.
             clearRubber(); host.dirty();
         }
-        if (pendingNetwork > 0 || !host.powered()) return;
-        if (logs.isEmpty() && pendingNetwork == 0 && extraction != null && extraction.amount() > 0) {
+        if (pendingNetwork > 0) return;
+        if (logs.isEmpty() && extraction != null && extraction.amount() > 0 && host.powered(extraction.energy())) {
             long unit = MultiplicationUpgrade.amount(host, extraction.amount(), 1);
             int count = (int) Math.min(upgrades.parallel(), Math.min(host.input().getCount(), Integer.MAX_VALUE / unit));
             if (count > 0) {
@@ -59,7 +65,7 @@ public final class LatexProcessor {
                 extractionDuration = upgrades.ticks(false); extractionTicks = 0; host.dirty();
             }
         }
-        if (result.isEmpty() && host.mode() != LATEX && rubber != null) {
+        if (result.isEmpty() && host.mode() != LATEX && rubber != null && host.powered(rubber.energy())) {
             int count = Math.min(upgrades.parallel(), Math.min(host.latex() / rubber.latex(), host.water() / rubber.water()));
             count = Math.min(count, rubber.result().getMaxStackSize() / Math.max(1, rubber.result().getCount()));
             if (count > 0) {
@@ -68,21 +74,21 @@ public final class LatexProcessor {
                 rubberDuration = upgrades.ticks(true); rubberTicks = 0; host.dirty();
             }
         }
-        if (!logs.isEmpty() && pendingNetwork == 0) {
-            if (extractionTicks < extractionDuration) { extractionTicks++; host.dirty(); }
-            if (extractionTicks == extractionDuration) finishExtraction(host);
+        if (!logs.isEmpty() && pendingNetwork == 0 && extraction != null && host.powered(extraction.energy())) {
+            if (extractionTicks < extractionDuration) { extractionTicks = MachineTime.advance(extractionTicks, extractionDuration); host.dirty(); }
+            if (extractionTicks == extractionDuration) finishExtraction(host, extraction.energy());
         }
         if (pendingNetwork > 0 || host instanceof MultiplicationHost machine && machine.multiplicationUpgrade().hasPending()) return;
-        if (!result.isEmpty() && host.mode() != LATEX && host.powered()) {
-            if (rubberTicks < rubberDuration) { rubberTicks++; host.dirty(); }
+        if (!result.isEmpty() && host.mode() != LATEX && rubber != null && host.powered(rubber.energy())) {
+            if (rubberTicks < rubberDuration) { rubberTicks = MachineTime.advance(rubberTicks, rubberDuration); host.dirty(); }
             if (rubberTicks == rubberDuration && (MultiplicationUpgrade.active(host) || fits(host.output(), result))) {
-                host.pay(); host.consumeFluids(rubberLatex, rubberWater); host.addRubber(result.copy());
+                host.pay(rubber.energy()); host.consumeFluids(rubberLatex, rubberWater); host.addRubber(result.copy());
                 clearRubber(); host.dirty();
             }
         }
     }
 
-    private void finishExtraction(Host host) {
+    private void finishExtraction(Host host, double fee) {
         int desired = switch (host.mode()) {
             case LATEX -> 0;
             case PASSIVE -> extractionAmount / 2;
@@ -91,7 +97,7 @@ public final class LatexProcessor {
         int local = Math.min(desired, CAPACITY - host.latex());
         long network = (long) extractionAmount - local;
         if (network > 0 && !MultiplicationUpgrade.active(host) && host.sendLatex(network, true) < network) return;
-        host.pay(); host.consumeLogs(logs.getCount()); host.addLatex(local);
+        host.pay(fee); host.consumeLogs(logs.getCount()); host.addLatex(local);
         pendingNetwork = network;
         clearExtraction(); host.dirty();
         if (pendingNetwork > 0) {

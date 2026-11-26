@@ -74,6 +74,20 @@ public final class EnchantingRules {
         return selection == null ? 0 : selection.cost();
     }
 
+    public static long configuredCost(Level level, ItemStack stack, Map<ResourceLocation, Integer> targets,
+            List<Holder<Enchantment>> catalog) {
+        Selection selection = selection(stack, targets, catalog);
+        if (selection == null) return -1;
+        var rules = com.appliedmoremachines.processing.MachineProcessingRecipes.forMachine(level, "enchanting");
+        long total = 0;
+        for (var upgrade : selection.upgrades()) {
+            var key = id(upgrade.enchantment);
+            if (!rules.allows(key)) return -1;
+            total += (upgrade.level - existingLevel(stack, upgrade.enchantment)) * Math.round(rules.energy(key, AE_PER_LEVEL));
+        }
+        return total;
+    }
+
     /** Pure validation suitable for checking a saved pending job without applying mod hooks. */
     public static boolean validTargets(ItemStack stack, Map<ResourceLocation, Integer> targets,
             List<Holder<Enchantment>> catalog) {

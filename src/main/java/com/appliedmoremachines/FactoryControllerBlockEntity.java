@@ -1,5 +1,7 @@
 package com.appliedmoremachines;
 
+import com.appliedmoremachines.processing.MachineTime;
+
 import com.appliedmoremachines.production.*;
 
 import appeng.api.networking.GridHelper;
@@ -39,7 +41,10 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /** Controller UI state, shared upgrade storage and persistent structure projection. */
 public final class FactoryControllerBlockEntity extends BaseContainerBlockEntity
-        implements IGridConnectedBlockEntity, MultiplicationHost {
+        implements IGridConnectedBlockEntity, MultiplicationHost, MachineTime.Target {
+    private final MachineTime.State machineTime = new MachineTime.State();
+    @Override public MachineTime.State machineTime() { return machineTime; }
+    @Override public boolean acceptsMachineTime() { return false; }
     private final MultiplicationUpgrade multiplicationUpgrade = new MultiplicationUpgrade(this);
     private final FactoryUpgradeOrders upgradeOrders = new FactoryUpgradeOrders(this);
     @Override public MultiplicationUpgrade multiplicationUpgrade() { return multiplicationUpgrade; }
@@ -230,6 +235,7 @@ public final class FactoryControllerBlockEntity extends BaseContainerBlockEntity
     }
 
     public void serverTick() {
+        if (!MachineTime.enter(this)) return;
         if (level == null || level.isClientSide) return;
         upgradeOrders.tick();
         if (!multiplicationUpgrade.tick()) return;

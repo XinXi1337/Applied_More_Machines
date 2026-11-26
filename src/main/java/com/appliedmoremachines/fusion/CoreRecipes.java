@@ -2,6 +2,9 @@ package com.appliedmoremachines.fusion;
 
 import com.appliedmoremachines.integration.DraconicCoreRecipes;
 import java.util.Collection;
+import java.util.ArrayList;
+import com.appliedmoremachines.processing.MachineProcessingRecipe;
+import com.appliedmoremachines.processing.MachineProcessingRecipes;
 import java.util.List;
 import java.util.WeakHashMap;
 import net.minecraft.world.item.ItemStack;
@@ -20,7 +23,21 @@ public final class CoreRecipes {
         var loaded = manager.getRecipes();
         Cache cached = CACHES.get(manager);
         if (cached == null || cached.loaded != loaded) {
-            cached = new Cache(loaded, DraconicCoreRecipes.read(loaded));
+            var catalog = MachineProcessingRecipes.forMachine(level, "core");
+            var recipes = new ArrayList<CoreRecipe>();
+            for (var holder : catalog.additions()) {
+                var data = holder.value();
+                var center = data.inputs().getFirst();
+                var parts = data.inputs().subList(1, data.inputs().size()).stream().map(s -> new CoreRecipe.Part(
+                        MachineProcessingRecipe.ingredient(s), (int)s.amount(), true)).toList();
+                recipes.add(new CoreRecipe(holder.id(), MachineProcessingRecipe.ingredient(center), (int) center.amount(), 0,
+                        MachineProcessingRecipes.fe(data.energy() < 0 ? 4000 : data.energy()), parts,
+                        (world, registries, catalyst, materials, tier) -> data.getResultItem(registries)));
+            }
+            for (var recipe : DraconicCoreRecipes.read(loaded)) if (catalog.allows(recipe.id()))
+                recipes.add(new CoreRecipe(recipe.id(), recipe.catalyst(), recipe.catalystCount(), recipe.tier(),
+                        catalog.fe(recipe.id(), recipe.energyFE()), recipe.parts(), recipe.factory()));
+            cached = new Cache(loaded, List.copyOf(recipes));
             CACHES.put(manager, cached);
         }
         return cached.recipes;

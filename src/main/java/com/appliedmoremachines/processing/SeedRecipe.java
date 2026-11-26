@@ -15,7 +15,12 @@ import net.minecraft.world.level.Level;
 
 /** Adapter retaining the loaded source recipe's tags, components, result and crafting remainders. */
 public record SeedRecipe(ResourceLocation id, Recipe<CraftingInput> source,
-                         List<Ingredient> ingredients, int width, int height, List<Integer> quantities, List<Integer> displayCells) {
+                         List<Ingredient> ingredients, int width, int height, List<Integer> quantities, List<Integer> displayCells,
+                         double energy) {
+    public SeedRecipe(ResourceLocation id, Recipe<CraftingInput> source, List<Ingredient> ingredients,
+                      int width, int height, List<Integer> quantities, List<Integer> displayCells) {
+        this(id, source, ingredients, width, height, quantities, displayCells, InfusionTiming.AE_PER_CRAFT);
+    }
     public SeedRecipe(ResourceLocation id, Recipe<CraftingInput> source, List<Ingredient> ingredients,
                       int width, int height, List<Integer> quantities) {
         this(id, source, ingredients, width, height, quantities, java.util.stream.IntStream.range(0, ingredients.size())
@@ -170,7 +175,7 @@ public record SeedRecipe(ResourceLocation id, Recipe<CraftingInput> source,
                 return null;
             }
         }
-        return new Plan(result.copy(), List.copyOf(after));
+        return new Plan(result.copy(), List.copyOf(after), energy);
     }
 
     private static boolean placeRemainder(List<ItemStack> inputs, ItemStack remainder, int preferred) {
@@ -192,9 +197,7 @@ public record SeedRecipe(ResourceLocation id, Recipe<CraftingInput> source,
         return remainder.isEmpty();
     }
 
-    public record Plan(ItemStack result, List<ItemStack> inputsAfter) {
-        public long energyCost() {
-            return InfusionTiming.AE_PER_CRAFT;
-        }
+    public record Plan(ItemStack result, List<ItemStack> inputsAfter, double energyCost) {
+        public Plan(ItemStack result, List<ItemStack> inputsAfter) { this(result, inputsAfter, InfusionTiming.AE_PER_CRAFT); }
     }
 }

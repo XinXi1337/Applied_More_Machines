@@ -21,12 +21,12 @@ Requires **Extreme Reactors**. Controllers run processing, pattern assemblies ho
 
 ## Use
 
-1. Check the structure and materials in JEI, then use a controller's **Project / Place** buttons. The structure measures **12×11×12 and contains 1,008 blocks**, with four horizontal orientations.
+1. Check the structure and materials in JEI, then use a controller's **Project / Place** buttons. The structure measures **34×60×35 and contains 15,567 blocks**, with four horizontal orientations. Missing materials are listed in your chat.
 2. Connect both controllers and both pattern assemblies to an active ME network with available channels. Each accepts cables on all six faces, requires one channel and uses no idle power. Each assembly holds 36 patterns.
 3. Pattern assemblies belong in the two fixed structure positions. **Casings cannot replace them, and other casing positions cannot become assemblies.** Both controllers share orders, progress and upgrade effects for the same structure.
 4. Put **AE processing patterns** in the assemblies and request crafting through AE. Click the controller's **AE silhouette** with an empty cursor to view the processing recipes in JEI.
 
-Pattern inputs and outputs must match the **complete quantities for one native operation shown in JEI**. Manually multiplying quantities, omitting outputs or using incorrect materials makes that pattern invalid; other valid patterns keep working. JEI's transfer button fills supported pattern terminals, but you still need to encode the pattern and place it in an assembly.
+Pattern inputs and outputs must match the **complete quantities for one native operation shown in JEI**. Invalid patterns are marked in red in the assembly. Other valid patterns keep working. JEI's transfer button fills supported pattern terminals, but you still need to encode the pattern and place it in an assembly.
 
 ## Supported recipes
 
@@ -34,7 +34,7 @@ Pattern inputs and outputs must match the **complete quantities for one native o
 - **Reprocessor**: uses loaded native reprocessing recipes.
 - **Fluidizer**: uses solid fluidizing, solid mixing and fluid mixing recipes.
 
-Recipes and fuel mappings come from the current world, including data-pack changes. **The machine generates no FE and does not process coolant vaporization or steam condensation.**
+Recipes and fuel mappings come from the current world, including data-pack changes. Each completed round of a **native fuel-to-waste** recipe produces **8,000 FE total**, regardless of parallel copies. The reactor sends it directly to ME energy storage through AppliedFlux. If storage cannot accept it, the rejected amount is lost. Other recipes generate no FE. The reactor does not process coolant vaporization or steam condensation.
 
 ## Speed, upgrades and energy
 
@@ -58,8 +58,8 @@ Each round costs **8,000 AE in total**, taking stored FE from ME storage first, 
 
 Power, channel or structure loss preserves materials and pauses work. The interrupted round restarts its timer on recovery. Cancelling returns unconsumed inputs. When storage is full, products remain pending until space becomes available.
 
-To dismantle, the same player must click **Dismantle** eight times, with no more than one second between clicks. Empty the structure's Sky Stone Tanks first and leave enough room in ME storage or your inventory. Both controllers remain; other structure blocks and stored patterns return to ME storage first, then your inventory.
+To dismantle, the same player must click **Dismantle** eight times, with no more than one second between clicks. Empty the decorative crafters and blast furnaces first and leave enough room in ME storage or your inventory. Both controllers remain. Other structure blocks and stored patterns return to ME storage first, then your inventory. An old structure is not dismantled automatically. Its controller can still deliver completed outputs and return unconsumed inputs after you cancel old orders.
 
 ## Multiplication Card
 
-With Data Energistics installed, one dedicated single-card slot is added beside the existing upgrade slots. See [Multiplication Card](multiplication_card.md) for rounding, parallel copies, container returns and ME overflow.
+The dedicated single-card slot appears only when the installed version of Data Energistics provides the Multiplication Card. See [Multiplication Card](multiplication_card.md) for rounding, parallel copies, container returns and ME overflow.

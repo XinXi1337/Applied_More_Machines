@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": ["CQC", "QMQ", "CQC"],
+  "key": {
+    "C": { "item": "ae2:controller" },
+    "Q": { "item": "ae2:quartz_block" },
+    "M": { "item": "ae2:dark_monitor" }
+  },
+  "result": { "id": "ae2mm:ae_multiblock_display", "count": 1 }
+}

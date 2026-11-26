@@ -26,7 +26,9 @@ public final class CrystalCatalyzerRecipes {
 
     private static List<RecipeHolder<CrystalCatalyzerRecipe>> loaded(Level level) {
         if (level == null || !ModRecipeTypes.CRYSTAL_CATALYZER_TYPE.isBound()) return List.of();
-        return level.getRecipeManager().getAllRecipesFor(ModRecipeTypes.CRYSTAL_CATALYZER_TYPE.get());
+        var rules = com.appliedmoremachines.processing.MachineProcessingRecipes.forMachine(level, "adaptive/catalyzer");
+        return level.getRecipeManager().getAllRecipesFor(ModRecipeTypes.CRYSTAL_CATALYZER_TYPE.get()).stream()
+                .filter(h -> rules.allows(h.id())).toList();
     }
 
     public static boolean known(Level level, ItemStack stack) {
@@ -67,7 +69,9 @@ public final class CrystalCatalyzerRecipes {
             var output = nativeRecipe.getOutputTemplate();
             var fluid = nativeRecipe.fluidInput();
             if (output.isEmpty() || fluid.isEmpty()) continue;
-            return new Recipe(output.copy(), fluid.copy(), nativeRecipe.catalystCount(), nativeRecipe.energyPerCycle(),
+            var rules = com.appliedmoremachines.processing.MachineProcessingRecipes.forMachine(level, "adaptive/catalyzer");
+            int fee = (int)Math.min(Integer.MAX_VALUE, rules.fe(holder.id(), nativeRecipe.energyPerCycle()));
+            return new Recipe(output.copy(), fluid.copy(), nativeRecipe.catalystCount(), fee,
                     LightningKey.of(nativeRecipe.lightningTier()), nativeRecipe.lightningCost(), mode.getMinProcessTicks());
         }
         return null;

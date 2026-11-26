@@ -16,7 +16,7 @@ Processes one current-world Powah energizing recipe at a time and requires one a
 
 ## Inventory
 
-The outer sixteen slots each accept one rod of any tier, installed and removed manually. The inner nine slots accept stacked recipe materials. Matching allocates exactly one recipe; surplus quantities and unrelated items remain. The right output slot rejects all insertion. Rods and upgrade cards are inaccessible to automation.
+The outer sixteen slots each accept one rod of any tier, installed and removed manually. The inner nine slots accept stacked recipe materials, including rods when a loaded recipe calls for them. Matching allocates exactly one recipe and leaves surplus quantities and unrelated items in place. Shift-clicking rods tries the outer slots first, then the inner slots if no rod can be installed. Automation can insert recipe rods only into the inner slots. The right output slot rejects all insertion.
 
 Capacity starts at zero and equals the sum of the installed rods' configured FE capacities. Rod items retain their own stored energy; it is neither transferred nor charged. Removing a rod discards machine energy exceeding the new capacity.
 
@@ -32,7 +32,7 @@ All six sides accept FE and ME cables. Charging prioritizes AppliedFlux FE in ME
 
 Pipes and hoppers insert only materials and extract only products on all six sides. Adjacent automatic export and its direction flags start disabled; the left configuration controls active pushing, while ordinary pipes remain usable.
 
-Click the AE progress silhouette for JEI. Rods are display-only catalysts. The transfer button fills one batch of materials and outputs in AE, WTLib and Tianshu pattern terminals, excluding rods. Players still click Encode.
+Click the AE progress silhouette for JEI. Outer power rods are display-only catalysts. The transfer button fills one batch of recipe materials and outputs in AE, WTLib and Tianshu pattern terminals, including any rods required as ingredients. Players still click Encode.
 
 <RecipeFor id="ae2mm:ae_energizing_orb" />
 

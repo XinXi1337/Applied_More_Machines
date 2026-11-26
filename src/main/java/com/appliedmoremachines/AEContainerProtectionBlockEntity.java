@@ -1,5 +1,7 @@
 package com.appliedmoremachines;
 
+import com.appliedmoremachines.processing.MachineTime;
+
 import appeng.api.config.*;
 import appeng.api.networking.*;
 import appeng.api.networking.energy.IAEPowerStorage;
@@ -23,7 +25,10 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 
 public final class AEContainerProtectionBlockEntity extends BlockEntity
-        implements MenuProvider, IGridConnectedBlockEntity, IAEPowerStorage {
+        implements MenuProvider, IGridConnectedBlockEntity, IAEPowerStorage, MachineTime.Target {
+    private final MachineTime.State machineTime = new MachineTime.State();
+    @Override public MachineTime.State machineTime() { return machineTime; }
+    @Override public boolean acceptsMachineTime() { return false; }
     private UUID owner;
     private long threshold = 1024;
     private boolean protection = true, collect;
@@ -56,6 +61,7 @@ public final class AEContainerProtectionBlockEntity extends BlockEntity
                 && server.getBlockEntity(worldPosition) == this && mainNode.isActive() && energy.getAECurrentPower() > 1e-9;
     }
     public void serverTick() {
+        if (!MachineTime.enter(this)) return;
         if (!(level instanceof ServerLevel server)) return;
         ProtectionService.register(server.getServer(), this);
         if (!mainNode.isActive()) { working = false; return; }

@@ -40,7 +40,7 @@ public final class EnergizingPatternTransferHandler implements IRecipeTransferHa
         var inputs = inputs(recipe); var outputs = outputs(recipe);
         if (inputs.size() > menu.getProcessingInputSlots().length || outputs.size() > menu.getProcessingOutputSlots().length)
             return helper.createInternalError();
-        // One native recipe, even for Shift. Rods are catalysts and never encoded.
+        // Encode one recipe, including any ingredient rods but not the display-only catalysts.
         if (doTransfer) EncodingHelper.encodeProcessingRecipe(menu, inputs, outputs);
         return null;
     }

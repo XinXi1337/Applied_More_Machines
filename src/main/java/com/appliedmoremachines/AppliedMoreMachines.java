@@ -73,6 +73,7 @@ public final class AppliedMoreMachines {
     }
 
     private static void registerCapabilities(RegisterCapabilitiesEvent event) {
+        event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST, ModBlockEntities.AE_MULTIBLOCK_DISPLAY.get(), (display, side) -> display);
         event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST, ModBlockEntities.AE_CONTAINER_PROTECTION.get(), (machine, side) -> machine);
         event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, ModBlockEntities.AE_CONTAINER_PROTECTION.get(), (machine, side) -> machine.getForgeEnergyStorage());
         event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST,

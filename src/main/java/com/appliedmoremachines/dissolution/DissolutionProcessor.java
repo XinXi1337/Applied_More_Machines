@@ -1,6 +1,7 @@
 package com.appliedmoremachines.dissolution;
 
 import com.appliedmoremachines.production.*;
+import com.appliedmoremachines.processing.MachineTime;
 
 import com.appliedmoremachines.latex.LatexUpgrades;
 import java.util.*;
@@ -14,13 +15,16 @@ import net.neoforged.neoforge.fluids.FluidStack;
 /** Plans all consumption, remainders and output space before a single paid commit. */
 public final class DissolutionProcessor {
     public static final int CAPACITY = 64000, COST = 4000;
+    private static final int MAX_TIME_PARALLEL = 32;
     public interface Host {
         List<ItemStack> inputs();
         List<ItemStack> outputs();
         FluidStack inputFluid();
         FluidStack outputFluid();
         boolean powered();
+        default boolean powered(double fee) { return powered(); }
         void commit(Plan plan);
+        default void commit(Plan plan, double fee) { commit(plan); }
         void dirty();
     }
     public record Plan(int[] consumed, int fluidConsumed, List<ItemStack> outputs, FluidStack fluidOutput,
@@ -34,7 +38,7 @@ public final class DissolutionProcessor {
     private CompoundTag definition;
     private List<ItemStack> reserved = List.of();
     private FluidStack reservedFluid = FluidStack.EMPTY;
-    private int ticks, duration, parallel;
+    private int ticks, duration, parallel, baseParallel;
     public int ticks() { return ticks; }
     public int duration() { return duration; }
     public int parallel() { return parallel; }
@@ -46,27 +50,43 @@ public final class DissolutionProcessor {
                     || !matchesReserved(host)) { reset(); host.dirty(); }
             else recipe = current;
         }
-        if (!active || !host.powered()) return;
+        if (!active || id != null && !host.powered(roundFee(recipe.energy(), parallel, baseParallel))) return;
         if (id == null) {
-            search: for (var candidate : recipes) for (int p = upgrades.parallel(); p >= 1; p--) {
-                Plan plan = plan(host, candidate, p);
+            int base = upgrades.parallel(), time = upgrades.ticks(true);
+            for (var candidate : recipes) {
+                if (!host.powered(candidate.energy())) continue;
+                int cap = MachineTime.parallel(candidate.id(), base, time, MAX_TIME_PARALLEL);
+                int p = cap;
+                Plan plan = null;
+                for (; p >= 1; p--) {
+                    if (!host.powered(roundFee(candidate.energy(), p, base))) continue;
+                    plan = plan(host, candidate, p);
+                    if (plan != null) break;
+                }
                 if (plan == null) continue;
                 recipe = candidate; id = candidate.id(); definition = candidate.definition(lookup);
-                parallel = p; duration = upgrades.ticks(true); ticks = 0;
+                parallel = p; baseParallel = base; duration = time; ticks = 0;
                 List<ItemStack> snapshot = new ArrayList<>();
                 for (int i = 0; i < 8; i++) snapshot.add(plan.consumed[i] == 0 ? ItemStack.EMPTY : host.inputs().get(i).copyWithCount(plan.consumed[i]));
                 reserved = List.copyOf(snapshot);
                 reservedFluid = plan.fluidConsumed == 0 ? FluidStack.EMPTY : host.inputFluid().copyWithAmount(plan.fluidConsumed);
-                host.dirty(); break search;
+                host.dirty(); break;
             }
         }
         if (id == null) return;
-        if (ticks < duration) { ticks++; host.dirty(); }
+        if (ticks < duration) { ticks = MachineTime.advance(id, ticks, duration); host.dirty(); }
         if (ticks < duration) return;
         int[] consumed = reserved.stream().mapToInt(ItemStack::getCount).toArray();
         Plan plan = finish(host, recipe, parallel, consumed);
         if (plan == null) return; // Keep the completed batch pending while either output is full.
-        host.commit(plan); reset(); host.dirty();
+        host.commit(plan, roundFee(recipe.energy(), parallel, baseParallel));
+        MachineTime.completed(parallel); reset(); host.dirty();
+    }
+
+    private static double roundFee(double fee, int copies, int base) {
+        if (copies <= base) return fee;
+        double scaled = fee * ((double) copies / base);
+        return Double.isFinite(scaled) ? scaled : Double.POSITIVE_INFINITY;
     }
     private boolean matchesReserved(Host host) {
         if (reserved.size() != 8) return false;
@@ -79,7 +99,7 @@ public final class DissolutionProcessor {
         return true;
     }
     public static Plan plan(Host host, DissolutionRecipes.Entry recipe, int parallel) {
-        if (parallel < 1 || parallel > 7) return null;
+        if (parallel < 1 || parallel > MAX_TIME_PARALLEL) return null;
         if (recipe.fluid() != null) {
             long fluid = (long) recipe.fluid().amount() * parallel;
             if (fluid > host.inputFluid().getAmount() || !recipe.fluid().ingredient().test(host.inputFluid())) return null;
@@ -162,12 +182,13 @@ public final class DissolutionProcessor {
         for (int i = 0; i < n; i++) result[i] = residual[1+i][0];
         return result;
     }
-    private void reset() { id = null; recipe = null; definition = null; reserved = List.of(); reservedFluid = FluidStack.EMPTY; ticks = duration = parallel = 0; }
+    private void reset() { id = null; recipe = null; definition = null; reserved = List.of(); reservedFluid = FluidStack.EMPTY; ticks = duration = parallel = baseParallel = 0; }
     public CompoundTag save(HolderLookup.Provider lookup) {
         CompoundTag tag = new CompoundTag();
         if (id == null) return tag;
         tag.putString("Recipe", id.toString()); tag.put("Definition", definition.copy());
         tag.putInt("Ticks", ticks); tag.putInt("Duration", duration); tag.putInt("Parallel", parallel);
+        tag.putInt("BaseParallel", baseParallel);
         ListTag inputs = new ListTag();
         for (ItemStack stack : reserved) inputs.add(stack.saveOptional(lookup));
         tag.put("Reserved", inputs); if (!reservedFluid.isEmpty()) tag.put("Fluid", reservedFluid.save(lookup));
@@ -178,12 +199,14 @@ public final class DissolutionProcessor {
         var key = ResourceLocation.tryParse(tag.getString("Recipe"));
         int time = tag.getInt("Duration"), p = tag.getInt("Parallel");
         ListTag list = tag.getList("Reserved", Tag.TAG_COMPOUND);
-        if (key == null || time < 1 || time > 160 || p < 1 || p > 7 || list.size() != 8 || !tag.contains("Definition", Tag.TAG_COMPOUND)) return;
+        int base = tag.contains("BaseParallel", Tag.TAG_INT) ? tag.getInt("BaseParallel") : p;
+        if (key == null || time < 1 || time > 160 || p < 1 || p > MAX_TIME_PARALLEL || base < 1 || base > 7
+                || list.size() != 8 || !tag.contains("Definition", Tag.TAG_COMPOUND)) return;
         boolean requiresFluid = tag.getCompound("Definition").contains("FluidPredicate");
         FluidStack fluid = tag.contains("Fluid", Tag.TAG_COMPOUND)
                 ? FluidStack.parseOptional(lookup, tag.getCompound("Fluid")) : FluidStack.EMPTY;
         if (requiresFluid != !fluid.isEmpty() || fluid.getAmount() > CAPACITY) return;
-        id = key; definition = tag.getCompound("Definition").copy(); duration = time; parallel = p;
+        id = key; definition = tag.getCompound("Definition").copy(); duration = time; parallel = p; baseParallel = base;
         ticks = Math.clamp(tag.getInt("Ticks"), 0, time);
         List<ItemStack> inputs = new ArrayList<>();
         for (int i = 0; i < 8; i++) inputs.add(ItemStack.parseOptional(lookup, list.getCompound(i)));

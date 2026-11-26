@@ -46,19 +46,20 @@ public final class FactoryProcessingJeiRecipes {
             if (!catalog.allows(recipe.id())) continue;
             var display = new FactoryProcessingJeiRecipe(recipe.id(),
                     recipe.inputs().stream().map(x -> cell(List.of(x))).toList(),
-                    recipe.outputs().stream().map(x -> cell(List.of(x))).toList(), recipe.energyAE());
+                    recipe.outputs().stream().map(x -> cell(List.of(x))).toList(), catalog.energy(recipe.id(), recipe.energyAE()));
             if (display.fits()) result.add(display);
         }
         for (var type : MekanismFactoryRecipes.recipeTypes(machines)) {
             for (var holder : type.getRecipeType().getRecipes(level)) if (catalog.allows(holder.id()))
-                display(holder.id(), holder.value()).stream().filter(entry -> catalog.allows(entry.id())).forEach(result::add);
+                display(holder.id(), holder.value()).stream().filter(entry -> catalog.allows(entry.id()))
+                        .map(entry -> priced(catalog, entry, holder.id())).forEach(result::add);
         }
         if (machines.contains(ResourceLocation.parse("mekanism:nutritional_liquifier"))) {
             for (var item : BuiltInRegistries.ITEM) {
                 var recipe = TileEntityNutritionalLiquifier.getRecipe(new ItemStack(item));
                 var itemId = BuiltInRegistries.ITEM.getKey(item);
                 var id = MekanismFactoryRecipes.nutritionalId(itemId);
-                if (recipe != null && catalog.allows(id)) result.addAll(display(id, recipe));
+                if (recipe != null && catalog.allows(id)) display(id, recipe).stream().map(entry -> priced(catalog, entry, id)).forEach(result::add);
             }
         }
         var registry = MekanismAPI.CHEMICAL_REGISTRY;
@@ -68,7 +69,13 @@ public final class FactoryProcessingJeiRecipes {
                     List.of(cell(List.of(new ChemicalStack(registry.wrapAsHolder(registry.get(MekanismFactoryRecipes.SODIUM)), MekanismFactoryRecipes.SODIUM_AMOUNT)))),
                     List.of(cell(List.of(new ChemicalStack(registry.wrapAsHolder(registry.get(MekanismFactoryRecipes.SUPERHEATED_SODIUM)), MekanismFactoryRecipes.SODIUM_AMOUNT)))));
         }
-        return List.copyOf(result);
+        return List.copyOf(result.stream().map(entry -> entry.id().equals(MekanismFactoryRecipes.SODIUM_HEATING)
+                ? priced(catalog, entry, entry.id()) : entry).toList());
+    }
+
+    private static FactoryProcessingJeiRecipe priced(MachineProcessingRecipes.Catalog catalog, FactoryProcessingJeiRecipe entry, ResourceLocation source) {
+        return new FactoryProcessingJeiRecipe(entry.id(), entry.inputs(), entry.outputs(),
+                catalog.energy(entry.id(), catalog.energy(source, entry.nativeEnergyAE())));
     }
 
     private static Cell customCell(appeng.api.stacks.GenericStack entry) {

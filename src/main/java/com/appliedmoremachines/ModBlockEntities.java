@@ -117,6 +117,10 @@ public final class ModBlockEntities {
 
     private ModBlockEntities() {}
 
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<MultiblockDisplayBlockEntity>> AE_MULTIBLOCK_DISPLAY =
+            BLOCK_ENTITIES.register(MultiblockDisplayBlock.ID, () -> BlockEntityType.Builder.of(
+                    MultiblockDisplayBlockEntity::new, ModBlocks.AE_MULTIBLOCK_DISPLAY.get()).build(null));
+
     public static void register(IEventBus modEventBus) {
         BLOCK_ENTITIES.register(modEventBus);
     }

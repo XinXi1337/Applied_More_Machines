@@ -1,18 +1,47 @@
 package com.appliedmoremachines;
 
+import com.appliedmoremachines.processing.MachineTime;
+
 import com.appliedmoremachines.production.*;
 
 import appeng.blockentity.misc.InscriberBlockEntity;
+import appeng.recipes.handlers.InscriberRecipe;
+import com.appliedmoremachines.inscriber.ParallelInscriberRecipes;
+import com.appliedmoremachines.processing.MachineProcessingRecipes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 
 /** Native AE2 machine with only its completed batch size changed. */
-public final class ParallelInscriberBlockEntity extends InscriberBlockEntity implements MultiplicationHost {
+public final class ParallelInscriberBlockEntity extends InscriberBlockEntity implements MultiplicationHost, MachineTime.Target {
+    private final MachineTime.State machineTime = new MachineTime.State();
+    @Override public MachineTime.State machineTime() { return machineTime; }
+    @Override public boolean acceptsMachineTime() { return false; }
     private final MultiplicationUpgrade multiplicationUpgrade = new MultiplicationUpgrade(this);
     @Override public MultiplicationUpgrade multiplicationUpgrade() { return multiplicationUpgrade; }
 
     private final int parallel;
+    private double recipeFee = -1;
+
+    @Override public InscriberRecipe getTask() {
+        var world = getLevel();
+        if (world == null) return super.getTask();
+        var rules = processingRules(world);
+        if (rules.additions().isEmpty() && rules.excluded().isEmpty() && rules.fees().isEmpty()) {
+            recipeFee = -1;
+            return super.getTask();
+        }
+        var inv = getInternalInventory();
+        var match = ParallelInscriberRecipes.find(world, rules, inv.getStackInSlot(2), inv.getStackInSlot(0), inv.getStackInSlot(1));
+        recipeFee = match == null ? -1 : match.fee();
+        return match == null ? null : match.recipe();
+    }
+
+    public MachineProcessingRecipes.Catalog processingRules(net.minecraft.world.level.Level world) {
+        return MachineProcessingRecipes.forMachine(world, parallel == 8 ? "inscriber_x8" : "inscriber_x64");
+    }
+
+    public double recipeEnergyScale() { return recipeFee < 0 ? 1 : recipeFee / (10 * getMaxProcessingTime()); }
 
     public ParallelInscriberBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state, int parallel) {
         super(type, pos, state);
@@ -27,6 +56,7 @@ public final class ParallelInscriberBlockEntity extends InscriberBlockEntity imp
         return dedicatedNativeUpgrades;
     }
     @Override public appeng.api.networking.ticking.TickRateModulation tickingRequest(appeng.api.networking.IGridNode node, int elapsed) {
+        if (!MachineTime.enter(this)) return appeng.api.networking.ticking.TickRateModulation.SAME;
         // Migrate the previously accepted card without leaving it visible to DE's native output hooks.
         var nativeUpgrades = super.getUpgrades();
         for (int slot = 0; slot < nativeUpgrades.size(); slot++) {

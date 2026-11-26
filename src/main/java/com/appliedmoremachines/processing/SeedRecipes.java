@@ -27,7 +27,23 @@ public final class SeedRecipes {
         Collection<RecipeHolder<?>> loaded = manager.getRecipes();
         Cache cache = CACHES.get(manager);
         if (cache == null || cache.loaded != loaded) {
-            cache = new Cache(loaded, MysticalSeedRecipes.read(level));
+            var catalog = MachineProcessingRecipes.forMachine(level, "altar");
+            var recipes = new java.util.ArrayList<SeedRecipe>();
+            for (var holder : catalog.additions()) {
+                var rule = holder.value();
+                var ingredients = rule.itemInputs();
+                var list = net.minecraft.core.NonNullList.<net.minecraft.world.item.crafting.Ingredient>create();
+                list.addAll(ingredients);
+                var source = new net.minecraft.world.item.crafting.ShapelessRecipe("",
+                        net.minecraft.world.item.crafting.CraftingBookCategory.MISC, rule.getResultItem(level.registryAccess()), list);
+                var recipe = new SeedRecipe(holder.id(), source, ingredients, ingredients.size(), 1);
+                recipes.add(new SeedRecipe(recipe.id(), source, ingredients, recipe.width(), recipe.height(), recipe.quantities(),
+                        recipe.displayCells(), rule.energy() < 0 ? InfusionTiming.AE_PER_CRAFT : rule.energy()));
+            }
+            for (var recipe : MysticalSeedRecipes.read(level)) if (catalog.allows(recipe.id()))
+                recipes.add(new SeedRecipe(recipe.id(), recipe.source(), recipe.ingredients(), recipe.width(), recipe.height(),
+                        recipe.quantities(), recipe.displayCells(), catalog.energy(recipe.id(), recipe.energy())));
+            cache = new Cache(loaded, List.copyOf(recipes));
             CACHES.put(manager, cache);
         }
         return cache.recipes;

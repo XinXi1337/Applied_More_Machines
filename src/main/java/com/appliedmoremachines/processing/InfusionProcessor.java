@@ -84,9 +84,10 @@ public final class InfusionProcessor {
             matchedInputs = null;
             reset();
         } else if ((MultiplicationUpgrade.active(inventory) || fitsOutput(inventory, plan.result())) && energy.getAECurrentPower() >= plan.energyCost()) {
-            ticks++;
+            ticks = MachineTime.advance(matchedRecipe.id(), ticks, duration);
             if (ticks >= duration) {
                 energy.extractAEPower(plan.energyCost(), Actionable.MODULATE, PowerMultiplier.ONE);
+                MachineTime.completed(1);
                 for (int slot = 0; slot < AltarInputs.COUNT; slot++) {
                     inventory.setItem(AltarInputs.slot(slot), plan.inputsAfter().get(slot).copy());
                 }

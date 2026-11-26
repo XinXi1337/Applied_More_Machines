@@ -5,6 +5,7 @@ import appeng.api.stacks.*;
 import appeng.crafting.pattern.AEProcessingPattern;
 import com.appliedmoremachines.AppliedMoreMachines;
 import com.appliedmoremachines.factory.FactoryAmounts;
+import com.appliedmoremachines.factory.FactoryEnergy;
 import com.appliedmoremachines.processing.MachineProcessingRecipe;
 import com.appliedmoremachines.processing.MachineProcessingRecipes;
 import java.lang.reflect.Method;
@@ -20,7 +21,7 @@ import net.minecraft.world.level.Level;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.fluids.FluidStack;
 
-/** One shared native catalog for pattern admission, execution and JEI. No power production. */
+/** One shared recipe catalog for pattern admission, execution and JEI. */
 public final class ReactorRecipes {
     private static final String API = "it.zerono.mods.extremereactors.api.";
     private static final String RECIPES = "it.zerono.mods.extremereactors.gamecontent.multiblock.";
@@ -38,11 +39,22 @@ public final class ReactorRecipes {
     public record Ingredient(List<GenericStack> alternatives, Predicate<AEKey> test, ToLongFunction<AEKey> amount) {
         public Ingredient { alternatives = List.copyOf(alternatives); }
     }
-    public record Entry(ResourceLocation id, List<Ingredient> inputs, List<GenericStack> outputs) {
+    public record Entry(ResourceLocation id, List<Ingredient> inputs, List<GenericStack> outputs, double energy,
+            boolean nativeFuel) {
+        public Entry(ResourceLocation id, List<Ingredient> inputs, List<GenericStack> outputs) {
+            this(id, inputs, outputs, FactoryEnergy.ROUND_COST);
+        }
+        public Entry(ResourceLocation id, List<Ingredient> inputs, List<GenericStack> outputs, double energy) {
+            this(id, inputs, outputs, energy, false);
+        }
         public Entry { inputs = List.copyOf(inputs); outputs = List.copyOf(outputs); }
         public boolean matches(Map<AEKey, Long> actual) { return allocate(inputs, 0, new LinkedHashMap<>(actual)); }
     }
-    public record Match(String recipe, Map<AEKey, Long> inputs, Map<AEKey, Long> outputs) {
+    public record Match(String recipe, Map<AEKey, Long> inputs, Map<AEKey, Long> outputs, double energy,
+            boolean nativeFuel) {
+        public Match(String recipe, Map<AEKey, Long> inputs, Map<AEKey, Long> outputs) {
+            this(recipe, inputs, outputs, FactoryEnergy.ROUND_COST, false);
+        }
         public int parallelMultiplier() { return 1; }
     }
 
@@ -54,7 +66,7 @@ public final class ReactorRecipes {
             if (inputs.isEmpty() || outputs.isEmpty() || delivered != null && !inputs.equals(delivered)) return null;
             for (Entry entry : entries(level)) {
                 if (FactoryAmounts.of(entry.outputs()).equals(outputs) && entry.matches(inputs))
-                    return new Match(entry.id().toString(), inputs, outputs);
+                    return new Match(entry.id().toString(), inputs, outputs, entry.energy(), entry.nativeFuel());
             }
         } catch (ArithmeticException | IllegalArgumentException ex) { return null; }
         return null;
@@ -87,7 +99,8 @@ public final class ReactorRecipes {
         for (var holder : catalog.additions()) {
             var recipe = holder.value();
             result.add(new Entry(holder.id(), recipe.inputs().stream().map(stack -> new Ingredient(List.of(stack),
-                    stack.what()::equals, key -> stack.amount())).toList(), recipe.outputs()));
+                    stack.what()::equals, key -> stack.amount())).toList(), recipe.outputs(),
+                    recipe.energy() < 0 ? FactoryEnergy.ROUND_COST : recipe.energy()));
         }
         int customCount = result.size();
         for (var holder : loaded) {
@@ -118,6 +131,8 @@ public final class ReactorRecipes {
             AppliedMoreMachines.LOGGER.warn("Cannot read Extreme Reactors fuel mappings", ex);
         }
         result.subList(customCount, result.size()).removeIf(entry -> !catalog.allows(entry.id()));
+        result.subList(customCount, result.size()).replaceAll(entry -> new Entry(entry.id(), entry.inputs(), entry.outputs(),
+                catalog.energy(entry.id(), entry.energy()), entry.nativeFuel()));
         List<Entry> snapshot = List.copyOf(result);
         CACHE.put(level, new Snapshot(generation, manager, loaded, snapshot));
         return snapshot;
@@ -182,7 +197,7 @@ public final class ReactorRecipes {
                 var id = ResourceLocation.fromNamespaceAndPath(AppliedMoreMachines.MOD_ID,
                         "reactor_fuel/" + fuelId.getNamespace() + "/" + fuelId.getPath() + "/" + seen.size());
                 Ingredient ingredient = new Ingredient(List.of(in), key -> key.equals(in.what()), key -> in.amount());
-                result.add(new Entry(id, List.of(ingredient), List.of(out)));
+                result.add(new Entry(id, List.of(ingredient), List.of(out), FactoryEnergy.ROUND_COST, true));
             }
         }
     }

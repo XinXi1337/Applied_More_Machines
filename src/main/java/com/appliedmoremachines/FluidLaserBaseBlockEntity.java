@@ -1,5 +1,7 @@
 package com.appliedmoremachines;
 
+import com.appliedmoremachines.processing.MachineTime;
+
 import com.appliedmoremachines.production.*;
 
 import appeng.api.config.*;
@@ -27,7 +29,9 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 
 public final class FluidLaserBaseBlockEntity extends BaseContainerBlockEntity
-        implements IGridConnectedBlockEntity, IAEPowerStorage, WorldlyContainer, FluidLaserProcessor.Host, MultiplicationHost {
+        implements IGridConnectedBlockEntity, IAEPowerStorage, WorldlyContainer, FluidLaserProcessor.Host, MultiplicationHost, MachineTime.Target {
+    private final MachineTime.State machineTime = new MachineTime.State();
+    @Override public MachineTime.State machineTime() { return machineTime; }
     private final MultiplicationUpgrade multiplicationUpgrade = new MultiplicationUpgrade(this);
     @Override public MultiplicationUpgrade multiplicationUpgrade() { return multiplicationUpgrade; }
 
@@ -135,6 +139,7 @@ public final class FluidLaserBaseBlockEntity extends BaseContainerBlockEntity
         }
     }
     public void serverTick(){
+        if (!MachineTime.enter(this)) return;
         if (!multiplicationUpgrade.tick()) return;
         if(level==null||level.isClientSide)return;
         if(mainNode.isActive()&&getAECurrentPower()<getAEMaxPower()) mainNode.ifPresent(grid ->
@@ -143,8 +148,12 @@ public final class FluidLaserBaseBlockEntity extends BaseContainerBlockEntity
         processing.tick(this,mainNode.isActive(),FluidLaserRecipes.all(level),level.registryAccess());
     }
     @Override public boolean powered(){return getAECurrentPower()>=FluidLaserProcessor.COST;}
+    @Override public boolean powered(double fee){return getAECurrentPower()>=fee;}
     @Override public void commit(FluidStack[] outputs){
-        extractAEPower(FluidLaserProcessor.COST,Actionable.MODULATE,PowerMultiplier.ONE);
+        commit(outputs, FluidLaserProcessor.COST);
+    }
+    @Override public void commit(FluidStack[] outputs, double fee){
+        extractAEPower(fee,Actionable.MODULATE,PowerMultiplier.ONE);
         for(int i=0;i<3;i++)if(!outputs[i].isEmpty())fluids[i]=MultiplicationOutputs.fluid(this, fluids[i], outputs[i], FluidLaserProcessor.CAPACITY);
         setChanged();
     }

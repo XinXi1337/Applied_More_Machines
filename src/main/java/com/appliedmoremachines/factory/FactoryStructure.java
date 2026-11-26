@@ -79,7 +79,7 @@ public final class FactoryStructure {
         bounding = upgrades.values().stream().flatMap(List::stream).filter(Cell::generated).map(Cell::offset).toList();
         requiredBlocks = Set.copyOf(cells.stream().map(Cell::block).toList());
         if (cells.size() != 6182 || controllers.size() != 2 || casings.size() != 187
-                || optionalPatterns.size() != 12 || patterns.size() != 13 || bounding.size() != 2) {
+                || optionalPatterns.size() != 21 || patterns.size() - optionalPatterns.size() != 1 || bounding.size() != 2) {
             throw new IllegalStateException("Invalid AE factory structure definition");
         }
     }

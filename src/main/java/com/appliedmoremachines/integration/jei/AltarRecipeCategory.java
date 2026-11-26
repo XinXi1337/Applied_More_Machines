@@ -76,7 +76,9 @@ public final class AltarRecipeCategory implements IRecipeCategory<SeedRecipe> {
     @Override
     public void getTooltip(ITooltipBuilder tooltip, SeedRecipe recipe, IRecipeSlotsView slots, double x, double y) {
         if (x >= WORK_OFFSET_X + 78 && x <= WORK_OFFSET_X + 140 && y >= 32 && y <= 66) {
-            tooltip.add(Component.translatable("gui.ae2mm.recipe_cost"));
+            tooltip.add(recipe.energy() == com.appliedmoremachines.processing.InfusionTiming.AE_PER_CRAFT
+                    ? Component.translatable("gui.ae2mm.recipe_cost")
+                    : Component.literal(java.text.NumberFormat.getNumberInstance(java.util.Locale.ROOT).format(recipe.energy()) + " AE"));
         }
     }
 }

@@ -165,6 +165,7 @@ public final class ReactorControllerScreen extends AbstractContainerScreen<React
     private Component statusText() {
         return switch (menu.actionStatus()) {
             case ReactorControllerBlockEntity.STATUS_TANK_NOT_EMPTY -> Component.translatable("gui.ae2mm.reactor.tank_not_empty");
+            case ReactorControllerBlockEntity.STATUS_CONTAINER_NOT_EMPTY -> Component.translatable("gui.ae2mm.reactor.container_not_empty");
             case ReactorControllerBlockEntity.STATUS_MATERIALS ->
                     Component.translatable("gui.ae2mm.factory.not_enough",
                             Math.max(1, menu.actionAmount()));

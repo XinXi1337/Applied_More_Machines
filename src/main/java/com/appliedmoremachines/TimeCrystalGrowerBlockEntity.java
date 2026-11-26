@@ -1,5 +1,7 @@
 package com.appliedmoremachines;
 
+import com.appliedmoremachines.processing.MachineTime;
+
 import appeng.api.config.AccessRestriction;
 import appeng.api.config.Actionable;
 import appeng.api.config.PowerMultiplier;
@@ -42,7 +44,9 @@ import com.appliedmoremachines.automation.BulkItemExport;
 import static com.appliedmoremachines.grower.TimeCrystalGrowerItems.*;
 
 public final class TimeCrystalGrowerBlockEntity extends BaseContainerBlockEntity
-        implements IGridConnectedBlockEntity, IAEPowerStorage, WorldlyContainer {
+        implements IGridConnectedBlockEntity, IAEPowerStorage, WorldlyContainer, MachineTime.Target {
+    private final MachineTime.State machineTime = new MachineTime.State();
+    @Override public MachineTime.State machineTime() { return machineTime; }
     private NonNullList<ItemStack> items = NonNullList.withSize(SIZE, ItemStack.EMPTY);
     private ItemStack work = ItemStack.EMPTY;
     private int ticks, duration, outputSides;
@@ -183,6 +187,7 @@ public final class TimeCrystalGrowerBlockEntity extends BaseContainerBlockEntity
     }
 
     public void serverTick() {
+        if (!MachineTime.enter(this)) return;
         if (level == null || level.isClientSide || isRemoved()) return;
         boolean online = mainNode.isActive();
         if (online && getAECurrentPower() < getAEMaxPower()) mainNode.ifPresent(grid ->
@@ -195,10 +200,14 @@ public final class TimeCrystalGrowerBlockEntity extends BaseContainerBlockEntity
     }
 
     boolean processTick(boolean online) {
-        if (!online || getAECurrentPower() < STAGE_COST) return false;
+        if (!online) return false;
         var material = work.isEmpty() ? getItem(INPUT) : work;
         int stage = TimeCrystalGrowerItems.stage(material);
         if (stage < 0 || stage >= FINAL_STAGE) return false;
+        var operation = net.minecraft.resources.ResourceLocation.parse("ae2mm:grower/stage_" + stage);
+        var rules = com.appliedmoremachines.processing.MachineProcessingRecipes.forMachine(level, "grower");
+        double fee = rules.energy(operation, STAGE_COST);
+        if (!rules.allows(operation) || getAECurrentPower() < fee) return false;
         var output = getItem(OUTPUT);
         if (!output.isEmpty() && (output.getCount() >= Math.min(output.getMaxStackSize(), getMaxStackSize())
                 || !ItemStack.isSameItemSameComponents(output, withStage(material, FINAL_STAGE)))) return false;
@@ -209,9 +218,10 @@ public final class TimeCrystalGrowerBlockEntity extends BaseContainerBlockEntity
             for (int i = UPGRADE; i < SIZE; i++) reduction += speedSteps(getItem(i));
             duration = BASE_TICKS * (10 - reduction) / 10;
         }
-        if (++ticks == duration) {
+        ticks = MachineTime.advance(ticks, duration);
+        if (ticks == duration) {
             var advanced = withStage(work, stage + 1);
-            extractAEPower(STAGE_COST, Actionable.MODULATE, PowerMultiplier.ONE);
+            extractAEPower(fee, Actionable.MODULATE, PowerMultiplier.ONE);
             if (stage + 1 == FINAL_STAGE) {
                 setItem(OUTPUT, advanced.copyWithCount(output.getCount() + 1));
                 work = ItemStack.EMPTY;

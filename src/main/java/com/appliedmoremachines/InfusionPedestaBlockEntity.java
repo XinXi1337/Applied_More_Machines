@@ -1,5 +1,7 @@
 package com.appliedmoremachines;
 
+import com.appliedmoremachines.processing.MachineTime;
+
 import com.appliedmoremachines.production.*;
 
 import appeng.api.config.AccessRestriction;
@@ -34,7 +36,9 @@ import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 public final class InfusionPedestaBlockEntity extends BaseContainerBlockEntity
-        implements IGridConnectedBlockEntity, IAEPowerStorage, MultiplicationHost {
+        implements IGridConnectedBlockEntity, IAEPowerStorage, MultiplicationHost, MachineTime.Target {
+    private final MachineTime.State machineTime = new MachineTime.State();
+    @Override public MachineTime.State machineTime() { return machineTime; }
     private final MultiplicationUpgrade multiplicationUpgrade = new MultiplicationUpgrade(this);
     @Override public MultiplicationUpgrade multiplicationUpgrade() { return multiplicationUpgrade; }
 
@@ -211,6 +215,7 @@ public final class InfusionPedestaBlockEntity extends BaseContainerBlockEntity
 
     /** Refill from the real grid, then process at most one recipe per server tick. */
     public void serverTick() {
+        if (!MachineTime.enter(this)) return;
         if (!multiplicationUpgrade.tick()) return;
         double demand = getAEMaxPower() - getAECurrentPower();
         if (demand > 0 && mainNode.isActive()) {

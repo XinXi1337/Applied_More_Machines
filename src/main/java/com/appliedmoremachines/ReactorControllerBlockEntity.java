@@ -1,5 +1,7 @@
 package com.appliedmoremachines;
 
+import com.appliedmoremachines.processing.MachineTime;
+
 import com.appliedmoremachines.production.*;
 
 import appeng.api.networking.GridHelper;
@@ -37,13 +39,17 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /** Controller UI state, shared upgrade storage and persistent structure projection. */
 public final class ReactorControllerBlockEntity extends BaseContainerBlockEntity
-        implements IGridConnectedBlockEntity, MultiplicationHost {
+        implements IGridConnectedBlockEntity, MultiplicationHost, MachineTime.Target {
+    private final MachineTime.State machineTime = new MachineTime.State();
+    @Override public MachineTime.State machineTime() { return machineTime; }
+    @Override public boolean acceptsMachineTime() { return false; }
     private final MultiplicationUpgrade multiplicationUpgrade = new MultiplicationUpgrade(this);
     @Override public MultiplicationUpgrade multiplicationUpgrade() { return multiplicationUpgrade; }
 
     public static final int UPGRADE_COUNT = 1;
     public static final int STATUS_IDLE = 0;
     public static final int STATUS_TANK_NOT_EMPTY = 10;
+    public static final int STATUS_CONTAINER_NOT_EMPTY = 11;
     public static final int STATUS_MATERIALS = 1;
     public static final int STATUS_CONFLICT = 2;
     public static final int STATUS_PLACED = 3;
@@ -57,6 +63,7 @@ public final class ReactorControllerBlockEntity extends BaseContainerBlockEntity
     private NonNullList<ItemStack> items = NonNullList.withSize(UPGRADE_COUNT, ItemStack.EMPTY);
     private ReactorFormation formation;
     private ReactorFormation processingFormation;
+    private ReactorFormation legacyProcessingFormation;
     private List<GenericStack> taskDisplay = List.of();
     private boolean checked;
     private final java.util.Map<appeng.api.stacks.AEKey,Long> structureReturns = new java.util.LinkedHashMap<>();
@@ -247,6 +254,7 @@ public final class ReactorControllerBlockEntity extends BaseContainerBlockEntity
     }
 
     public void serverTick() {
+        if (!MachineTime.enter(this)) return;
         if (!multiplicationUpgrade.tick()) return;
         if (level == null || level.isClientSide) return;
         if (actionStatusTicks > 0 && --actionStatusTicks == 0) setActionStatus(STATUS_IDLE, 0);
@@ -268,6 +276,14 @@ public final class ReactorControllerBlockEntity extends BaseContainerBlockEntity
             if (!taskDisplay.equals(nextDisplay)) {
                 taskDisplay = nextDisplay;
                 level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+            }
+        }
+        if (legacyProcessingFormation != null && level instanceof net.minecraft.server.level.ServerLevel server) {
+            var legacy = ReactorProcessingData.get(server.getServer()).engine(server, legacyProcessingFormation);
+            if (legacy.hasWork()) legacy.drainLegacy(this, server);
+            if (!legacy.hasWork()) {
+                legacyProcessingFormation = null;
+                setChanged();
             }
         }
     }
@@ -377,6 +393,11 @@ public final class ReactorControllerBlockEntity extends BaseContainerBlockEntity
             tag.putLong("ProcessingOrigin", processingFormation().origin().asLong());
             tag.putInt("ProcessingRotation", processingFormation().quarterTurns());
         }
+        tag.putBoolean("ReactorLayoutRevised", true);
+        if (legacyProcessingFormation != null) {
+            tag.putLong("LegacyProcessingOrigin", legacyProcessingFormation.origin().asLong());
+            tag.putInt("LegacyProcessingRotation", legacyProcessingFormation.quarterTurns());
+        }
         mainNode.saveToNBT(tag);
     }
 
@@ -397,6 +418,13 @@ public final class ReactorControllerBlockEntity extends BaseContainerBlockEntity
         projectionEnabled = tag.getBoolean("ProjectionEnabled");
         processingFormation = tag.contains("ProcessingOrigin", CompoundTag.TAG_LONG)
                 ? new ReactorFormation(BlockPos.of(tag.getLong("ProcessingOrigin")), tag.getInt("ProcessingRotation")) : formation;
+        legacyProcessingFormation = tag.contains("LegacyProcessingOrigin", CompoundTag.TAG_LONG)
+                ? new ReactorFormation(BlockPos.of(tag.getLong("LegacyProcessingOrigin")), tag.getInt("LegacyProcessingRotation")) : null;
+        if (tag.contains("ProcessingOrigin", CompoundTag.TAG_LONG) && !tag.getBoolean("ReactorLayoutRevised")) {
+            legacyProcessingFormation = processingFormation;
+            processingFormation = null;
+            formation = null;
+        }
         var display = new java.util.ArrayList<GenericStack>();
         for (var value : tag.getList("TaskDisplay", CompoundTag.TAG_COMPOUND)) {
             var stack = GenericStack.readTag(registries, (CompoundTag) value);

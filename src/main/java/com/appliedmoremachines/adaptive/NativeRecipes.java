@@ -2,6 +2,10 @@ package com.appliedmoremachines.adaptive;
 
 import appeng.api.config.PowerMultiplier;
 import appeng.api.config.PowerUnit;
+import appeng.api.stacks.AEFluidKey;
+import appeng.api.stacks.AEItemKey;
+import com.appliedmoremachines.processing.MachineProcessingRecipe;
+import com.appliedmoremachines.processing.MachineProcessingRecipes;
 import java.lang.reflect.*;
 import java.util.*;
 import java.util.function.Predicate;
@@ -49,20 +53,41 @@ public final class NativeRecipes {
         if (manager != current || recipeCollection != collection) { manager=current; recipeCollection=collection; CACHE.clear(); }
         if (kind == AdaptiveKind.NONE) return List.of();
         return CACHE.computeIfAbsent(kind, k -> {
-            if (k == AdaptiveKind.SIMULATION) return SimulationRoomNative.recipes(current);
+            var rules = MachineProcessingRecipes.forMachine(level, "adaptive/" + k.name().toLowerCase(Locale.ROOT));
+            if (k == AdaptiveKind.SIMULATION) return SimulationRoomNative.recipes(current).stream()
+                    .filter(r -> rules.allows(r.id())).map(r -> priced(r, rules)).toList();
             List<Entry> result = new ArrayList<>();
+            for (var holder : rules.additions()) {
+                var rule = holder.value();
+                var fluid = configuredFluid(rule.inputs());
+                result.add(new Entry(holder.id(), rule, rule.inputs().stream().filter(s -> s.what() instanceof AEItemKey)
+                        .map(s -> new Need(MachineProcessingRecipe.ingredient(s), (int)s.amount())).toList(),
+                        f -> FluidStack.isSameFluidSameComponents(f, fluid), fluid.getAmount(),
+                        rule.outputs().stream().filter(s -> s.what() instanceof AEItemKey).map(MachineProcessingRecipe::item).toList(),
+                        configuredFluid(rule.outputs()), rule.energy() < 0 ? 4000 : rule.energy(), 0, null));
+            }
             Collection<?> recipes = k == AdaptiveKind.OVERLOAD
                     ? (Collection<?>) staticCall(LT+"recipe.OverloadProcessingRecipeCatalog", "recipes", current) : collection;
             for (Object value : recipes) {
                 var holder = (RecipeHolder<?>) value; Object recipe = holder.value();
+                if (!rules.allows(holder.id())) continue;
                 String expected = switch(k) { case CUTTER -> "CircuitCutterRecipe"; case ETCHER -> "CircuitEtcherRecipe";
                     case ASSEMBLER -> "CrystalAssemblerRecipe"; case REACTION -> "ReactionChamberRecipe"; default -> "OverloadProcessingRecipe"; };
                 if (!recipe.getClass().getSimpleName().equals(expected)) continue;
-                try { if (k != AdaptiveKind.OVERLOAD || !holder.value().isIncomplete()) result.add(read(holder.id(), recipe, k)); }
+                try { if (k != AdaptiveKind.OVERLOAD || !holder.value().isIncomplete()) result.add(priced(read(holder.id(), recipe, k), rules)); }
                 catch (RuntimeException error) { report(holder.id().toString(), error); }
             }
             return List.copyOf(result);
         });
+    }
+    private static Entry priced(Entry r, MachineProcessingRecipes.Catalog rules) {
+        double fee = rules.energy(r.id(), r.energy());
+        return fee == r.energy() ? r : new Entry(r.id(), r.nativeRecipe(), r.items(), r.fluidTest(), r.fluidAmount(),
+                r.outputs(), r.fluidOutput(), fee, r.lightning(), r.tier());
+    }
+    private static FluidStack configuredFluid(List<appeng.api.stacks.GenericStack> stacks) {
+        return stacks.stream().filter(s -> s.what() instanceof AEFluidKey).findFirst()
+                .map(s -> ((AEFluidKey)s.what()).toStack((int)s.amount())).orElse(FluidStack.EMPTY);
     }
     @SuppressWarnings("unchecked")
     private static Entry read(ResourceLocation id, Object r, AdaptiveKind kind) {

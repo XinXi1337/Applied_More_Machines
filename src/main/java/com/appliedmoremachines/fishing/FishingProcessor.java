@@ -1,5 +1,7 @@
 package com.appliedmoremachines.fishing;
 
+import com.appliedmoremachines.processing.MachineTime;
+
 import com.appliedmoremachines.production.*;
 
 import appeng.api.config.Actionable;
@@ -32,6 +34,12 @@ public final class FishingProcessor {
 
     public void tick(Container inventory, IAEPowerStorage energy, boolean active, boolean rod,
             int speed, int overload, int selectedMode, IntFunction<List<ItemStack>> sample, Runnable dirty) {
+        tick(inventory, energy, active, rod, speed, overload, selectedMode, sample, dirty, null);
+    }
+
+    public void tick(Container inventory, IAEPowerStorage energy, boolean active, boolean rod,
+            int speed, int overload, int selectedMode, IntFunction<List<ItemStack>> sample, Runnable dirty,
+            net.minecraft.world.level.Level level) {
         if (!active || !rod) return;
         if (paid) {
             if (insertAll(inventory, pending)) { reset(); dirty.run(); }
@@ -45,15 +53,27 @@ public final class FishingProcessor {
             pending.clear();
             dirty.run();
         }
-        if (energy.getAECurrentPower() <= 0) return;
+        var operation = net.minecraft.resources.ResourceLocation.parse("ae2mm:fishing/" + switch ((hasBatch() ? mode : selectedMode) & 3) {
+            case FishingLoot.FISH -> "fish"; case FishingLoot.TREASURE -> "treasure";
+            case FishingLoot.SPECIAL -> "special"; default -> "normal";
+        });
+        var rules = com.appliedmoremachines.processing.MachineProcessingRecipes.forMachine(level, "fishing");
+        if (!rules.allows(operation)) {
+            if (hasBatch()) { reset(); dirty.run(); }
+            return;
+        }
+        double fee = rules.energy(operation, COST_PER_DRAW);
+        if (fee > 0 && energy.getAECurrentPower() <= 0) return;
         if (!hasBatch()) {
             duration = duration(speed, overload);
-            draws = draws(speed, overload);
+            int base = draws(speed, overload);
+            draws = MachineTime.parallel(operation, base, duration, 32);
+            if (fee > 0) draws = (int) Math.min(draws, Math.max(base, Math.floor(energy.getAECurrentPower() / fee)));
             mode = selectedMode;
             multiplied = MultiplicationUpgrade.active(inventory);
         }
-        if (ticks < duration) { ticks++; dirty.run(); }
-        if (ticks < duration || energy.getAECurrentPower() < draws * COST_PER_DRAW) return;
+        if (ticks < duration) { ticks = MachineTime.advance(operation, ticks, duration); dirty.run(); }
+        if (ticks < duration || energy.getAECurrentPower() < draws * fee) return;
         while (completedDraws < draws) {
             List<ItemStack> catchItems = sample.apply(mode).stream().filter(s -> !s.isEmpty()).toList();
             // A probability miss is still one completed attempt. Waiting for a
@@ -76,10 +96,11 @@ public final class FishingProcessor {
             completedDraws++;
             dirty.run();
         }
-        if (successfulDraws == 0) { reset(); dirty.run(); return; }
-        double cost = successfulDraws * COST_PER_DRAW;
+        if (successfulDraws == 0) { MachineTime.completed(draws); reset(); dirty.run(); return; }
+        double cost = successfulDraws * fee;
         energy.extractAEPower(cost, Actionable.MODULATE, PowerMultiplier.ONE);
         paid = true;
+        MachineTime.completed(draws);
         dirty.run();
         if (insertAll(inventory, pending)) { reset(); dirty.run(); }
     }
@@ -131,7 +152,7 @@ public final class FishingProcessor {
     public void load(CompoundTag tag, HolderLookup.Provider registries) {
         reset();
         int time = tag.getInt("Duration"), count = tag.getInt("Draws");
-        if (time < 40 || time > 200 || count < 1 || count > 9) return;
+        if (time < 40 || time > 200 || count < 1 || count > 32) return;
         duration = time; draws = count; ticks = Math.clamp(tag.getInt("Ticks"), 0, duration);
         completedDraws = Math.clamp(tag.getInt("CompletedDraws"), 0, draws);
         // Old saves counted only successful draws; keep their exact unpaid loot.

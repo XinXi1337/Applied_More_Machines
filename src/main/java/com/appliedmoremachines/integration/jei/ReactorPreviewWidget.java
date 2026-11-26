@@ -2,6 +2,7 @@ package com.appliedmoremachines.integration.jei;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.math.Axis;
+import com.appliedmoremachines.reactor.ReactorStructure;
 import mezz.jei.api.gui.widgets.IRecipeWidget;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -38,10 +39,12 @@ final class ReactorPreviewWidget implements IRecipeWidget {
         pose.pushPose();
         try {
             pose.translate(width / 2.0, height / 2.0, 120.0);
-            pose.scale(3.8F, -3.8F, 3.8F);
+            var size = ReactorStructure.definition().size();
+            float scale = (float) (Math.min(width, height) / Math.sqrt(size.distSqr(net.minecraft.core.BlockPos.ZERO)));
+            pose.scale(scale, -scale, scale);
             pose.mulPose(Axis.XP.rotationDegrees(rotation.pitch));
             pose.mulPose(Axis.YP.rotationDegrees(rotation.yaw));
-            pose.translate(-6.0, -5.5, -6.0);
+            pose.translate(-size.getX() / 2.0, -size.getY() / 2.0, -size.getZ() / 2.0);
 
             var minecraft = Minecraft.getInstance();
             BlockRenderDispatcher renderer = minecraft.getBlockRenderer();

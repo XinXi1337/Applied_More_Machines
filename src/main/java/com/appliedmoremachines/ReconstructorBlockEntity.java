@@ -1,5 +1,7 @@
 package com.appliedmoremachines;
 
+import com.appliedmoremachines.processing.MachineTime;
+
 import appeng.api.config.AccessRestriction;
 import appeng.api.config.Actionable;
 import appeng.api.config.PowerMultiplier;
@@ -42,7 +44,9 @@ import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.items.IItemHandler;
 
 public final class ReconstructorBlockEntity extends BaseContainerBlockEntity
-        implements IGridConnectedBlockEntity, IAEPowerStorage, WorldlyContainer {
+        implements IGridConnectedBlockEntity, IAEPowerStorage, WorldlyContainer, MachineTime.Target {
+    private final MachineTime.State machineTime = new MachineTime.State();
+    @Override public MachineTime.State machineTime() { return machineTime; }
     public static final String ID = "ae_atomic_reconstructor";
     public static final int INPUT = 0, OUTPUT = 1, UPGRADE = 2, SIZE = 6, BEAM_TICKS = 10;
     public static final int CAPACITY_AE = 1_000_000;
@@ -179,6 +183,7 @@ public final class ReconstructorBlockEntity extends BaseContainerBlockEntity
     }
 
     public void serverTick() {
+        if (!MachineTime.enter(this)) return;
         if (level == null || level.isClientSide || isRemoved()) return;
         boolean active = mainNode.isActive();
         if (active && getAECurrentPower() < CAPACITY_AE) mainNode.ifPresent(grid ->
@@ -204,23 +209,27 @@ public final class ReconstructorBlockEntity extends BaseContainerBlockEntity
         if (match == null) return false;
         var output = getItem(OUTPUT);
         if (batch == null) {
-            int count = ReconstructorBatch.fit(input, output, match, getAECurrentPower());
-            if (count <= 0) return false;
             int speedSteps = 0;
             for (int slot = UPGRADE; slot < SIZE; slot++) speedSteps += TimeCrystalGrowerItems.speedSteps(getItem(slot));
+            int duration = ReconstructorBatch.duration(speedSteps);
+            int limit = MachineTime.parallel(match.id(), ReconstructorBatch.MAX_PARALLEL, duration);
+            int count = ReconstructorBatch.fit(input, output, match, getAECurrentPower(), limit);
+            if (count <= 0) return false;
             batch = new ReconstructorBatch(match.id(), input.copyWithCount(1), match.output().copy(),
-                    match.energyFe(), count, ReconstructorBatch.duration(speedSteps));
+                    match.energyFe(), count, duration);
         }
         int produced = batch.count() * batch.output().getCount();
         double cost = batch.count() * match.energyAe();
         if (getAECurrentPower() < cost || ReconstructorBatch.outputRoom(output, batch.output()) < produced) return false;
-        if (++progress < batch.duration()) {
+        progress = MachineTime.advance(batch.recipe(), progress, batch.duration());
+        if (progress < batch.duration()) {
             setChanged();
             return false;
         }
         if (cost > 0) extractAEPower(cost, Actionable.MODULATE, PowerMultiplier.ONE);
         removeItem(INPUT, batch.count());
         setItem(OUTPUT, batch.output().copyWithCount(output.getCount() + produced));
+        MachineTime.completed(batch.count());
         batch = null;
         progress = 0;
         setChanged();

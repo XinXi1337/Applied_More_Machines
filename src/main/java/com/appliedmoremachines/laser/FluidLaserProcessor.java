@@ -1,6 +1,7 @@
 package com.appliedmoremachines.laser;
 
 import com.appliedmoremachines.production.*;
+import com.appliedmoremachines.processing.MachineTime;
 
 import com.appliedmoremachines.latex.LatexUpgrades;
 import java.util.*;
@@ -16,7 +17,9 @@ public final class FluidLaserProcessor {
     public interface Host extends Container {
         FluidStack tankContents(int tank);
         boolean powered();
+        default boolean powered(double fee) { return powered(); }
         void commit(FluidStack[] outputs);
+        default void commit(FluidStack[] outputs, double fee) { commit(outputs); }
         void dirty();
     }
     private int ticks, duration;
@@ -31,11 +34,12 @@ public final class FluidLaserProcessor {
 
     public void tick(Host host, boolean active, List<FluidLaserRecipes.Entry> recipes, HolderLookup.Provider lookup) {
         FluidLaserRecipes.Entry[] candidates = new FluidLaserRecipes.Entry[3];
-        for (var recipe : recipes) if (FluidLaserSlots.ready(host,recipe.lane()) && candidates[recipe.lane()] == null)
+        for (var recipe : recipes) if (FluidLaserSlots.ready(host,recipe.lane()) && candidates[recipe.lane()] == null
+                && (recipe.lens().isEmpty() || recipe.lens().test(host.getItem(FluidLaserSlots.LENS + recipe.lane()))))
             candidates[recipe.lane()] = recipe;
         CompoundTag current = signature(host,candidates,lookup);
         if (signature != null && !signature.equals(current)) { resetWork(); host.dirty(); }
-        if (!active || !host.powered()) return;
+        if (!active) return;
         // Any full tank halts the whole machine, even when its catalyst group is temporarily absent.
         for (int lane=0; lane<3 && !MultiplicationUpgrade.active(host); lane++) if (host.tankContents(lane).getAmount() >= CAPACITY) return;
         var upgrades = LatexUpgrades.stats(host,FluidLaserSlots.UPGRADE);
@@ -45,9 +49,14 @@ public final class FluidLaserProcessor {
         for (int lane=0; lane<3; lane++) {
             if (candidates[lane] == null) { elapsed[lane] = 0; continue; }
             any = true;
-            amounts[lane] = Math.toIntExact(MultiplicationUpgrade.amount(host, amount(host.getItem(FluidLaserSlots.DRILL+lane).getCount(), 1), upgrades.parallel()));
-            intervals[lane] = interval(amount(host.getItem(FluidLaserSlots.DRILL+lane).getCount(), upgrades.parallel()),rate);
+            int unit = candidates[lane].fluid().getAmount() + 5 * host.getItem(FluidLaserSlots.DRILL+lane).getCount();
+            amounts[lane] = Math.toIntExact(MultiplicationUpgrade.amount(host, unit, upgrades.parallel()));
+            intervals[lane] = interval(unit * upgrades.parallel(), rate);
         }
+        double fee = 0;
+        for (int lane = 0; lane < 3; lane++) if (!planned[lane].isEmpty() && candidates[lane] != null)
+            fee = Math.max(fee, candidates[lane].energy());
+        if (!host.powered(fee)) return;
         if (!any) { if (duration != 0) { resetWork(); host.dirty(); } return; }
         if (signature == null) {
             int next = Integer.MAX_VALUE;
@@ -65,13 +74,14 @@ public final class FluidLaserProcessor {
                     || present.getAmount() + amounts[lane] > CAPACITY) return;
         }
         if (ticks < duration) {
-            ticks++;
+            int nextTick = MachineTime.advance(ticks, duration);
             for (int lane=0; lane<3; lane++) if (candidates[lane] != null)
-                elapsed[lane] = Math.min(333,elapsed[lane]+1);
+                elapsed[lane] = Math.min(333,elapsed[lane]+nextTick-ticks);
+            ticks = nextTick;
             host.dirty();
         }
         if (ticks < duration) return;
-        host.commit(Arrays.stream(planned).map(FluidStack::copy).toArray(FluidStack[]::new));
+        host.commit(Arrays.stream(planned).map(FluidStack::copy).toArray(FluidStack[]::new), fee);
         for (int lane=0; lane<3; lane++) if (!planned[lane].isEmpty()) elapsed[lane] = 0;
         resetWork(); host.dirty();
     }
@@ -83,6 +93,7 @@ public final class FluidLaserProcessor {
             if (candidates[lane] != null) {
                 entry.putString("Id",candidates[lane].id().toString());
                 entry.put("Fluid",candidates[lane].fluid().save(lookup));
+                if (candidates[lane].energy() != COST) entry.putDouble("Energy", candidates[lane].energy());
             }
             outputs.add(entry);
         }

@@ -3,6 +3,10 @@ package com.appliedmoremachines.mixin;
 import com.appliedmoremachines.production.*;
 
 import appeng.blockentity.misc.InscriberBlockEntity;
+import appeng.api.config.Actionable;
+import appeng.api.config.PowerMultiplier;
+import appeng.api.networking.energy.IEnergyService;
+import appeng.api.networking.energy.IEnergySource;
 import appeng.util.inv.AppEngInternalInventory;
 import com.appliedmoremachines.ParallelInscriberBlockEntity;
 import com.appliedmoremachines.inscriber.InscriberBatch;
@@ -14,6 +18,29 @@ import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(value = InscriberBlockEntity.class, remap = false)
 public abstract class ParallelInscriberMixin {
+    @WrapOperation(method = "lambda$tickingRequest$1", at = @At(value = "INVOKE", target =
+            "Lappeng/blockentity/misc/InscriberBlockEntity;extractAEPower(DLappeng/api/config/Actionable;Lappeng/api/config/PowerMultiplier;)D"))
+    private double amm$internalFee(InscriberBlockEntity host, double amount, Actionable mode, PowerMultiplier multiplier, Operation<Double> original) {
+        return amm$priced(amount, scaled -> original.call(host, scaled, mode, multiplier));
+    }
+
+    @WrapOperation(method = "lambda$tickingRequest$1", at = @At(value = "INVOKE", target =
+            "Lappeng/api/networking/energy/IEnergyService;extractAEPower(DLappeng/api/config/Actionable;Lappeng/api/config/PowerMultiplier;)D"))
+    private double amm$simulateFee(IEnergyService host, double amount, Actionable mode, PowerMultiplier multiplier, Operation<Double> original) {
+        return amm$priced(amount, scaled -> original.call(host, scaled, mode, multiplier));
+    }
+
+    @WrapOperation(method = "lambda$tickingRequest$1", at = @At(value = "INVOKE", target =
+            "Lappeng/api/networking/energy/IEnergySource;extractAEPower(DLappeng/api/config/Actionable;Lappeng/api/config/PowerMultiplier;)D"))
+    private double amm$chargeFee(IEnergySource host, double amount, Actionable mode, PowerMultiplier multiplier, Operation<Double> original) {
+        return amm$priced(amount, scaled -> original.call(host, scaled, mode, multiplier));
+    }
+
+    @org.spongepowered.asm.mixin.Unique
+    private double amm$priced(double amount, java.util.function.DoubleUnaryOperator payment) {
+        double scale = (Object)this instanceof ParallelInscriberBlockEntity machine ? machine.recipeEnergyScale() : 1;
+        return scale == 0 ? amount : payment.applyAsDouble(amount * scale) / scale;
+    }
     @com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod(method = "pushOutResult")
     private boolean amm$exportEntireOutput(Operation<Boolean> original) {
         if (!((Object) this instanceof ParallelInscriberBlockEntity machine)) return original.call();

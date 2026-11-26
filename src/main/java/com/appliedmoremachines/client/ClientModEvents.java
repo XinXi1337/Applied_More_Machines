@@ -66,6 +66,7 @@ public final class ClientModEvents {
 
     @SubscribeEvent
     public static void registerScreens(RegisterMenuScreensEvent event) {
+        event.register(ModMenus.AE_MULTIBLOCK_DISPLAY.get(), MultiblockDisplayScreen::new);
         event.register(ModMenus.AE_CONTAINER_PROTECTION.get(), AEContainerProtectionScreen::new);
         event.register(ModMenus.AE_ADAPTIVE_COMPACT_FACTORY.get(), AdaptiveCompactFactoryScreen::new);
         if (ModMenus.AE_INFUSION_PEDESTA != null)

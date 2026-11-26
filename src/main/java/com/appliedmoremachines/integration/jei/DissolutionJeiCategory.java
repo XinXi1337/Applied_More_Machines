@@ -76,6 +76,7 @@ public final class DissolutionJeiCategory implements IRecipeCategory<Dissolution
         if (width > 0) graphics.blit(GUI, 94, 36, 184, 8, width, 18, 256, 256);
         var font = Minecraft.getInstance().font;
         graphics.drawString(font, Component.translatable("gui.ae2mm.latex.jei.time", 8), 8, 83, 0xff413f54, false);
-        graphics.drawString(font, Component.translatable("gui.ae2mm.latex.jei.energy", "4,000"), 87, 83, 0xff413f54, false);
+        graphics.drawString(font, Component.translatable("gui.ae2mm.latex.jei.energy",
+                java.text.NumberFormat.getNumberInstance(java.util.Locale.ROOT).format(recipe.energy())), 87, 83, 0xff413f54, false);
     }
 }

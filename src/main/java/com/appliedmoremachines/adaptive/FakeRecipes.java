@@ -74,7 +74,7 @@ public final class FakeRecipes {
     public static List<Entry> available(FakeTier tier) { return all().stream().filter(r -> tier.supports(r.tier())).toList(); }
     public static List<Entry> available(Level level, FakeTier tier) {
         var catalog = MachineProcessingRecipes.forMachine(level, MachineProcessingRecipe.FAKE);
-        if (catalog.additions().isEmpty() && catalog.excluded().isEmpty()) return available(tier);
+        if (catalog.additions().isEmpty() && catalog.excluded().isEmpty() && catalog.fees().isEmpty()) return available(tier);
         List<Entry> entries = new ArrayList<>();
         for (var holder : catalog.additions()) {
             var custom = holder.value();
@@ -87,7 +87,11 @@ public final class FakeRecipes {
             entries.add(new Entry(holder.id(), required, inputs, output, fluid(custom.inputs()), fluid(custom.outputs()),
                     custom.energy() < 0 ? ENERGY : custom.energy(), true));
         }
-        available(tier).stream().filter(entry -> catalog.allows(entry.id())).forEach(entries::add);
+        available(tier).stream().filter(entry -> catalog.allows(entry.id())).forEach(entry -> {
+            double fee = catalog.energy(entry.id(), entry.energy());
+            entries.add(fee == entry.energy() ? entry : new Entry(entry.id(), entry.tier(), entry.inputs(), entry.output(),
+                    entry.fluidInput(), entry.fluidOutput(), fee, false));
+        });
         return List.copyOf(entries);
     }
     private static FluidStack fluid(List<appeng.api.stacks.GenericStack> stacks) {
@@ -182,6 +186,9 @@ public final class FakeRecipes {
                 List.of(s(Items.ORANGE_DYE, 1)), ItemStack.EMPTY,
                 new FluidStack(Fluids.WATER, 1000), new FluidStack(Fluids.LAVA, 1000)));
         add(result, FakeTier.FLAWED, "obsidian", s(Items.OBSIDIAN, 1), s(Items.COBBLESTONE, 1), s(Items.BLACK_DYE, 1));
+        add(result, FakeTier.FLAWED, "ochre_froglight", s(Items.OCHRE_FROGLIGHT, 1), s(Items.SEA_LANTERN, 1), s(Items.YELLOW_DYE, 1));
+        add(result, FakeTier.FLAWED, "verdant_froglight", s(Items.VERDANT_FROGLIGHT, 1), s(Items.SEA_LANTERN, 1), s(Items.LIME_DYE, 1));
+        add(result, FakeTier.FLAWED, "pearlescent_froglight", s(Items.PEARLESCENT_FROGLIGHT, 1), s(Items.SEA_LANTERN, 1), s(Items.PINK_DYE, 1));
         add(result, FakeTier.PERFECT, "crying_obsidian", s(Items.CRYING_OBSIDIAN, 1),
                 s(Items.OBSIDIAN, 1), s(Items.PURPLE_DYE, 1), s(Items.GHAST_TEAR, 1));
         var matterBall = item("ae2:matter_ball");

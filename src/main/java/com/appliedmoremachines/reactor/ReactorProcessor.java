@@ -7,6 +7,7 @@ import com.appliedmoremachines.factory.FactoryJobContext;
 import com.appliedmoremachines.factory.FactoryRoundPlanner;
 
 import com.appliedmoremachines.factory.FactoryEnergy;
+import com.appliedmoremachines.integration.FactoryFluxEnergy;
 
 import com.appliedmoremachines.factory.FactoryAmounts;
 
@@ -33,15 +34,16 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.neoforged.fml.ModList;
 
 /** Bounded, durable CPU input ownership and one shared round per multiblock. */
 public final class ReactorProcessor {
+    private static final long FUEL_ROUND_FE = 8_000;
     public static final int IDLE = 0, WORKING = 1, OFFLINE = 2, NO_POWER = 3,
             CHEMICAL_MISSING = 4, RECIPE_CHANGED = 5, OUTPUT_FULL = 6, UNFORMED = 7;
     private final ReactorProcessingData data;
@@ -68,6 +70,7 @@ public final class ReactorProcessor {
     private ReactorControllerBlockEntity advertisedHost;
     private final Set<ReactorControllerBlockEntity> pendingProviderUpdates = new LinkedHashSet<>();
     private long refreshed = Long.MIN_VALUE, generation = -1, lastTick = Long.MIN_VALUE;
+    private Set<AEItemKey> illegalPatterns = Set.of();
     private Object loadedRecipes;
     private long lastAccepted = Long.MIN_VALUE;
     private Map<AEItemKey, ReactorRecipes.Match> matches = new LinkedHashMap<>();
@@ -243,7 +246,18 @@ public final class ReactorProcessor {
                 missing |= result.missing();
                 invalid |= rejected && !result.missing();
                 candidates.add(result.recipe());
-                if (!rejected) multipliers.put(result.recipe(), result.multiplier());
+                if (!rejected) {
+                    multipliers.put(result.recipe(), result.multiplier());
+                    if (!task.contains("RoundFee") || task.getDouble("RoundFee") != result.energy()) {
+                        task.putDouble("RoundFee", result.energy());
+                        data.setDirty();
+                    }
+                    if (task.getBoolean("NativeFuel") != result.nativeFuel()) {
+                        if (result.nativeFuel()) task.putBoolean("NativeFuel", true);
+                        else task.remove("NativeFuel");
+                        data.setDirty();
+                    }
+                }
             }
             if (haveActive && invalidActive) {
                 resetProgress();
@@ -283,16 +297,22 @@ public final class ReactorProcessor {
             }
             validationRequired = false;
         }
-        double paid = FactoryEnergy.pay(FactoryEnergy.source(grid, source), credit);
+        double fee = work.stream().filter(batch -> batch.tag.getBoolean("Active"))
+                .mapToDouble(batch -> batch.tag.contains("RoundFee") ? batch.tag.getDouble("RoundFee") : FactoryEnergy.ROUND_COST)
+                .max().orElse(FactoryEnergy.ROUND_COST);
+        var power = FactoryEnergy.source(grid, source);
+        double paid = fee == FactoryEnergy.ROUND_COST ? FactoryEnergy.pay(power, credit) : FactoryEnergy.payNative(power, credit, fee);
         if (paid != credit) { credit = paid; data.setDirty(); }
-        if (credit + 0.000001 < FactoryEnergy.ROUND_COST) { pause(NO_POWER); return; }
+        if (credit + 0.000001 < fee) { pause(NO_POWER); return; }
         state = WORKING;
         elapsed++;
         data.setDirty();
         if (elapsed < duration) return;
+        boolean fuelRound = false;
         for (Work batch : work) {
             CompoundTag task = batch.tag;
             if (!task.getBoolean("Active")) continue;
+            fuelRound |= task.getBoolean("NativeFuel");
             task.putBoolean("Active", false);
             if (MultiplicationUpgrade.active(owner)) {
                 var outputs = FactoryAmounts.load(task.getList("Outputs", Tag.TAG_COMPOUND), registries);
@@ -307,8 +327,21 @@ public final class ReactorProcessor {
         active = 0;
         elapsed = 0; credit = 0;
         displayCache = null;
+        // Generation is a one-time round effect, never part of the pending outputs ledger.
+        if (fuelRound && ModList.get().isLoaded("appflux")) {
+            grid.getStorageService().getInventory().insert(FactoryFluxEnergy.feKey(), FUEL_ROUND_FE,
+                    Actionable.MODULATE, source);
+        }
         flush(grid, source, registries);
         if (!hasWork()) state = IDLE;
+    }
+
+    /** Do not run legacy rounds, but keep completed products and canceled input refunds deliverable. */
+    public void drainLegacy(ReactorControllerBlockEntity owner, ServerLevel level) {
+        IGrid grid = owner.aeGrid();
+        if (grid == null || lastTick == level.getGameTime()) return;
+        lastTick = level.getGameTime();
+        flush(grid, IActionSource.ofMachine(owner), level.registryAccess());
     }
 
     private record Transfer(Work work, String field, Map<AEKey, Long> amounts) {}
@@ -417,16 +450,16 @@ public final class ReactorProcessor {
     }
 
     private record ValidationKey(CompoundTag pattern, ListTag inputs, ListTag outputs) {}
-    private record Validated(String recipe, boolean missing, int multiplier) {}
+    private record Validated(String recipe, boolean missing, int multiplier, double energy, boolean nativeFuel) {}
     private Validated validate(ReactorControllerBlockEntity owner, CompoundTag task, HolderLookup.Provider registries) {
         var inputs = FactoryAmounts.load(task.getList("Inputs", Tag.TAG_COMPOUND), registries);
-        if (inputs == null || chemicalUnavailable(task)) return new Validated(null, true, 1);
+        if (inputs == null || chemicalUnavailable(task)) return new Validated(null, true, 1, 0, false);
         var key = AEKey.fromTagGeneric(registries, task.getCompound("Pattern"));
         IPatternDetails details = key instanceof AEItemKey item ? decode(item, owner) : null;
         var match = details == null ? null : cachedMatch(owner, details, inputs);
         var outputs = FactoryAmounts.load(task.getList("Outputs", Tag.TAG_COMPOUND), registries);
-        if (match == null || outputs == null || !match.outputs().equals(outputs)) return new Validated(null, false, 1);
-        return new Validated(match.recipe(), false, 1);
+        if (match == null || outputs == null || !match.outputs().equals(outputs)) return new Validated(null, false, 1, 0, false);
+        return new Validated(match.recipe(), false, 1, match.energy(), match.nativeFuel());
     }
 
     private boolean canceled(Work task) { return data.canceled(task.job); }
@@ -468,13 +501,14 @@ public final class ReactorProcessor {
         refreshed = now;
         long nextGeneration = ReactorRecipes.generation();
         List<AEItemKey> nextInstalled = new ArrayList<>();
-        Set<ResourceLocation> nextMachines = new LinkedHashSet<>();
+        Set<ResourceLocation> nextMachines = formed ? ReactorStructure.definition().blockTypes() : Set.of();
+        List<ReactorPatternBlockEntity> assemblies = new ArrayList<>();
         if (formed) {
-            for (var cell : ReactorStructure.definition().cells()) {
-                var pos = owner.formation().position(cell.offset());
+            for (var offset : ReactorStructure.definition().patternOffsets()) {
+                var pos = owner.formation().position(offset);
                 if (!level.hasChunkAt(pos)) continue;
-                nextMachines.add(BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()));
-                if (cell.block().equals(ReactorStructure.PATTERN) && level.getBlockEntity(pos) instanceof ReactorPatternBlockEntity assembly && assembly.getMainNode().isActive()) {
+                if (level.getBlockEntity(pos) instanceof ReactorPatternBlockEntity assembly && assembly.getMainNode().isActive()) {
+                    assemblies.add(assembly);
                     for (int slot = 0; slot < assembly.getContainerSize(); slot++) {
                         if (!assembly.getItem(slot).isEmpty()) nextInstalled.add(AEItemKey.of(assembly.getItem(slot)));
                     }
@@ -488,17 +522,23 @@ public final class ReactorProcessor {
             generation = nextGeneration;
             loadedRecipes = nextRecipes;
             Map<AEItemKey, IPatternDetails> nextAvailable = new LinkedHashMap<>();
+            Set<AEItemKey> nextIllegal = new LinkedHashSet<>();
             illegal = 0; chemicalPaused = 0;
             for (AEItemKey key : installed) {
                 IPatternDetails details = decode(key, owner);
                 if (details != null && cachedMatch(owner, details, null) != null) {
                     nextAvailable.put(key, details);
-                } else illegal++;
+                } else {
+                    illegal++;
+                    nextIllegal.add(key);
+                }
             }
+            illegalPatterns = Set.copyOf(nextIllegal);
             available = nextAvailable;
             bulkRecipeKinds = 0;
             queueProviderUpdates(owner);
         }
+        for (var assembly : assemblies) assembly.updateIllegalPatterns(owner.formation(), illegalPatterns);
         if (advertisedHost != nextHost) {
             if (advertisedHost != null) pendingProviderUpdates.add(advertisedHost);
             advertisedHost = nextHost;
@@ -601,7 +641,7 @@ public final class ReactorProcessor {
         }
         reindex();
         double saved = tag.getDouble("PaidAE");
-        credit = Double.isFinite(saved) ? Math.clamp(saved, 0, FactoryEnergy.ROUND_COST) : 0;
+        credit = Double.isFinite(saved) ? Math.clamp(saved, 0, Integer.MAX_VALUE) : 0;
         duration = Math.max(1, tag.getInt("Duration"));
         roundParallel = Math.max(1, tag.getInt("Parallel"));
         roundKinds = Math.max(1, tag.getInt("Kinds"));

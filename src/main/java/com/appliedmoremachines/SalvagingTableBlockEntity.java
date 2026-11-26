@@ -1,5 +1,7 @@
 package com.appliedmoremachines;
 
+import com.appliedmoremachines.processing.MachineTime;
+
 import appeng.api.config.AccessRestriction;
 import appeng.api.config.Actionable;
 import appeng.api.config.PowerMultiplier;
@@ -21,7 +23,7 @@ import appeng.api.networking.storage.IStorageWatcherNode;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
-import dev.shadowsoffire.apotheosis.affix.salvaging.SalvagingMenu;
+import com.appliedmoremachines.integration.SalvagingRecipes;
 import static com.appliedmoremachines.SalvagingTableBlock.ID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -50,7 +52,10 @@ import com.appliedmoremachines.automation.BulkItemExport;
 
 
 public final class SalvagingTableBlockEntity extends BaseContainerBlockEntity
-        implements IGridConnectedBlockEntity, IAEPowerStorage, WorldlyContainer, IStorageWatcherNode {
+        implements IGridConnectedBlockEntity, IAEPowerStorage, WorldlyContainer, IStorageWatcherNode, MachineTime.Target {
+    private final MachineTime.State machineTime = new MachineTime.State();
+    @Override public MachineTime.State machineTime() { return machineTime; }
+    @Override public boolean acceptsMachineTime() { return false; }
     static final int SIZE=18;
     private NonNullList<ItemStack> items = NonNullList.withSize(SIZE, ItemStack.EMPTY);
     private int outputSides;
@@ -108,7 +113,7 @@ public final class SalvagingTableBlockEntity extends BaseContainerBlockEntity
         level.playSound(null,pos,SoundEvents.AMETHYST_CLUSTER_STEP,SoundSource.BLOCKS,.34F,.8F+rng.nextFloat()*.2F);
         level.playSound(null,pos,SoundEvents.SMITHING_TABLE_USE,SoundSource.BLOCKS,.45F,.75F+rng.nextFloat()*.5F);
     }
-    private boolean matches(ItemStack item) { return !item.isEmpty() && !SalvagingMenu.findMatch(level,item).isEmpty(); }
+    private boolean matches(ItemStack item) { return SalvagingRecipes.find(level, item) != null; }
     static boolean place(List<ItemStack> slots, List<ItemStack> products) {
         for (var item:products) {
             int left=item.getCount();
@@ -127,14 +132,16 @@ public final class SalvagingTableBlockEntity extends BaseContainerBlockEntity
         boolean changed=false;
         for(int i=0;i<12;i++) {
             var stack=getItem(i);
-            if(stack.isEmpty() || automatic&&!SalvageProgress.eligible(stack,gems) || !matches(stack))continue;
-            while(!stack.isEmpty()&&getAECurrentPower()>=64) {
+            if(stack.isEmpty() || automatic&&!SalvageProgress.eligible(stack,gems))continue;
+            var plan = SalvagingRecipes.find(level, stack.copyWithCount(1));
+            if (plan == null) continue;
+            while(!stack.isEmpty()&&getAECurrentPower()>=plan.fee()) {
                 var one=stack.copyWithCount(1);
                 var output=new ArrayList<>(items.subList(12,18));
-                if(!automatic&&!place(new ArrayList<>(output), SalvagingMenu.getBestPossibleSalvageResults(level,one)))break;
-                var result=SalvagingMenu.getSalvageResults(level,one);
+                if(!automatic&&!place(new ArrayList<>(output), plan.results(level,one,true)))break;
+                var result=plan.results(level,one,false);
                 if(!automatic&&!place(output,result))break;
-                extractAEPower(64,Actionable.MODULATE,PowerMultiplier.ONE);stack.shrink(1);
+                extractAEPower(plan.fee(),Actionable.MODULATE,PowerMultiplier.ONE);stack.shrink(1);
                 if(automatic) { for(var s:result) if(!s.isEmpty()) pending.add(s); }
                 else for(int j=0;j<6;j++) items.set(12+j,output.get(j));
                 changed=true;setChanged();SalvageProgress.credit(level.getServer(),actor,one);
@@ -192,6 +199,7 @@ public final class SalvagingTableBlockEntity extends BaseContainerBlockEntity
         }
     }
     public void serverTick(){
+        if (!MachineTime.enter(this)) return;
         if(level==null||level.isClientSide||isRemoved())return;
         if(level.getGameTime()%4==0)pushAdjacent();
         if(!mainNode.isActive())return;

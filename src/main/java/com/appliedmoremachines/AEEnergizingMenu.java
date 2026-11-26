@@ -86,8 +86,11 @@ public final class AEEnergizingMenu extends AbstractContainerMenu {
         ItemStack stack = slot.getItem(), original = stack.copy();
         if (index < PLAYER_START || index >= UPGRADE_START) AltarTransfers.move(stack, slots.subList(PLAYER_START, PLAYER_END).reversed());
         else if (EnergizingUpgrades.isCard(stack)) AltarTransfers.move(stack, slots.subList(UPGRADE_START, UPGRADE_START + 1));
-        else if (!AltarTransfers.move(stack, slots.subList(EnergizingRecipes.rod(stack)?0:16, EnergizingRecipes.rod(stack)?16:25)))
-            AltarTransfers.move(stack, index < HOTBAR_START ? slots.subList(HOTBAR_START, PLAYER_END) : slots.subList(PLAYER_START, HOTBAR_START));
+        else {
+            boolean installedRod = EnergizingRecipes.rod(stack) && AltarTransfers.move(stack, slots.subList(0, 16));
+            if (!installedRod && !AltarTransfers.move(stack, slots.subList(16, 25)))
+                AltarTransfers.move(stack, index < HOTBAR_START ? slots.subList(HOTBAR_START, PLAYER_END) : slots.subList(PLAYER_START, HOTBAR_START));
+        }
         if (stack.getCount() == original.getCount()) return ItemStack.EMPTY;
         if (stack.isEmpty()) slot.setByPlayer(ItemStack.EMPTY); else slot.setChanged();
         slot.onTake(player, stack); return original;

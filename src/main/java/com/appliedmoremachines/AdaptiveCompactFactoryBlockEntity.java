@@ -1,5 +1,7 @@
 package com.appliedmoremachines;
 
+import com.appliedmoremachines.processing.MachineTime;
+
 import appeng.api.config.*;
 import appeng.api.networking.*;
 import appeng.api.networking.energy.IAEPowerStorage;
@@ -36,7 +38,9 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.*;
 
 public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockEntity
-        implements IGridConnectedBlockEntity, IAEPowerStorage, WorldlyContainer, MultiplicationHost {
+        implements IGridConnectedBlockEntity, IAEPowerStorage, WorldlyContainer, MultiplicationHost, MachineTime.Target {
+    private final MachineTime.State machineTime = new MachineTime.State();
+    @Override public MachineTime.State machineTime() { return machineTime; }
     public static final int OUTPUT=9, MACHINE=10, MATRIX=11, UPGRADE=12, SIZE=16;
     public static final int IDLE=0, BLOCKAGE=1, ENERGY=2, RUNNING=3, RESIDUE=4, LIGHTNING=5, FAKE_LIMIT=6, LIGHTNING_STORAGE=7;
     public static final int CATALYZER_STORAGE=8;
@@ -397,6 +401,7 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
     }
     public boolean isNetworkOnline(){var node=mainNode.getNode();return node!=null&&node.isActive()&&!node.getConnections().isEmpty();}
     public void serverTick(){
+        if (!MachineTime.enter(this)) return;
         if(level==null||level.isClientSide||isRemoved())return;
         if(!mainNode.isReady())mainNode.create(level,worldPosition);
         boolean online=isNetworkOnline();var state=getBlockState();
@@ -426,6 +431,7 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
         if(kind()==AdaptiveKind.NONE)return;
         if(kind()==AdaptiveKind.TESLA){processTesla();return;}
         if(kind().isCatalyzer()){processCatalyzer();return;}
+        int startedCopies=0;
         if(work==null){
             var inputs=items.subList(0,kind().inputs);boolean found=false;
             var recipes=NativeRecipes.all(level,kind());
@@ -439,12 +445,15 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
                 int remaining=quotas==null?Integer.MAX_VALUE:quotas.remaining(tier,recipe.id());
                 if(remaining==0){status=FAKE_LIMIT;return;}
                 if(!fits(products(recipe,1),recipe.fluidOutput(),1,false)){status=BLOCKAGE;if(tier!=null)return;continue;}
-                int low=1,high=Math.min(parallel(),remaining),best=0;int[] consumed=null;Map<AEKey,Long> lightning=null;
+                int duration=duration();
+                int base=parallel();
+                int low=1,high=Math.min(MachineTime.parallel(recipe.id(),base,duration),remaining),best=0;int[] consumed=null;Map<AEKey,Long> lightning=null;
                 while(low<=high){int mid=low+(high-low)/2;var used=recipe.match(inputs,inputFluid,mid);
                     Map<AEKey,Long> candidate=used==null?null:lightningPlan(recipe,mid);
-                    if(used!=null&&candidate!=null&&fits(products(recipe,mid),recipe.fluidOutput(),mid,false)){best=mid;consumed=used;lightning=candidate;low=mid+1;}else high=mid-1;}
+                    if(used!=null&&candidate!=null&&(mid<=base||getAECurrentPower()>=recipe.energy()*mid)
+                            &&fits(products(recipe,mid),recipe.fluidOutput(),mid,false)){best=mid;consumed=used;lightning=candidate;low=mid+1;}else high=mid-1;}
                 if(best==0){status=LIGHTNING;continue;}
-                Work next=new Work();next.duration=duration();next.total=recipe.energy()*best;next.products=products(recipe,best);
+                Work next=new Work();next.duration=duration;next.total=recipe.energy()*best;next.products=products(recipe,best);
                 next.fluid=recipe.fluidOutput().isEmpty()?FluidStack.EMPTY:recipe.fluidOutput().copyWithAmount(Math.toIntExact(MultiplicationUpgrade.amount(this,recipe.fluidOutput().getAmount(),best)));
                 next.lightning=lightning;
                 if(next.lightning==null){status=LIGHTNING;continue;}
@@ -454,18 +463,19 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
                 }
                 for(int i=0;i<consumed.length;i++)if(consumed[i]>0){next.reserved.add(getItem(i).copyWithCount(consumed[i]));getItem(i).shrink(consumed[i]);}
                 next.reservedFluid=inputFluid.copyWithAmount(recipe.fluidAmount()*best);inputFluid.shrink(next.reservedFluid.getAmount());
-                work=next;setChanged();break;
+                work=next;work.timeRecipe=recipe.id();startedCopies=best;setChanged();break;
             }
             if(work==null){if(!found){status=inputFluid.isEmpty()&&inputs.stream().allMatch(ItemStack::isEmpty)?IDLE:RESIDUE;}return;}
         }
         if(!fits(work.products,work.fluid,1,true)){status=BLOCKAGE;return;}
         if(!payLightning(work)){status=LIGHTNING;return;}
-        double target=work.total*Math.min(work.duration,work.ticks+1)/work.duration;
+        int nextTick=MachineTime.advance(work.timeRecipe,work.ticks,work.duration);
+        double target=work.total*nextTick/work.duration;
         double needed=Math.max(0,target-work.paid);
         double payment=extractAEPower(needed,Actionable.MODULATE,PowerMultiplier.ONE);work.paid+=payment;
         if(payment>0)setChanged();
         if(work.paid+1e-7<target){status=ENERGY;return;}
-        work.ticks++;status=RUNNING;setChanged();
+        work.ticks=nextTick;status=RUNNING;setChanged();
         if(work.ticks>=work.duration){
             for(var product:work.products)insertProduct(product);
             if(!work.fluid.isEmpty()){
@@ -473,6 +483,7 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
                 if(accepted>0)outputFluid=work.fluid.copyWithAmount(outputFluid.getAmount()+accepted);
                 if(accepted<work.fluid.getAmount())multiplication.retain(AEFluidKey.of(work.fluid),work.fluid.getAmount()-accepted);
             }
+            MachineTime.completed(startedCopies);
             work=null;setChanged();
         }
     }
@@ -660,6 +671,9 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
         }
         if(work==null){
             boolean extreme=teslaExtremeMode();
+            var operation = net.minecraft.resources.ResourceLocation.parse(extreme ? "ae2mm:tesla/extreme" : "ae2mm:tesla/high");
+            var rules = com.appliedmoremachines.processing.MachineProcessingRecipes.forMachine(level, "adaptive/tesla");
+            if (!rules.allows(operation)) { status = IDLE; return; }
             AEKey highVoltage=TeslaCoilNative.outputKey(false);
             long highVoltagePer=0;int dustPer=0,best;
             if(extreme){
@@ -679,9 +693,9 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
             AEKey output=extreme?TeslaCoilNative.outputKey(true):highVoltage;
             best=(int)Math.clamp(simulateLightning(output,best),0L,(long)best);
             if(best<=0){status=LIGHTNING_STORAGE;return;}
-            double costPer=TeslaCoilNative.totalEnergyAE(extreme);
-            if(!Double.isFinite(costPer)||costPer<=0){status=ENERGY;return;}
-            int funded=(int)Math.min(best,Math.floor((stored+1e-7)/costPer));
+            double costPer=rules.energy(operation, TeslaCoilNative.totalEnergyAE(extreme));
+            if(!Double.isFinite(costPer)||costPer<0){status=ENERGY;return;}
+            int funded=costPer == 0 ? best : (int)Math.min(best,Math.floor((stored+1e-7)/costPer));
             // A configured unit cost can exceed the whole buffer. Allow one to accumulate payment.
             if(funded==0&&stored>0&&costPer>getAEMaxPower())funded=1;
             if(funded<=0){status=ENERGY;return;}
@@ -866,6 +880,7 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
         multiplication.load(tag,lookup);mainNode.loadFromNBT(tag);displayKind=kind().ordinal();
     }
     private final class Work {
+        net.minecraft.resources.ResourceLocation timeRecipe;
         int ticks,duration;double paid,total;boolean boosted=MultiplicationUpgrade.active(AdaptiveCompactFactoryBlockEntity.this),tesla,teslaExtreme;
         boolean catalyzer,catalyzerProduced;
         ItemStack catalyzerCatalyst = ItemStack.EMPTY;

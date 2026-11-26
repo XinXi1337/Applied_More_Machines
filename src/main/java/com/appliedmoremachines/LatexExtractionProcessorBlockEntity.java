@@ -1,5 +1,7 @@
 package com.appliedmoremachines;
 
+import com.appliedmoremachines.processing.MachineTime;
+
 import com.appliedmoremachines.automation.BulkItemExport;
 
 import com.appliedmoremachines.production.*;
@@ -33,7 +35,9 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.*;
 
 public final class LatexExtractionProcessorBlockEntity extends BaseContainerBlockEntity
-        implements IGridConnectedBlockEntity, IAEPowerStorage, WorldlyContainer, LatexProcessor.Host, MultiplicationHost {
+        implements IGridConnectedBlockEntity, IAEPowerStorage, WorldlyContainer, LatexProcessor.Host, MultiplicationHost, MachineTime.Target {
+    private final MachineTime.State machineTime = new MachineTime.State();
+    @Override public MachineTime.State machineTime() { return machineTime; }
     private final MultiplicationUpgrade multiplicationUpgrade = new MultiplicationUpgrade(this);
     @Override public MultiplicationUpgrade multiplicationUpgrade() { return multiplicationUpgrade; }
 
@@ -250,6 +254,7 @@ public final class LatexExtractionProcessorBlockEntity extends BaseContainerBloc
         }
     }
     public void serverTick() {
+        if (!MachineTime.enter(this)) return;
         if (!multiplicationUpgrade.tick()) return;
         if (level == null || level.isClientSide) return;
         if (mainNode.isActive()) {
@@ -260,7 +265,7 @@ public final class LatexExtractionProcessorBlockEntity extends BaseContainerBloc
             exportToNetwork();
         }
         processing.tick(this, mainNode.isActive(), LatexUpgrades.stats(this),
-                LatexRecipes.find(LatexRecipes.all(level), input()), LatexRecipes.rubber());
+                LatexRecipes.find(LatexRecipes.all(level), input()), LatexRecipes.rubber(level));
         if (mainNode.isActive()) exportToNetwork();
         if (level.getGameTime() % 4 == 0) pushAdjacent();
     }
@@ -271,6 +276,8 @@ public final class LatexExtractionProcessorBlockEntity extends BaseContainerBloc
     @Override public int mode() { return mode; }
     @Override public boolean powered() { return getAECurrentPower() >= LatexProcessor.COST; }
     @Override public void pay() { extractAEPower(LatexProcessor.COST, Actionable.MODULATE, PowerMultiplier.ONE); }
+    @Override public boolean powered(double fee) { return getAECurrentPower() >= fee; }
+    @Override public void pay(double fee) { extractAEPower(fee, Actionable.MODULATE, PowerMultiplier.ONE); }
     @Override public void consumeLogs(int count) { removeItem(0, count); }
     @Override public void consumeFluids(int l, int w) { latex -= l; water -= w; setChanged(); }
     @Override public void addLatex(int count) { latex += count; if (count > 0) setChanged(); }

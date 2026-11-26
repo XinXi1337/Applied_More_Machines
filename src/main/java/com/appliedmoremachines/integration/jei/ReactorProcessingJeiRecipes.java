@@ -10,7 +10,7 @@ public final class ReactorProcessingJeiRecipes {
                 entry.inputs().stream().map(input -> new ReactorProcessingJeiRecipe.Cell(input.alternatives().stream()
                         .map(stack -> ReactorRecipes.stack(stack.what(),stack.amount())).toList())).toList(),
                 entry.outputs().stream().map(stack -> new ReactorProcessingJeiRecipe.Cell(
-                        List.of(ReactorRecipes.stack(stack.what(),stack.amount())))).toList()))
+                        List.of(ReactorRecipes.stack(stack.what(),stack.amount())))).toList(), entry.energy()))
                 .filter(ReactorProcessingJeiRecipe::fits).toList();
     }
 }
