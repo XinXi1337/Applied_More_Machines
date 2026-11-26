@@ -152,7 +152,7 @@ public record SeedRecipe(ResourceLocation id, Recipe<CraftingInput> source,
             return null;
         }
         ItemStack result = source.assemble(input, registries);
-        if (result.isEmpty() || result.getCount() > result.getMaxStackSize()) {
+        if (result == null || result.isEmpty() || result.getCount() > result.getMaxStackSize()) {
             return null;
         }
         List<ItemStack> after = new ArrayList<>();

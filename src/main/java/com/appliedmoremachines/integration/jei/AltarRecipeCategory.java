@@ -55,8 +55,12 @@ public final class AltarRecipeCategory implements IRecipeCategory<SeedRecipe> {
                     .addItemStacks(inputs.get(i).stacks());
         }
         var level = Minecraft.getInstance().level;
-        if (level != null) builder.addSlot(RecipeIngredientRole.OUTPUT, WORK_OFFSET_X + 109, 41)
-                .addItemStack(recipe.source().getResultItem(level.registryAccess()).copy());
+        if (level != null) {
+            var result = recipe.source().getResultItem(level.registryAccess());
+            if (result != null && !result.isEmpty()) {
+                builder.addSlot(RecipeIngredientRole.OUTPUT, WORK_OFFSET_X + 109, 41).addItemStack(result.copy());
+            }
+        }
     }
 
     @Override

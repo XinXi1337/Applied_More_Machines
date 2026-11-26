@@ -34,8 +34,10 @@ public final class MysticalSeedRecipes {
         List<SeedRecipe> crafting = new ArrayList<>();
         for (var holder : loaded) {
             var recipe = holder.value();
+            if (!(recipe instanceof IInfusionRecipe || recipe instanceof IAwakeningRecipe
+                    || recipe instanceof CraftingRecipe)) continue;
             ItemStack result = recipe.getResultItem(registries);
-            if (result.isEmpty()) continue;
+            if (result == null || result.isEmpty()) continue;
             // This applies to altar recipes too, not just the crafting-only seed fallback.
             if (result.getItem() instanceof ICropProvider provider
                     && (provider.getCrop() == null || !provider.getCrop().isEnabled())) continue;
