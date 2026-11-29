@@ -73,11 +73,17 @@ public final class ReactorStructures {
         return best;
     }
 
+    public static void refreshIfDue(ReactorControllerBlockEntity controller) {
+        var level = controller.getLevel();
+        if (level != null && controller.structureCheck().due(level.getGameTime())) refresh(controller);
+    }
+
     public static void refresh(ReactorControllerBlockEntity controller) {
         Level level = controller.getLevel();
         if (level == null || level.isClientSide) return;
         ReactorFormation next = enabled() ? ReactorStructure.definition().find(
                 view(level), controller.getBlockPos(), controller.formation()) : null;
+        com.appliedmoremachines.structure.MultiblockChunks.reactor(level, controller.formation(), next);
         update(controller, next);
     }
 
@@ -85,6 +91,7 @@ public final class ReactorStructures {
         Level level = controller.getLevel();
         if (level == null || level.isClientSide) return;
         ReactorFormation previous = controller.formation();
+        controller.structureCheck().checked(level.getGameTime());
         var positions = new LinkedHashSet<BlockPos>();
         positions.add(controller.getBlockPos());
         if (previous != null) ReactorStructure.definition().controllerOffsets().forEach(offset -> positions.add(previous.position(offset)));
@@ -95,6 +102,7 @@ public final class ReactorStructures {
                 boolean belongsToNext = next != null && ReactorStructure.definition().controllerOffsets()
                         .stream().anyMatch(offset -> next.position(offset).equals(pos));
                 if (belongsToNext || member == controller || previous != null && previous.equals(member.formation())) {
+                    member.structureCheck().checked(level.getGameTime());
                     member.setFormation(belongsToNext ? next : null);
                     if (belongsToNext) member.setProjectionState(controller.projectionEnabled());
                 }

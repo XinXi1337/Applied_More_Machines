@@ -188,6 +188,7 @@
   "gui.ae2mm.factory_tier.cosmic": "Cosmic",
   "gui.ae2mm.factory_tier.infinite": "Infinite",
   "gui.ae2mm.factory_upgrade.success": "Factory upgraded to %1$s",
+  "gui.ae2mm.factory_upgrade.controller_only": "Use the AE Universal Factory controller to install tier upgrades on structure machines",
   "gui.ae2mm.factory_upgrade.not_formed": "Upgrade failed: factory structure is incomplete",
   "gui.ae2mm.factory_upgrade.busy": "Upgrade failed: finish all orders first",
   "gui.ae2mm.factory_upgrade.count": "Upgrade failed: hold at least %2$s %1$s tier installers",

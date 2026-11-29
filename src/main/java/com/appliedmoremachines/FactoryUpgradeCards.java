@@ -101,8 +101,9 @@ public final class FactoryUpgradeCards {
     private static FactoryUpgradeMath.Metrics metrics(FactoryControllerBlockEntity owner) {
         var base = FactoryUpgradeMath.calculate(count(owner, Kind.AE_SPEED), count(owner, Kind.OVERLOAD),
                 count(owner, Kind.MEKANISM_SPEED), count(owner, Kind.MEKANISM_STACK));
-        return owner.getLevel() == null ? base : FactoryMachineTiers.installed(
-                FactoryStructures.view(owner.getLevel()), owner.formation()).apply(base);
+        var processor = owner.processor();
+        return processor == null || processor.paidTiers() == 0 ? base : FactoryMachineTiers.effective(
+                FactoryStructures.view(owner.getLevel()), owner.formation(), processor.paidTiers()).apply(base);
     }
 
     /**

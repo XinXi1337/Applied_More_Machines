@@ -43,16 +43,20 @@ public final class NativeRecipes {
         }
     }
     // RecipeManager is mutable on reload: compare its immutable recipe collection identity too.
-    private static RecipeManager manager;
-    private static Object recipeCollection;
-    private static final Map<AdaptiveKind,List<Entry>> CACHE = new EnumMap<>(AdaptiveKind.class);
-    public static synchronized void invalidate() { CACHE.clear(); manager=null; recipeCollection=null; }
+    private record Catalog(Object recipes, Map<AdaptiveKind, List<Entry>> entries) {}
+    private static final Map<RecipeManager, Catalog> CACHE = new WeakHashMap<>();
+    public static synchronized void invalidate() { CACHE.clear(); }
     public static synchronized List<Entry> all(Level level, AdaptiveKind kind) {
-        if (kind.isFake()) return FakeRecipes.nativeEntries(level, kind.fakeTier());
-        var current = level.getRecipeManager(); var collection = current.getRecipes();
-        if (manager != current || recipeCollection != collection) { manager=current; recipeCollection=collection; CACHE.clear(); }
         if (kind == AdaptiveKind.NONE) return List.of();
-        return CACHE.computeIfAbsent(kind, k -> {
+        if (level == null && kind.isFake()) return FakeRecipes.nativeEntries(null, kind.fakeTier());
+        var current = level.getRecipeManager(); var collection = current.getRecipes();
+        var catalog = CACHE.get(current);
+        if (catalog == null || catalog.recipes() != collection) {
+            catalog = new Catalog(collection, new EnumMap<>(AdaptiveKind.class));
+            CACHE.put(current, catalog);
+        }
+        return catalog.entries().computeIfAbsent(kind, k -> {
+            if (k.isFake()) return FakeRecipes.nativeEntries(level, k.fakeTier());
             var rules = MachineProcessingRecipes.forMachine(level, "adaptive/" + k.name().toLowerCase(Locale.ROOT));
             if (k == AdaptiveKind.SIMULATION) return SimulationRoomNative.recipes(current).stream()
                     .filter(r -> rules.allows(r.id())).map(r -> priced(r, rules)).toList();

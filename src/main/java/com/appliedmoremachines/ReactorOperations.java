@@ -180,13 +180,7 @@ public final class ReactorOperations {
 
     private static void refreshReactor(ServerLevel level, ReactorControllerBlockEntity controller,
             ReactorFormation formation) {
-        for (ReactorControllerBlockEntity member : ReactorUpgradeCards.controllers(controller)) {
-            ReactorStructures.refresh(member);
-        }
-        if (level.getBlockEntity(formation.position(ReactorStructure.definition().controllerOffsets().get(1)))
-                instanceof ReactorControllerBlockEntity second) {
-            ReactorStructures.refresh(second);
-        }
+        ReactorStructures.refresh(controller);
     }
 
     public static void dismantle(ReactorControllerBlockEntity controller, Player player) {

@@ -188,6 +188,7 @@
   "gui.ae2mm.factory_tier.cosmic": "寰宇支配",
   "gui.ae2mm.factory_tier.infinite": "悖论无限",
   "gui.ae2mm.factory_upgrade.success": "已升级为%1$s工厂",
+  "gui.ae2mm.factory_upgrade.controller_only": "结构内的工厂机器只能通过 AE 通用工厂控制器使用安装器升级",
   "gui.ae2mm.factory_upgrade.not_formed": "升级失败：工厂结构未成型",
   "gui.ae2mm.factory_upgrade.busy": "升级失败：请先完成所有订单",
   "gui.ae2mm.factory_upgrade.count": "升级失败：手持至少%2$s个%1$s工厂安装器",

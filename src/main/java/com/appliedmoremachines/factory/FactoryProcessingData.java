@@ -46,7 +46,7 @@ public final class FactoryProcessingData extends SavedData {
         ListTag engines = new ListTag();
         factories.forEach((key, engine) -> {
             // Empty runtime caches are cheap to recreate and need not grow the save.
-            if (!engine.hasWork()) return;
+            if (!engine.hasWork() && engine.paidTiers() == 0) return;
             CompoundTag entry = engine.save();
             entry.putString("Factory", key);
             engines.add(entry);

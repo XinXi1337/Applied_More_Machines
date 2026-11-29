@@ -65,7 +65,7 @@ public final class FactoryControllerBlockEntity extends BaseContainerBlockEntity
     private FactoryFormation formation;
     private FactoryFormation processingFormation;
     private List<GenericStack> taskDisplay = List.of();
-    private boolean checked;
+    private final com.appliedmoremachines.structure.StructureCheckClock structureCheck = new com.appliedmoremachines.structure.StructureCheckClock();
     private boolean projectionEnabled;
     private int actionStatus;
     private int actionAmount;
@@ -238,6 +238,7 @@ public final class FactoryControllerBlockEntity extends BaseContainerBlockEntity
         if (!MachineTime.enter(this)) return;
         if (level == null || level.isClientSide) return;
         upgradeOrders.tick();
+        FactoryStructures.refreshIfDue(this);
         if (!multiplicationUpgrade.tick()) return;
         if (actionStatusTicks > 0 && --actionStatusTicks == 0) setActionStatus(STATUS_IDLE, 0);
         if (dismantleClicks > 0 && level.getGameTime() - lastDismantleClick > 20L) {
@@ -245,10 +246,6 @@ public final class FactoryControllerBlockEntity extends BaseContainerBlockEntity
             lastDismantleClick = Long.MIN_VALUE;
             lastDismantler = null;
             setChanged();
-        }
-        if (!checked || formation != null || Math.floorMod(level.getGameTime() + worldPosition.asLong(), 20) == 0) {
-            checked = true;
-            FactoryStructures.refresh(this);
         }
         FactoryProcessor processor = processor();
         if (processor != null) {
@@ -260,6 +257,8 @@ public final class FactoryControllerBlockEntity extends BaseContainerBlockEntity
             }
         }
     }
+
+    public com.appliedmoremachines.structure.StructureCheckClock structureCheck() { return structureCheck; }
 
     public void setFormation(FactoryFormation next) {
         boolean changed = !Objects.equals(formation, next);
@@ -390,6 +389,6 @@ public final class FactoryControllerBlockEntity extends BaseContainerBlockEntity
         }
         taskDisplay = List.copyOf(display);
         mainNode.loadFromNBT(tag);
-        checked = false;
+        structureCheck.reset();
     }
 }

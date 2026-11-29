@@ -43,6 +43,7 @@ import net.neoforged.fml.ModList;
 
 /** Bounded, durable CPU input ownership and one shared round per multiblock. */
 public final class ReactorProcessor {
+    private boolean processingStructureChecked;
     private static final long FUEL_ROUND_FE = 8_000;
     public static final int IDLE = 0, WORKING = 1, OFFLINE = 2, NO_POWER = 3,
             CHEMICAL_MISSING = 4, RECIPE_CHANGED = 5, OUTPUT_FULL = 6, UNFORMED = 7;
@@ -156,10 +157,12 @@ public final class ReactorProcessor {
         BatchRecipe recipe;
         long count;
         try {
+            var formation = owner.formation();
+            if (!validStructure(owner) || !java.util.Objects.equals(formation, owner.formation())) return false;
             recipe = batchRecipe(owner, pattern);
             if (recipe == null) return false;
             count = Math.multiplyExact(copies, recipe.units());
-            if (count > recipeCapacity(owner, recipe) || !validStructure(owner)
+            if (count > recipeCapacity(owner, recipe)
                     || !inputs.equals(FactoryAmounts.multiply(recipe.match().inputs(), count))) return false;
         } catch (RuntimeException ex) { return false; }
         var registries = owner.getLevel().registryAccess();
@@ -204,6 +207,7 @@ public final class ReactorProcessor {
         }
         if (grid != null) flush(grid, source, registries);
         if (!hasWork()) {
+            processingStructureChecked = false;
             state = IDLE;
             elapsed = 0; credit = 0;
             return;
@@ -279,6 +283,7 @@ public final class ReactorProcessor {
                                 >= allowance * multipliers.getOrDefault(entry.getKey(), 1))) {
                     state = IDLE; return;
                 }
+                if (!checkProcessingStart(owner)) { pause(UNFORMED); return; }
                 List<Work> next = new ArrayList<>();
                 for (int index = 0; index < work.size(); index++) {
                     Work batch = work.get(index);
@@ -300,6 +305,7 @@ public final class ReactorProcessor {
         double fee = work.stream().filter(batch -> batch.tag.getBoolean("Active"))
                 .mapToDouble(batch -> batch.tag.contains("RoundFee") ? batch.tag.getDouble("RoundFee") : FactoryEnergy.ROUND_COST)
                 .max().orElse(FactoryEnergy.ROUND_COST);
+        if (!checkProcessingStart(owner)) { pause(UNFORMED); return; }
         var power = FactoryEnergy.source(grid, source);
         double paid = fee == FactoryEnergy.ROUND_COST ? FactoryEnergy.pay(power, credit) : FactoryEnergy.payNative(power, credit, fee);
         if (paid != credit) { credit = paid; data.setDirty(); }
@@ -333,7 +339,10 @@ public final class ReactorProcessor {
                     Actionable.MODULATE, source);
         }
         flush(grid, source, registries);
-        if (!hasWork()) state = IDLE;
+        if (!hasWork()) {
+            processingStructureChecked = false;
+            state = IDLE;
+        }
     }
 
     /** Do not run legacy rounds, but keep completed products and canceled input refunds deliverable. */
@@ -464,6 +473,7 @@ public final class ReactorProcessor {
 
     private boolean canceled(Work task) { return data.canceled(task.job); }
     private void pause(int reason) {
+        if (reason == UNFORMED) processingStructureChecked = false;
         if (state != reason || elapsed != 0) validationRequired = true;
         state = reason;
         resetProgress();
@@ -560,8 +570,15 @@ public final class ReactorProcessor {
     }
 
     public static boolean validStructure(ReactorControllerBlockEntity owner) {
-        return owner.formation() != null && ReactorStructure.definition().matches(
-                ReactorStructures.view(owner.getLevel()), owner.formation());
+        ReactorStructures.refreshIfDue(owner);
+        return owner.isFormed();
+    }
+
+    private boolean checkProcessingStart(ReactorControllerBlockEntity owner) {
+        if (processingStructureChecked) return true;
+        var formation = owner.formation();
+        ReactorStructures.refresh(owner);
+        return processingStructureChecked = owner.isFormed() && java.util.Objects.equals(formation, owner.formation());
     }
 
     /** Prefer the same deterministic controller even when its sibling is on a separate grid. */
@@ -629,6 +646,7 @@ public final class ReactorProcessor {
     }
 
     public void load(CompoundTag tag) {
+        processingStructureChecked = false;
         work.clear();
         displayCache = null;
         validationRequired = true;

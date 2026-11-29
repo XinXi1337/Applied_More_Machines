@@ -86,18 +86,35 @@ public final class FactoryStructures {
         return best;
     }
 
+    public static void refreshIfDue(FactoryControllerBlockEntity controller) {
+        var level = controller.getLevel();
+        if (level != null && controller.structureCheck().due(level.getGameTime())) refresh(controller);
+    }
+
     public static void refresh(FactoryControllerBlockEntity controller) {
         Level level = controller.getLevel();
         if (level == null || level.isClientSide) return;
         FactoryFormation next = enabled() ? FactoryStructure.definition().find(
                 view(level), controller.getBlockPos(), controller.formation()) : null;
-        update(controller, next);
+        confirmPlacement(controller, next);
+    }
+
+    /** The automatic builder has just checked every block before committing. */
+    public static void confirmPlacement(FactoryControllerBlockEntity controller, FactoryFormation next) {
+        var level = controller.getLevel();
+        com.appliedmoremachines.structure.MultiblockChunks.factory(level, controller.formation(), next);
+        update(controller, next, true);
     }
 
     public static void update(FactoryControllerBlockEntity controller, FactoryFormation next) {
+        update(controller, next, false);
+    }
+
+    private static void update(FactoryControllerBlockEntity controller, FactoryFormation next, boolean validated) {
         Level level = controller.getLevel();
         if (level == null || level.isClientSide) return;
         FactoryFormation previous = controller.formation();
+        if (validated) controller.structureCheck().checked(level.getGameTime());
         var positions = new LinkedHashSet<BlockPos>();
         positions.add(controller.getBlockPos());
         if (previous != null) FactoryStructure.definition().controllerOffsets().forEach(offset -> positions.add(previous.position(offset)));
@@ -108,6 +125,7 @@ public final class FactoryStructures {
                 boolean belongsToNext = next != null && FactoryStructure.definition().controllerOffsets()
                         .stream().anyMatch(offset -> next.position(offset).equals(pos));
                 if (belongsToNext || member == controller || previous != null && previous.equals(member.formation())) {
+                    if (validated) member.structureCheck().checked(level.getGameTime());
                     member.setFormation(belongsToNext ? next : null);
                     if (belongsToNext) member.setProjectionState(controller.projectionEnabled());
                 }

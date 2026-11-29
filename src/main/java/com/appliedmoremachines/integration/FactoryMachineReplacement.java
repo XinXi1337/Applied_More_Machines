@@ -32,6 +32,11 @@ public final class FactoryMachineReplacement implements FactoryTierUpgradePlan.R
         return IBlockSecurityUtils.INSTANCE.canAccessOrDisplayError(player, level, pos);
     }
 
+    public static BlockPos boundingMaster(ServerLevel level, BlockPos pos) {
+        return level.getBlockEntity(pos) instanceof mekanism.common.tile.TileEntityBoundingBlock bounding
+                ? bounding.getMainPos() : null;
+    }
+
     public static FactoryMachineReplacement prepare(ServerLevel level, FactoryTierUpgradePlan.Change change) {
         BlockState before = level.getBlockState(change.pos());
         if (!BuiltInRegistries.BLOCK.getKey(before.getBlock()).equals(change.before())) return null;

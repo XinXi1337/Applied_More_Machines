@@ -65,7 +65,7 @@ public final class ReactorControllerBlockEntity extends BaseContainerBlockEntity
     private ReactorFormation processingFormation;
     private ReactorFormation legacyProcessingFormation;
     private List<GenericStack> taskDisplay = List.of();
-    private boolean checked;
+    private final com.appliedmoremachines.structure.StructureCheckClock structureCheck = new com.appliedmoremachines.structure.StructureCheckClock();
     private final java.util.Map<appeng.api.stacks.AEKey,Long> structureReturns = new java.util.LinkedHashMap<>();
     private net.minecraft.nbt.ListTag unresolvedReturns = new net.minecraft.nbt.ListTag();
     public void retainStructureReturns(java.util.Map<? extends appeng.api.stacks.AEKey,Long> values) {
@@ -255,8 +255,9 @@ public final class ReactorControllerBlockEntity extends BaseContainerBlockEntity
 
     public void serverTick() {
         if (!MachineTime.enter(this)) return;
-        if (!multiplicationUpgrade.tick()) return;
         if (level == null || level.isClientSide) return;
+        ReactorStructures.refreshIfDue(this);
+        if (!multiplicationUpgrade.tick()) return;
         if (actionStatusTicks > 0 && --actionStatusTicks == 0) setActionStatus(STATUS_IDLE, 0);
         if (!structureReturns.isEmpty() && Math.floorMod(level.getGameTime(),20) == 0) flushStructureReturns(null);
         if (dismantleClicks > 0 && level.getGameTime() - lastDismantleClick > 20L) {
@@ -264,10 +265,6 @@ public final class ReactorControllerBlockEntity extends BaseContainerBlockEntity
             lastDismantleClick = Long.MIN_VALUE;
             lastDismantler = null;
             setChanged();
-        }
-        if (!checked || Math.floorMod(level.getGameTime() + worldPosition.asLong(), 20) == 0) {
-            checked = true;
-            ReactorStructures.refresh(this);
         }
         ReactorProcessor processor = processor();
         if (processor != null) {
@@ -287,6 +284,8 @@ public final class ReactorControllerBlockEntity extends BaseContainerBlockEntity
             }
         }
     }
+
+    public com.appliedmoremachines.structure.StructureCheckClock structureCheck() { return structureCheck; }
 
     public void setFormation(ReactorFormation next) {
         boolean changed = !Objects.equals(formation, next);
@@ -432,6 +431,6 @@ public final class ReactorControllerBlockEntity extends BaseContainerBlockEntity
         }
         taskDisplay = List.copyOf(display);
         mainNode.loadFromNBT(tag);
-        checked = false;
+        structureCheck.reset();
     }
 }

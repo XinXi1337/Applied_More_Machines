@@ -5,6 +5,7 @@ import com.appliedmoremachines.factory.FactoryRecipes;
 import com.appliedmoremachines.factory.FactoryStructures;
 import com.appliedmoremachines.factory.FactoryTierUpgradePlan;
 import com.appliedmoremachines.integration.FactoryMachineReplacement;
+import com.appliedmoremachines.structure.MultiblockChunks;
 import java.util.ArrayList;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -19,7 +20,15 @@ public final class FactoryTierUpgradeInteraction {
     private FactoryTierUpgradeInteraction() {}
     public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
         ItemStack held = event.getItemStack();
-        var tier = FactoryMachineTiers.installer(BuiltInRegistries.ITEM.getKey(held.getItem()));
+        var itemId = BuiltInRegistries.ITEM.getKey(held.getItem());
+        var tier = FactoryMachineTiers.installer(itemId);
+        if ((tier != null || itemId.getNamespace().equals("mekanism") && itemId.getPath().endsWith("_tier_installer"))
+                && event.getLevel() instanceof ServerLevel server && targetsStructureMachine(server, event.getPos())) {
+            event.setCanceled(true);
+            event.setCancellationResult(InteractionResult.FAIL);
+            event.getEntity().displayClientMessage(Component.translatable("gui.ae2mm.factory_upgrade.controller_only"), true);
+            return;
+        }
         if (tier == null || !(event.getLevel().getBlockEntity(event.getPos()) instanceof FactoryControllerBlockEntity controller)) return;
         var player = event.getEntity();
         if (player.isSpectator() || !player.getAbilities().mayBuild
@@ -39,8 +48,11 @@ public final class FactoryTierUpgradeInteraction {
             Player player, ItemStack held, FactoryMachineTiers.Tier tier) {
         FactoryStructures.refresh(controller);
         var engine = controller.processor();
-        var plan = FactoryTierUpgradePlan.plan(FactoryStructures.view(level), controller.formation(), tier,
-                held.getCount(), engine != null && engine.hasWork(), BuiltInRegistries.BLOCK::containsKey);
+        var formation = controller.formation();
+        if (engine == null || formation == null) return FactoryTierUpgradePlan.Result.NOT_FORMED;
+        var view = FactoryStructures.view(level);
+        var plan = FactoryTierUpgradePlan.plan(view, formation, tier, held.getCount(), engine.hasWork(),
+                BuiltInRegistries.BLOCK::containsKey, engine.paidTiers());
         if (plan.result() != FactoryTierUpgradePlan.Result.SUCCESS) return plan.result();
         if (!ModList.get().isLoaded("mekanism")) return FactoryTierUpgradePlan.Result.NO_TARGET;
         var replacements = new ArrayList<FactoryMachineReplacement>();
@@ -56,12 +68,20 @@ public final class FactoryTierUpgradeInteraction {
                 return FactoryTierUpgradePlan.Result.FAILED;
             }
         }
-        if (!FactoryTierUpgradePlan.commit(replacements)) return FactoryTierUpgradePlan.Result.FAILED;
-        if (!player.getAbilities().instabuild) held.shrink(tier.cost());
+        if (!FactoryTierUpgradePlan.commit(replacements, () -> formation.equals(controller.formation())
+                && FactoryMachineTiers.effective(view, formation, tier.paymentBit()) == tier
+                && engine.consumeTierInstaller(tier, held))) return FactoryTierUpgradePlan.Result.FAILED;
         replacements.forEach(FactoryMachineReplacement::finish);
         FactoryRecipes.invalidate();
         FactoryStructures.refresh(controller);
         return FactoryTierUpgradePlan.Result.SUCCESS;
+    }
+
+    private static boolean targetsStructureMachine(ServerLevel level, net.minecraft.core.BlockPos pos) {
+        if (MultiblockChunks.isFactoryMachine(level, pos)) return true;
+        if (!ModList.get().isLoaded("mekanism")) return false;
+        var main = FactoryMachineReplacement.boundingMaster(level, pos);
+        return main != null && MultiblockChunks.isFactoryMachine(level, main);
     }
 
     private static net.minecraft.core.Direction eventFace(FactoryControllerBlockEntity controller) {

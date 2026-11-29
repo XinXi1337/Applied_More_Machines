@@ -251,13 +251,7 @@ public final class FactoryOperations {
 
     private static void refreshFactory(ServerLevel level, FactoryControllerBlockEntity controller,
             FactoryFormation formation) {
-        for (FactoryControllerBlockEntity member : FactoryUpgradeCards.controllers(controller)) {
-            FactoryStructures.refresh(member);
-        }
-        if (level.getBlockEntity(formation.position(FactoryStructure.definition().controllerOffsets().get(1)))
-                instanceof FactoryControllerBlockEntity second) {
-            FactoryStructures.refresh(second);
-        }
+        FactoryStructures.confirmPlacement(controller, formation);
     }
 
     public static void dismantle(FactoryControllerBlockEntity controller, Player player) {
@@ -346,6 +340,8 @@ public final class FactoryOperations {
         }
 
         for (BlockPos pos : removable) level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        var processor = controller.processor();
+        if (processor != null) processor.clearTierPayments();
         for (FactoryControllerBlockEntity member : FactoryUpgradeCards.controllers(controller)) {
             FactoryStructures.refresh(member);
         }

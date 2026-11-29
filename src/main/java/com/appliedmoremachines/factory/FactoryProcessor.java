@@ -39,6 +39,25 @@ public final class FactoryProcessor {
     private final FactoryProcessingData data;
     private static final String NATIVE_COST = "NativeEnergyAE";
     private static final String NATIVE_PAID = "PaidNativeAE";
+    private boolean processingStructureChecked;
+    private int paidTiers;
+
+    public int paidTiers() { return paidTiers; }
+
+    public boolean consumeTierInstaller(FactoryMachineTiers.Tier tier, net.minecraft.world.item.ItemStack held) {
+        if (tier.cost() == 0 || held.getCount() < tier.cost()
+                || FactoryMachineTiers.installer(BuiltInRegistries.ITEM.getKey(held.getItem())) != tier) return false;
+        held.shrink(tier.cost());
+        paidTiers |= tier.paymentBit();
+        data.setDirty();
+        return true;
+    }
+
+    public void clearTierPayments() {
+        if (paidTiers == 0) return;
+        paidTiers = 0;
+        data.setDirty();
+    }
     /** A run of identical native operations, also stored as one counted Work entry. */
     private static final class Work {
         final CompoundTag tag;
@@ -70,7 +89,6 @@ public final class FactoryProcessor {
     private int elapsed, duration, roundParallel, roundKinds, state, illegal, chemicalPaused;
     private double credit;
     private boolean validationRequired = true;
-    private int installedUpgrades = -1;
     private List<GenericStack> displayCache;
 
     public FactoryProcessor(FactoryProcessingData data) { this.data = data; }
@@ -149,10 +167,12 @@ public final class FactoryProcessor {
         BatchRecipe recipe;
         long count;
         try {
+            var formation = owner.formation();
+            if (!validStructure(owner) || !java.util.Objects.equals(formation, owner.formation())) return false;
             recipe = batchRecipe(owner, pattern);
             if (recipe == null) return false;
             count = Math.multiplyExact(copies, recipe.units());
-            if (count > recipeCapacity(owner, recipe) || !validStructure(owner)
+            if (count > recipeCapacity(owner, recipe)
                     || !inputs.equals(FactoryAmounts.multiply(recipe.match().inputs(), count))) return false;
         } catch (RuntimeException ex) { return false; }
         var registries = owner.getLevel().registryAccess();
@@ -198,6 +218,7 @@ public final class FactoryProcessor {
         }
         if (grid != null) flush(grid, source, registries);
         if (!hasWork()) {
+            processingStructureChecked = false;
             state = IDLE;
             elapsed = 0; credit = 0;
             return;
@@ -269,6 +290,7 @@ public final class FactoryProcessor {
                                 >= allowance * multipliers.getOrDefault(entry.getKey(), 1))) {
                     state = IDLE; return;
                 }
+                if (!checkProcessingStart(owner)) { pause(UNFORMED); return; }
                 List<Work> next = new ArrayList<>();
                 for (int index = 0; index < work.size(); index++) {
                     Work batch = work.get(index);
@@ -282,6 +304,7 @@ public final class FactoryProcessor {
             }
             validationRequired = false;
         }
+        if (!checkProcessingStart(owner)) { pause(UNFORMED); return; }
         if (!payRound(FactoryEnergy.source(grid, source))) { pause(NO_POWER); return; }
         state = WORKING;
         elapsed++;
@@ -311,7 +334,10 @@ public final class FactoryProcessor {
         elapsed = 0; credit = 0;
         displayCache = null;
         flush(grid, source, registries);
-        if (!hasWork()) state = IDLE;
+        if (!hasWork()) {
+            processingStructureChecked = false;
+            state = IDLE;
+        }
     }
 
     private static void selectForRound(List<Work> next, Work work, int count) {
@@ -487,6 +513,7 @@ public final class FactoryProcessor {
 
     private boolean canceled(Work task) { return data.canceled(task.job); }
     private void pause(int reason) {
+        if (reason == UNFORMED) processingStructureChecked = false;
         if (state != reason || elapsed != 0) validationRequired = true;
         state = reason;
         resetProgress();
@@ -520,10 +547,9 @@ public final class FactoryProcessor {
         var nextRecipes = level.getRecipeManager().getRecipes();
         boolean formed = owner.isFormed();
         var structure = FactoryStructure.definition();
-        int nextUpgrades = formed ? structure.installedUpgrades(FactoryStructures.view(level), owner.formation()) : 0;
         if (refreshed != Long.MIN_VALUE && now - refreshed < 20 && generation == FactoryRecipes.generation() && loadedRecipes == nextRecipes
-                && installedUpgrades == nextUpgrades && advertisedHost == nextHost && (formed || available.isEmpty())) return;
-        installedUpgrades = nextUpgrades;
+                && advertisedHost == nextHost && (formed || available.isEmpty())) return;
+        int nextUpgrades = formed ? structure.installedUpgrades(FactoryStructures.view(level), owner.formation()) : 0;
         refreshed = now;
         long nextGeneration = FactoryRecipes.generation();
         List<AEItemKey> nextInstalled = new ArrayList<>();
@@ -531,12 +557,10 @@ public final class FactoryProcessor {
         Set<ResourceLocation> nextMachines = new LinkedHashSet<>();
         if (formed) {
             for (var upgrade : FactoryStructure.Upgrade.values()) if ((nextUpgrades & upgrade.bit()) != 0) nextMachines.add(upgrade.machine);
-            for (var cell : FactoryStructure.definition().cells()) {
+            for (var cell : structure.machineCells()) {
                 var pos = owner.formation().position(cell.offset());
                 if (!level.hasChunkAt(pos)) continue;
-                if (cell.block().getNamespace().equals("mekanism") || cell.block().getNamespace().equals("mekmm")) {
-                    nextMachines.add(BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()));
-                }
+                nextMachines.add(BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()));
             }
             for (var offset : FactoryStructure.definition().patternOffsets()) {
                 var pos = owner.formation().position(offset);
@@ -600,8 +624,15 @@ public final class FactoryProcessor {
     }
 
     public static boolean validStructure(FactoryControllerBlockEntity owner) {
-        return owner.formation() != null && FactoryStructure.definition().matches(
-                FactoryStructures.view(owner.getLevel()), owner.formation());
+        FactoryStructures.refreshIfDue(owner);
+        return owner.isFormed();
+    }
+
+    private boolean checkProcessingStart(FactoryControllerBlockEntity owner) {
+        if (processingStructureChecked) return true;
+        var formation = owner.formation();
+        FactoryStructures.refresh(owner);
+        return processingStructureChecked = owner.isFormed() && java.util.Objects.equals(formation, owner.formation());
     }
 
     /** Prefer the same deterministic controller even when its sibling is on a separate grid. */
@@ -664,11 +695,14 @@ public final class FactoryProcessor {
         tag.putInt("Duration", duration);
         tag.putInt("Parallel", roundParallel);
         tag.putInt("Kinds", roundKinds);
+        if (paidTiers != 0) tag.putInt("PaidInstallerTiers", paidTiers);
         // Progress is deliberately restarted after load. Payment and material ownership persist.
         return tag;
     }
 
     public void load(CompoundTag tag) {
+        processingStructureChecked = false;
+        paidTiers = tag.getInt("PaidInstallerTiers") & FactoryMachineTiers.PAID_MASK;
         work.clear();
         displayCache = null;
         validationRequired = true;

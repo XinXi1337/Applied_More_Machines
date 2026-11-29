@@ -24,6 +24,7 @@ public final class FactoryMachineTiers {
         public int cost() { return cost; }
         public String translationKey() { return "gui.ae2mm.factory_tier." + id; }
         public ResourceLocation installer() { return installer; }
+        public int paymentBit() { return ordinal() == 0 ? 0 : 1 << ordinal(); }
         public FactoryUpgradeMath.Metrics apply(FactoryUpgradeMath.Metrics base) {
             return switch (this) {
                 case ULTIMATE -> base;
@@ -38,6 +39,7 @@ public final class FactoryMachineTiers {
                     : current == ordinal() - 1);
         }
     }
+    static final int PAID_MASK = java.util.Arrays.stream(Tier.values()).mapToInt(Tier::paymentBit).reduce(0, (a, b) -> a | b);
     private static final Map<ResourceLocation, String> FAMILIES = families();
     private static final Map<ResourceLocation, List<ResourceLocation>> TARGETS = targets();
     private static final Map<ResourceLocation, ResourceLocation> BASES = bases();
@@ -79,13 +81,17 @@ public final class FactoryMachineTiers {
     public static ResourceLocation baseMachine(ResourceLocation actual) {
         return BASES.getOrDefault(actual, actual);
     }
-    public static Tier installed(FactoryStructure.View view, FactoryFormation formation) {
-        return installed(view, formation, BuiltInRegistries.BLOCK::containsKey);
-    }
     public static Tier installed(FactoryStructure.View view, FactoryFormation formation, Predicate<ResourceLocation> exists) {
+        return installed(view, formation, exists, PAID_MASK);
+    }
+    public static Tier effective(FactoryStructure.View view, FactoryFormation formation, int paidTiers) {
+        return installed(view, formation, BuiltInRegistries.BLOCK::containsKey, paidTiers);
+    }
+    static Tier installed(FactoryStructure.View view, FactoryFormation formation, Predicate<ResourceLocation> exists, int paidTiers) {
         if (formation == null) return Tier.ULTIMATE;
         for (int i = Tier.INFINITE.ordinal(); i > 0; i--) {
             Tier tier = Tier.values()[i];
+            if ((paidTiers & tier.paymentBit()) == 0) continue;
             boolean any = false, complete = true;
             for (var cell : MachineCells.ALL) {
                 ResourceLocation target = target(cell.block(), tier);
@@ -97,6 +103,9 @@ public final class FactoryMachineTiers {
             if (any && complete) return tier;
         }
         return Tier.ULTIMATE;
+    }
+    public static boolean isMachineOffset(BlockPos offset) {
+        return MachineCells.ALL.stream().anyMatch(cell -> cell.offset().equals(offset));
     }
     public static Tier installer(ResourceLocation item) {
         for (Tier tier : Tier.values()) if (tier != Tier.ULTIMATE && tier.installer().equals(item)) return tier;

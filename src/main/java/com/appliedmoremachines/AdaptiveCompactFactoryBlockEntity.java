@@ -59,6 +59,7 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
     private int outputSides,status,displayKind;
     private final ResearchNoteDecoder research = new ResearchNoteDecoder();
     private Work work;
+    private final AdaptiveRecipeMatches recipeMatches = new AdaptiveRecipeMatches();
     private CompoundTag unresolvedWork;
     private int lastStatus=-1,lastKind=-1;
     private boolean displayTeslaExtreme,lastTeslaExtreme,runningTeslaExtreme;
@@ -421,26 +422,27 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
         syncDisplay();
     }
     private void charge(){
+        double room=Math.max(0,getAEMaxPower()-stored);
+        if(room<=0)return;
         var grid=mainNode.getGrid();if(grid==null)return;
-        var source=FactoryEnergy.source(grid,IActionSource.ofMachine(this));double room=Math.max(0,getAEMaxPower()-stored),ratio=source.aePerFe();
+        var source=FactoryEnergy.source(grid,IActionSource.ofMachine(this));double ratio=source.aePerFe();
         if(room>0&&ratio>0&&Double.isFinite(ratio)){long requested=(long)Math.floor(room/ratio);long accepted=Math.clamp(source.fe(requested,false),0,requested);injectAEPower(accepted*ratio,Actionable.MODULATE);}
         room=Math.max(0,getAEMaxPower()-stored);if(room>0)injectAEPower(Math.clamp(source.ae(room,false),0,room),Actionable.MODULATE);
     }
     private void process(){
         if(unresolvedWork!=null){status=ENERGY;return;}
-        if(kind()==AdaptiveKind.NONE)return;
-        if(kind()==AdaptiveKind.TESLA){processTesla();return;}
-        if(kind().isCatalyzer()){processCatalyzer();return;}
+        var mode=kind();
+        if(mode==AdaptiveKind.NONE)return;
+        if(mode==AdaptiveKind.TESLA){processTesla();return;}
+        if(mode.isCatalyzer()){processCatalyzer();return;}
         int startedCopies=0;
         if(work==null){
-            var inputs=items.subList(0,kind().inputs);boolean found=false;
-            var recipes=NativeRecipes.all(level,kind());
-            if (kind().isFake() && !getItem(OUTPUT).isEmpty()) {
-                recipes=FakeRecipes.selectedNativeEntries(level, kind().fakeTier(), getItem(OUTPUT));
-            }
+            var inputs=items.subList(0,mode.inputs);boolean found=false;
+            var recipes=recipeMatches.candidates(NativeRecipes.all(level,mode),inputs,inputFluid,
+                    mode.isFake()?getItem(OUTPUT):ItemStack.EMPTY);
             for(var recipe:recipes){
-                if(recipe.match(inputs,inputFluid,1)==null)continue;found=true;
-                FakeTier tier=kind().fakeTier();
+                if(recipeMatches.match(recipe,inputs,inputFluid,1)==null)continue;found=true;
+                FakeTier tier=mode.fakeTier();
                 FakeQuotaData quotas=tier==null?null:FakeQuotaData.get(level.getServer());
                 int remaining=quotas==null?Integer.MAX_VALUE:quotas.remaining(tier,recipe.id());
                 if(remaining==0){status=FAKE_LIMIT;return;}
@@ -448,7 +450,7 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
                 int duration=duration();
                 int base=parallel();
                 int low=1,high=Math.min(MachineTime.parallel(recipe.id(),base,duration),remaining),best=0;int[] consumed=null;Map<AEKey,Long> lightning=null;
-                while(low<=high){int mid=low+(high-low)/2;var used=recipe.match(inputs,inputFluid,mid);
+                while(low<=high){int mid=low+(high-low)/2;var used=recipeMatches.match(recipe,inputs,inputFluid,mid);
                     Map<AEKey,Long> candidate=used==null?null:lightningPlan(recipe,mid);
                     if(used!=null&&candidate!=null&&(mid<=base||getAECurrentPower()>=recipe.energy()*mid)
                             &&fits(products(recipe,mid),recipe.fluidOutput(),mid,false)){best=mid;consumed=used;lightning=candidate;low=mid+1;}else high=mid-1;}

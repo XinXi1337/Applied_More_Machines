@@ -31,6 +31,7 @@ public final class FactoryStructure {
     public static final ResourceLocation CHEMICAL_CRYSTALLIZER = id("mekanism:chemical_crystallizer");
     public static final ResourceLocation BOUNDING = id("mekanism:bounding_block");
     private final List<Cell> cells;
+    private final List<Cell> machineCells;
     private final List<BlockPos> controllers;
     private final List<BlockPos> casings;
     private final List<BlockPos> optionalPatterns;
@@ -68,6 +69,8 @@ public final class FactoryStructure {
 
     private FactoryStructure(List<Cell> cells, List<BlockPos> optionalPatterns, Direction front, Map<Upgrade, List<Cell>> upgrades) {
         this.cells = List.copyOf(cells);
+        machineCells = cells.stream().filter(cell -> cell.block().getNamespace().equals("mekanism")
+                || cell.block().getNamespace().equals("mekmm")).toList();
         this.front = front;
         this.optionalPatterns = List.copyOf(optionalPatterns);
         controllers = cells.stream().filter(cell -> cell.block().equals(CONTROLLER)).map(Cell::offset).toList();
@@ -93,6 +96,7 @@ public final class FactoryStructure {
     }
 
     public List<Cell> cells() { return cells; }
+    public List<Cell> machineCells() { return machineCells; }
     public Direction front() { return front; }
     public boolean blocksAvailable() { return requiredBlocks.stream().allMatch(BuiltInRegistries.BLOCK::containsKey); }
     public List<BlockPos> controllerOffsets() { return controllers; }

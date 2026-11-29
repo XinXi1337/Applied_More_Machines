@@ -20,6 +20,7 @@ public final class AppliedMoreMachines {
     public AppliedMoreMachines(IEventBus modEventBus) {
         com.appliedmoremachines.world.AnvilRecipe.register(modEventBus);
         com.appliedmoremachines.processing.MachineProcessingRecipe.register(modEventBus);
+        com.appliedmoremachines.structure.MultiblockChunks.register(modEventBus);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, WorldInteractionUpgradeInteraction::onRightClickBlock);
         ModBlocks.register(modEventBus);
         modEventBus.addListener(com.appliedmoremachines.protection.ProtectionNetwork::register);
@@ -58,6 +59,7 @@ public final class AppliedMoreMachines {
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, FactoryTierUpgradeInteraction::onRightClickBlock);
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.TagsUpdatedEvent event) -> {
             com.appliedmoremachines.adaptive.NativeRecipes.invalidate();
+            if (ModBlocks.AE_ENERGIZING_ORB != null) com.appliedmoremachines.energizing.EnergizingRecipes.invalidate();
             com.appliedmoremachines.world.WorldRecipes.invalidate();
             SeedRecipes.invalidate();
             com.appliedmoremachines.brewing.BrewingRecipes.invalidate();

@@ -103,7 +103,10 @@ public final class FakeRecipes {
                 ItemStack.isSameItemSameComponents(recipe.output(), stack));
     }
     public static List<NativeRecipes.Entry> selectedNativeEntries(Level level, FakeTier tier, ItemStack selector) {
-        var matches = nativeEntries(level, tier).stream().filter(recipe -> recipe.outputs().stream().anyMatch(output ->
+        return select(nativeEntries(level, tier), selector);
+    }
+    static List<NativeRecipes.Entry> select(List<NativeRecipes.Entry> recipes, ItemStack selector) {
+        var matches = recipes.stream().filter(recipe -> recipe.outputs().stream().anyMatch(output ->
                 ItemStack.isSameItemSameComponents(output, selector))).toList();
         if (matches.size() <= 1) return matches;
         return matches.stream().filter(recipe -> recipe.outputs().stream().anyMatch(output ->

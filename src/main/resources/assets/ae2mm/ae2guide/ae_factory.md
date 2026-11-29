@@ -86,7 +86,7 @@ Power, channel or structure loss preserves materials and pauses work; the interr
 
 ## Upgrade the whole factory
 
-After all orders finish, hold enough Mekanism Extras **tier installers** and right-click either controller. Every structure machine with a registered factory at that tier is replaced; other machines stay in place. Inventories and settings use native upgrade data migration. Failed upgrades consume no installers.
+After all orders finish, hold enough Mekanism Extras **tier installers** and right-click either controller. The controller replaces eligible machines that are below the target tier and migrates their inventories and settings. Failed upgrades consume no installers. Direct installer use on machines in a formed structure is blocked.
 
 | Target tier | Installers | Parallel bonus | Recipe duration |
 | --- | --- | --- | --- |
@@ -95,7 +95,7 @@ After all orders finish, hold enough Mekanism Extras **tier installers** and rig
 | Cosmic | 32 | +2048 | Half the card-adjusted duration, rounded up |
 | Infinite | 64 | (Card-adjusted parallelism +2048) ×2 | 1 tick |
 
-Only the current machine tier contributes a bonus. Without cards, parallelism is **264 / 520 / 2056 / 4112** respectively. Absolute and Supreme can skip lower tiers. Cosmic requires Supreme machines; Infinite requires Cosmic machines. Running, queued and pending storage-return orders all block upgrades.
+Only the highest tier that the installed machines qualify for and that was paid for at the controller contributes a bonus. The controller consumes installers even in Creative mode. Existing higher-tier machines are kept, but factories from older saves without a payment record need to pay at the controller to activate the bonus. Without cards, parallelism is **264 / 520 / 2056 / 4112** respectively. Absolute and Supreme can skip lower tiers. Cosmic requires a paid Supreme upgrade and Infinite requires a paid Cosmic upgrade. Running, queued and pending storage-return orders all block upgrades.
 
 ## Multiplication Card
 

@@ -114,7 +114,7 @@ public final class AEEnergizingBlockEntity extends BaseContainerBlockEntity
     @Override public ItemStack removeItem(int slot,int count){ItemStack result=super.removeItem(slot,count);if(slot<16)energy.clamp();return result;}
     @Override public ItemStack removeItemNoUpdate(int slot){ItemStack result=super.removeItemNoUpdate(slot);if(slot<16)energy.clamp();return result;}
     private void pushAdjacent() {
-        if (!autoExport || outputSides == 0) return;
+        if (!autoExport || outputSides == 0 || getItem(25).isEmpty()) return;
         Direction front = getBlockState().getValue(AEEnergizingBlock.FACING);
         for (var side : InfusionOutputSide.values()) {
             if ((outputSides & side.mask()) == 0) continue;
@@ -139,10 +139,11 @@ public final class AEEnergizingBlockEntity extends BaseContainerBlockEntity
     }
 
     private void syncDisplayedInputs() {
-        var snapshot = materialDisplaySnapshot();
         for (int i = 0; i < INPUT_COUNT; i++) {
-            if (!ItemStack.matches(snapshot.get(i), displayedInputs.get(i))) {
-                displayedInputs = snapshot;
+            var input = getItem(16 + i);
+            var displayed = displayedInputs.get(i);
+            if (input.isEmpty() ? !displayed.isEmpty() : !ItemStack.isSameItemSameComponents(input, displayed)) {
+                displayedInputs = materialDisplaySnapshot();
                 level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(),
                         net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
                 return;
@@ -177,10 +178,16 @@ public final class AEEnergizingBlockEntity extends BaseContainerBlockEntity
         if (!multiplicationUpgrade.tick()) return;
         if (level == null || level.isClientSide) return;
         energy.clamp();
-        if (mainNode.isActive() && getAECurrentPower() < getAEMaxPower()) mainNode.ifPresent(grid ->
+        boolean active = mainNode.isActive();
+        if (active && getAECurrentPower() < getAEMaxPower()) mainNode.ifPresent(grid ->
                 DissolutionCharging.charge(energy, FactoryEnergy.source(grid, IActionSource.ofMachine(this))));
-        processing.tick(this, energy, EnergizingRecipes.all(level), mainNode.isActive(),
-                (long)Math.min(Long.MAX_VALUE, EnergizingRecipes.totals(this).rate()*EnergizingUpgrades.multiplier(this)));
+        boolean hasMaterials = false;
+        for (int i = 0; i < INPUT_COUNT; i++) if (!getItem(16 + i).isEmpty()) { hasMaterials = true; break; }
+        if (!hasMaterials) processing.onEmpty(this);
+        else if (active || processing.hasWork()) {
+            long rate = active ? (long)Math.min(Long.MAX_VALUE, EnergizingRecipes.totals(this).rate()*EnergizingUpgrades.multiplier(this)) : 0;
+            if (rate > 0 || processing.hasWork()) processing.tick(this, energy, EnergizingRecipes.all(level), active, rate);
+        }
         if (level.getGameTime() % 4 == 0) pushAdjacent();
         syncDisplayedInputs();
     }

@@ -16,21 +16,41 @@ public final class EnergizingProcessor {
  private ResourceLocation recipe;
  private long paid,cost;
  private ItemStack output=ItemStack.EMPTY;
+ private List<EnergizingRecipes.Entry> checkedRecipes;
+ private List<ItemStack> checkedInputs;
+ private EnergizingRecipes.Entry selected;
+ private int[] plan;
  public int progress(){return cost>0?(int)Math.min(10000,paid/(double)cost*10000):0;}
  public long paid(){return paid;}
- public void reset(){recipe=null;paid=cost=0;output=ItemStack.EMPTY;}
+ public boolean hasWork(){return recipe!=null;}
+ public void reset(){clearWork();checkedRecipes=null;checkedInputs=null;selected=null;plan=null;}
+ private void clearWork(){recipe=null;paid=cost=0;output=ItemStack.EMPTY;}
+ public void onEmpty(Container inventory) {
+  if (recipe != null) { reset(); inventory.setChanged(); }
+  else if (checkedInputs != null) reset();
+ }
+ private boolean sameInputs(Container inventory) {
+  if (checkedInputs == null) return false;
+  for (int i = 0; i < 9; i++) if (!ItemStack.matches(checkedInputs.get(i), inventory.getItem(16 + i))) return false;
+  return true;
+ }
  public void tick(Container c,IAEPowerStorage energy,List<EnergizingRecipes.Entry> recipes,boolean active,long rate) {
-  EnergizingRecipes.Entry selected=null;int[] plan=null;
-  if(recipe!=null)for(var e:recipes)if(e.id().equals(recipe)&&e.energy()==cost&&ItemStack.matches(output,e.output())){
-   plan=EnergizingRecipes.plan(e,c);if(plan!=null)selected=e;break;
+  if (checkedRecipes != recipes || !sameInputs(c)) {
+   checkedRecipes = recipes;
+   var snapshot = new ArrayList<ItemStack>(9);
+   for (int i = 0; i < 9; i++) snapshot.add(c.getItem(16 + i).copy());
+   checkedInputs = List.copyOf(snapshot);
+   selected=null;plan=null;
+   if(recipe!=null)for(var e:recipes)if(e.id().equals(recipe)&&e.energy()==cost&&ItemStack.matches(output,e.output())){
+    plan=EnergizingRecipes.plan(e,c);if(plan!=null)selected=e;break;
+   }
+   if(selected==null){
+    if(recipe!=null){clearWork();c.setChanged();}
+    for(var e:recipes){plan=EnergizingRecipes.plan(e,c);if(plan!=null){selected=e;break;}}
+    if(selected!=null){recipe=selected.id();cost=selected.energy();output=selected.output().copy();c.setChanged();}
+   }
   }
-  if(selected==null){
-   if(recipe!=null){reset();c.setChanged();}
-   for(var e:recipes){plan=EnergizingRecipes.plan(e,c);if(plan!=null){selected=e;break;}}
-   if(selected==null)return;
-   recipe=selected.id();cost=selected.energy();output=selected.output().copy();c.setChanged();
-  }
-  if(!active||rate<=0)return;
+  if(selected==null||!active||rate<=0)return;
   ItemStack present=c.getItem(25);
   if(!MultiplicationUpgrade.active(c) && (output.getCount()>Math.min(c.getMaxStackSize(),output.getMaxStackSize()) || !present.isEmpty() &&
     (!ItemStack.isSameItemSameComponents(present,output)||present.getCount()+output.getCount()>Math.min(c.getMaxStackSize(),output.getMaxStackSize()))))return;
