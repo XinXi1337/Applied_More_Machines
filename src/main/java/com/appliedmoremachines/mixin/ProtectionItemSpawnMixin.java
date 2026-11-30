@@ -1,6 +1,7 @@
 package com.appliedmoremachines.mixin;
 
 import com.appliedmoremachines.protection.ProtectionService;
+import com.appliedmoremachines.structure.StructureDismantle;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
@@ -11,6 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class ProtectionItemSpawnMixin {
     @Inject(method = "addFreshEntity", at = @At("HEAD"), cancellable = true)
     private void ae2mm$captureDrop(Entity entity, CallbackInfoReturnable<Boolean> cir) {
-        if (ProtectionService.captureEntity((ServerLevel)(Object)this, entity)) cir.setReturnValue(true);
+        var level = (ServerLevel) (Object) this;
+        if (StructureDismantle.capture(level, entity) || ProtectionService.captureEntity(level, entity)) cir.setReturnValue(true);
     }
 }

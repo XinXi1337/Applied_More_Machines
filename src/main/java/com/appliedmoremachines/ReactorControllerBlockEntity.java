@@ -35,6 +35,7 @@ import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 /** Controller UI state, shared upgrade storage and persistent structure projection. */
@@ -42,7 +43,8 @@ public final class ReactorControllerBlockEntity extends BaseContainerBlockEntity
         implements IGridConnectedBlockEntity, MultiplicationHost, MachineTime.Target {
     private final MachineTime.State machineTime = new MachineTime.State();
     @Override public MachineTime.State machineTime() { return machineTime; }
-    @Override public boolean acceptsMachineTime() { return false; }
+    @Override public boolean acceptsMachineTime() { return isFormed(); }
+    @Override public BlockEntity machineTimeRecipient(BlockEntity self) { return ReactorProcessor.host(this); }
     private final MultiplicationUpgrade multiplicationUpgrade = new MultiplicationUpgrade(this);
     @Override public MultiplicationUpgrade multiplicationUpgrade() { return multiplicationUpgrade; }
 
@@ -83,11 +85,7 @@ public final class ReactorControllerBlockEntity extends BaseContainerBlockEntity
             if (grid != null) left -= Math.clamp(grid.getStorageService().getInventory().insert(entry.getKey(),left,
                     appeng.api.config.Actionable.MODULATE,source),0,left);
             if (player != null && entry.getKey() instanceof appeng.api.stacks.AEItemKey item) {
-                while (left > 0) {
-                    var stack = item.toStack((int)Math.min(left,item.getReadOnlyStack().getMaxStackSize()));
-                    int before = stack.getCount(); player.getInventory().add(stack); left -= before - stack.getCount();
-                    if (!stack.isEmpty()) break;
-                }
+                left -= ReactorOperations.insertReturn(player, item, left);
             }
             if (left != entry.getValue()) {
                 changed = true;

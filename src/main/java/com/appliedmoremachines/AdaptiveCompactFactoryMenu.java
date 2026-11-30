@@ -238,7 +238,10 @@ public final class AdaptiveCompactFactoryMenu extends AbstractContainerMenu {
         else if(AdaptiveCompactFactoryBlockEntity.acceptsMachine(stack))AltarTransfers.move(stack,List.of(slots.getFirst()));
         else if(AdaptiveCompactFactoryBlockEntity.card(stack)>0)AltarTransfers.move(stack,slots.subList(upgradeStart,upgradeStart+4));
         else if(AdaptiveCompactFactoryBlockEntity.matrix(stack)&&(kind()==AdaptiveKind.OVERLOAD||kind()==AdaptiveKind.TESLA))AltarTransfers.move(stack,List.of(slots.get(kind()==AdaptiveKind.TESLA?teslaMatrixSlot:playerStart-1)));
-        else if(kind().isFake()&&FakeRecipes.isOutput(machine.getLevel(),kind().fakeTier(),stack)){
+        else if(kind().isFake()&&FakeRecipes.isOutput(machine.getLevel(),kind().fakeTier(),stack)
+                && !(kind() == AdaptiveKind.REAL && machine.getItem(AdaptiveCompactFactoryBlockEntity.OUTPUT).isEmpty()
+                && machine.tankContents(0).is(net.minecraft.world.level.material.Fluids.WATER)
+                && FakeRecipes.isCorrosionInput(machine.getLevel(), stack))){
             var output=fakeOutputSlot();
             if(output==null||!AltarTransfers.move(stack,List.of(output)))
                 AltarTransfers.move(stack,index<hotbarStart?slots.subList(hotbarStart,playerEnd):slots.subList(playerStart,hotbarStart));

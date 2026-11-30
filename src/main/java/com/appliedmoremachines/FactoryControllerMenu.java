@@ -81,9 +81,12 @@ public final class FactoryControllerMenu extends AbstractContainerMenu {
 
         for (int slot = 0; slot < FactoryControllerBlockEntity.UPGRADE_COUNT; slot++) {
             addSlot(new Slot(controllerInventory, slot, UPGRADE_X, UPGRADE_Y + slot * SLOT_SPACING) {
+                @Override public boolean isActive() { return standardUpgradeSlotEnabled(getContainerSlot()) || hasItem(); }
+                @Override public boolean mayPickup(Player player) { return isActive(); }
                 @Override public boolean mayPlace(ItemStack stack) {
                     FactoryUpgradeCards.Kind kind = FactoryUpgradeCards.type(stack);
-                    return kind != null && (controller == null || controller.canPlaceItem(getContainerSlot(), stack));
+                    return standardUpgradeSlotEnabled(getContainerSlot()) && kind != null
+                            && (controller == null || controller.canPlaceItem(getContainerSlot(), stack));
                 }
 
                 @Override public int getMaxStackSize(ItemStack stack) {
@@ -101,7 +104,15 @@ public final class FactoryControllerMenu extends AbstractContainerMenu {
         for (int column = 0; column < 9; column++) {
             addSlot(new Slot(inventory, column, PLAYER_X + column * SLOT_SPACING, HOTBAR_Y));
         }
-        if (MultiplicationUpgrade.enabled()) addSlot(new MultiplicationSlot(controllerInventory, 180, 44, () -> true));
+        if (MultiplicationUpgrade.enabled()) addSlot(new MultiplicationSlot(controllerInventory, 180, 44, () -> !upgradePage()));
+    }
+
+    public boolean standardUpgradeSlotEnabled(int slot) {
+        return slot == 0 || !upgradePage() || FactoryUpgradeCards.available(FactoryUpgradeCards.Kind.MEKANISM_STACK);
+    }
+
+    public int standardUpgradePanelHeight() {
+        return getSlot(1).isActive() ? UPGRADE_PANEL_HEIGHT : UPGRADE_PANEL_HEIGHT - SLOT_SPACING;
     }
 
     public boolean isFormed() { return data.get(0) != 0; }
@@ -158,19 +169,19 @@ public final class FactoryControllerMenu extends AbstractContainerMenu {
             installed = FactoryStructure.definition().installedUpgrades(view, formation);
             if ((selection & installed) != 0) clearUpgradeFeedback();
             selection &= ~installed;
-            var grid = controller.upgradeGrid();
             if (selection != 0) {
-                var source = IActionSource.ofPlayer(playerInventory.player, controller);
-                var storage = grid == null ? null : grid.getStorageService().getInventory();
-                var sources = new FactoryUpgrades.MaterialSources(storage, playerInventory, source);
+                boolean creative = playerInventory.player.getAbilities().instabuild;
+                var grid = creative ? null : controller.upgradeGrid();
+                var sources = creative ? null : new FactoryUpgrades.MaterialSources(
+                        grid == null ? null : grid.getStorageService().getInventory(), playerInventory,
+                        IActionSource.ofPlayer(playerInventory.player, controller));
                 for (var upgrade : FactoryStructure.Upgrade.values()) if ((selection & upgrade.bit()) != 0) {
                     var part = FactoryUpgrades.plan(view, formation, upgrade.bit());
-                    if (part != null && sources.fund(part).missing().isEmpty()) ready |= upgrade.bit();
+                    if (part != null && (creative || sources.fund(part).missing().isEmpty())) ready |= upgrade.bit();
                 }
                 var plan = FactoryUpgrades.plan(view, formation, selection);
                 if (plan != null) {
-                    var shortage = sources.fund(plan).missing();
-                    if (shortage.isEmpty()) flags |= 1;
+                    if (creative || sources.fund(plan).missing().isEmpty()) flags |= 1;
                     else if (grid != null && !orders.busy()) flags |= 2;
                 }
             }
@@ -263,7 +274,7 @@ public final class FactoryControllerMenu extends AbstractContainerMenu {
     }
 
     @Override public ItemStack quickMoveStack(Player player, int index) {
-        ItemStack multiplicationMove = MultiplicationMenus.quickMove(this, player, index);
+        ItemStack multiplicationMove = upgradePage() ? null : MultiplicationMenus.quickMove(this, player, index);
         if (multiplicationMove != null) return multiplicationMove;
         if (index < 0 || index >= slots.size()) return ItemStack.EMPTY;
         Slot slot = slots.get(index);

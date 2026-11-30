@@ -22,6 +22,7 @@ public final class AppliedMoreMachines {
         com.appliedmoremachines.processing.MachineProcessingRecipe.register(modEventBus);
         com.appliedmoremachines.structure.MultiblockChunks.register(modEventBus);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, WorldInteractionUpgradeInteraction::onRightClickBlock);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, com.appliedmoremachines.world.ChatLightning::onChat);
         ModBlocks.register(modEventBus);
         modEventBus.addListener(com.appliedmoremachines.protection.ProtectionNetwork::register);
         modEventBus.addListener(com.appliedmoremachines.adaptive.CatalyzerSelectionPacket::register);
@@ -47,7 +48,8 @@ public final class AppliedMoreMachines {
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, AdaptiveUpgradeInteraction::onRightClickBlock);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, BrewingUpgradeInteraction::onRightClickBlock);
         if (ModBlocks.AE_ENERGIZING_ORB != null) NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, EnergizingUpgradeInteraction::onRightClickBlock);
-        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, FluidLaserUpgradeInteraction::onRightClickBlock);
+        if (ModBlocks.AE_FLUID_LASER_BASE != null)
+            NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, FluidLaserUpgradeInteraction::onRightClickBlock);
         if (ModBlocks.AE_SALVAGING_TABLE != null) SalvageProgress.registerEvents();
         if (ModBlocks.AE_TIME_CRYSTAL_GROWER != null)
             NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, TimeCrystalGrowerUpgradeInteraction::onRightClickBlock);
@@ -82,6 +84,8 @@ public final class AppliedMoreMachines {
                 ModBlockEntities.AE_ADAPTIVE_COMPACT_FACTORY.get(), (machine, side) -> machine);
         event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, ModBlockEntities.AE_ADAPTIVE_COMPACT_FACTORY.get(), (machine, side) -> machine.getAutomationInventory(side));
         event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, ModBlockEntities.AE_ADAPTIVE_COMPACT_FACTORY.get(), (machine, side) -> machine.getFluidHandler(side));
+        event.registerBlockEntity(AECapabilities.ME_STORAGE, ModBlockEntities.AE_ADAPTIVE_COMPACT_FACTORY.get(),
+                com.appliedmoremachines.adaptive.AdaptiveDataFlowStorage::create);
         event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, ModBlockEntities.AE_ADAPTIVE_COMPACT_FACTORY.get(), (machine, side) -> machine.getForgeEnergyStorage());
         if (ModBlockEntities.AE_HIDDEN_BACKUP_POWER != null) {
             event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST,

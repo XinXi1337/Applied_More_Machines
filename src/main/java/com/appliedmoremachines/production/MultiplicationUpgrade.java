@@ -39,8 +39,17 @@ public final class MultiplicationUpgrade extends SimpleContainer {
         return machine.multiplicationUpgrade().partners().stream().anyMatch(p -> p.multiplicationUpgrade().installed());
     }
     @Override public boolean canPlaceItem(int slot, ItemStack stack) {
-        return slot == 0 && isCard(stack) && (owner == null || partners().stream()
+        return slot == 0 && isCard(stack)
+                && !(owner instanceof FactoryControllerBlockEntity factory && factory.isUpgradeController())
+                && (owner == null || partners().stream()
                 .allMatch(p -> p == owner || p.multiplicationUpgrade().isEmpty()));
+    }
+    public void moveCardTo(MultiplicationUpgrade destination) {
+        if (installed() && destination.isEmpty()) {
+            var card = getItem(0);
+            setItem(0, ItemStack.EMPTY);
+            destination.setItem(0, card);
+        }
     }
     @Override public int getMaxStackSize() { return 1; }
     @Override public int getMaxStackSize(ItemStack stack) { return 1; }

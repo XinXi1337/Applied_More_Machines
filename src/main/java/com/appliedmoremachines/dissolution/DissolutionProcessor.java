@@ -8,7 +8,9 @@ import java.util.*;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.*;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.neoforged.neoforge.fluids.FluidStack;
 
@@ -16,6 +18,8 @@ import net.neoforged.neoforge.fluids.FluidStack;
 public final class DissolutionProcessor {
     public static final int CAPACITY = 64000, COST = 4000;
     private static final int MAX_TIME_PARALLEL = 32;
+    private static final ResourceLocation PINK_SLIME_BALL = ResourceLocation.parse("industrialforegoing:dissolution_chamber/pink_slime_ball");
+    private static final ResourceLocation PINK_SLIME_FLUID = ResourceLocation.parse("industrialforegoing:pink_slime");
     public interface Host {
         List<ItemStack> inputs();
         List<ItemStack> outputs();
@@ -47,7 +51,7 @@ public final class DissolutionProcessor {
         if (id != null) {
             var current = recipes.stream().filter(r -> r.id().equals(id)).findFirst().orElse(null);
             if (current == null || current != recipe && !current.definition(lookup).equals(definition)
-                    || !matchesReserved(host)) { reset(); host.dirty(); }
+                    || !exclusiveMaterials(host, current) || !matchesReserved(host)) { reset(); host.dirty(); }
             else recipe = current;
         }
         if (!active || id != null && !host.powered(roundFee(recipe.energy(), parallel, baseParallel))) return;
@@ -99,13 +103,19 @@ public final class DissolutionProcessor {
         return true;
     }
     public static Plan plan(Host host, DissolutionRecipes.Entry recipe, int parallel) {
-        if (parallel < 1 || parallel > MAX_TIME_PARALLEL) return null;
+        if (parallel < 1 || parallel > MAX_TIME_PARALLEL || !exclusiveMaterials(host, recipe)) return null;
         if (recipe.fluid() != null) {
             long fluid = (long) recipe.fluid().amount() * parallel;
             if (fluid > host.inputFluid().getAmount() || !recipe.fluid().ingredient().test(host.inputFluid())) return null;
         }
         int[] consumed = allocate(host.inputs(), recipe.inputs(), parallel);
         return consumed == null ? null : finish(host, recipe, parallel, consumed);
+    }
+
+    private static boolean exclusiveMaterials(Host host, DissolutionRecipes.Entry recipe) {
+        return !PINK_SLIME_BALL.equals(recipe.id())
+                || PINK_SLIME_FLUID.equals(BuiltInRegistries.FLUID.getKey(host.inputFluid().getFluid()))
+                && host.inputs().stream().allMatch(stack -> stack.isEmpty() || stack.is(Items.GLASS_PANE));
     }
     private static Plan finish(Host host, DissolutionRecipes.Entry recipe, int parallel, int[] consumed) {
         if (MultiplicationUpgrade.active(host)) {

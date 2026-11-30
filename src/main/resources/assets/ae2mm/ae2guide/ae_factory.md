@@ -53,7 +53,7 @@ Loaded recipes, including data-pack changes, are supported for these machines in
 
 ## Structure upgrades
 
-Facing the factory, the left controller retains its original panel and the right controller manages the five structure upgrades. The right controller's ME network supplies materials and accepts crafting orders. You can also install an upgrade entirely from your inventory without an ME connection. The card slots on both controllers still contribute their shared bonuses.
+Facing the factory, the left controller retains its original panel and the right controller manages the five structure upgrades. In Survival, the right controller's ME network supplies materials and accepts crafting orders. You can also install an upgrade entirely from your inventory without an ME connection. In Creative, you can directly install selected structure upgrades without using any materials or connecting ME. Conflicting blocks are never overwritten. The card slots on both controllers still contribute their shared bonuses.
 
 Click an upgrade icon to select it or clear the selection. Green marks a complete upgrade, red indicates missing materials or a placement conflict, and blue means ready to install. Completing an upgrade by hand works too. A pattern that requires an incomplete upgrade is invalid.
 

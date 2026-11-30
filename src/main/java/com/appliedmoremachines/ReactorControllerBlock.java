@@ -31,6 +31,13 @@ public final class ReactorControllerBlock extends ReactorComponentBlock implemen
 
     @Override public MapCodec<ReactorControllerBlock> codec() { return CODEC; }
 
+    @Override public void appendHoverText(ItemStack stack, net.minecraft.world.item.Item.TooltipContext context,
+            java.util.List<net.minecraft.network.chat.Component> tooltip, net.minecraft.world.item.TooltipFlag flag) {
+        super.appendHoverText(stack, context, tooltip, flag);
+        tooltip.add(net.minecraft.network.chat.Component.translatable("block.ae2mm.ae_reactors_controller.thanks")
+                .withStyle(net.minecraft.ChatFormatting.GRAY));
+    }
+
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         super.createBlockStateDefinition(builder);
         builder.add(FORMED);

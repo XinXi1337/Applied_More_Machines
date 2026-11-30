@@ -1,6 +1,7 @@
 package com.appliedmoremachines.mixin;
 
 import com.appliedmoremachines.protection.ProtectionService;
+import com.appliedmoremachines.structure.StructureDismantle;
 import net.minecraft.world.Containers;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -13,6 +14,6 @@ public abstract class ProtectionContainerDropsMixin {
     // Capture the entire stack before vanilla creates dozens or millions of split ItemEntities.
     @Inject(method = "dropItemStack", at = @At("HEAD"), cancellable = true)
     private static void ae2mm$captureContents(Level level, double x, double y, double z, ItemStack stack, CallbackInfo ci) {
-        if (ProtectionService.captureStack(level, x, y, z, stack)) ci.cancel();
+        if (StructureDismantle.capture(level, stack) || ProtectionService.captureStack(level, x, y, z, stack)) ci.cancel();
     }
 }

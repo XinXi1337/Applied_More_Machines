@@ -49,15 +49,16 @@ public final class FactoryOperations {
         var view = FactoryStructures.view(level);
         if (!structure.matches(view, formation)) return false;
         var plan = FactoryUpgrades.plan(view, formation, selection);
+        if (plan == null || plan.blocks().stream().anyMatch(c -> !level.mayInteract(player, c.pos()))
+                || plan.generated().stream().anyMatch(p -> !level.mayInteract(player, p))) return false;
+        if (player.getAbilities().instabuild) return applyUpgradePlan(level, formation, selection, plan);
+
         var grid = controller.upgradeGrid();
-        if (plan == null) return false;
         var storage = grid == null ? null : grid.getStorageService().getInventory();
         var source = IActionSource.ofPlayer(player, controller);
         var inventory = player.getInventory();
         var funding = new FactoryUpgrades.MaterialSources(storage, inventory, source).fund(plan);
-        if (!funding.missing().isEmpty()
-                || plan.blocks().stream().anyMatch(c -> !level.mayInteract(player, c.pos()))
-                || plan.generated().stream().anyMatch(p -> !level.mayInteract(player, p))) return false;
+        if (!funding.missing().isEmpty()) return false;
         var extracted = new LinkedHashMap<AEItemKey, Long>();
         var playerBefore = new LinkedHashMap<Integer, ItemStack>();
         boolean installed = false;
@@ -74,10 +75,7 @@ public final class FactoryOperations {
                 inventory.setItem(take.slot(), stack.copyWithCount(stack.getCount() - take.stack().getCount()));
             }
             if (!playerBefore.isEmpty()) inventory.setChanged();
-            var missing = plan.blocks().stream().map(c -> new MissingCell(c.pos(), c.state())).toList();
-            installed = placeMissing(level, missing, plan.generated(), formation, () ->
-                    structure.matches(view, formation) && (structure.installedUpgrades(view, formation) & selection) == selection);
-            if (installed) com.appliedmoremachines.factory.FactoryRecipes.invalidate();
+            installed = applyUpgradePlan(level, formation, selection, plan);
             return installed;
         } finally {
             if (!installed) {
@@ -93,6 +91,16 @@ public final class FactoryOperations {
                 });
             }
         }
+    }
+
+    private static boolean applyUpgradePlan(ServerLevel level, FactoryFormation formation, int selection, FactoryUpgrades.Plan plan) {
+        var structure = FactoryStructure.definition();
+        var view = FactoryStructures.view(level);
+        var missing = plan.blocks().stream().map(c -> new MissingCell(c.pos(), c.state())).toList();
+        if (!placeMissing(level, missing, plan.generated(), formation, () ->
+                structure.matches(view, formation) && (structure.installedUpgrades(view, formation) & selection) == selection)) return false;
+        com.appliedmoremachines.factory.FactoryRecipes.invalidate();
+        return true;
     }
 
     public static void place(FactoryControllerBlockEntity controller, Player player) {
@@ -269,7 +277,9 @@ public final class FactoryOperations {
         }
 
         List<ItemStack> recovered = new ArrayList<>();
+        Map<BlockPos, List<ItemStack>> recoveredByBlock = new LinkedHashMap<>();
         List<BlockPos> removable = new ArrayList<>();
+        List<BlockPos> generated = new ArrayList<>();
         var positions = new ArrayList<BlockPos>();
         for (var cell : structure.cells()) {
             if (!cell.block().equals(FactoryStructure.CONTROLLER)) positions.add(formation.position(cell.offset()));
@@ -284,13 +294,14 @@ public final class FactoryOperations {
                 return;
             }
             // The owning machine removes its generated block in Mekanism's removal hook.
-            if (FactoryStructure.BOUNDING.equals(view.block(pos))) continue;
+            if (FactoryStructure.BOUNDING.equals(view.block(pos))) { generated.add(pos); continue; }
             BlockState state = level.getBlockState(pos);
             BlockEntity blockEntity = level.getBlockEntity(pos);
+            List<ItemStack> cellRecovered = new ArrayList<>();
             if (blockEntity instanceof FactoryPatternBlockEntity pattern) {
                 for (int slot = 0; slot < pattern.getContainerSize(); slot++) {
                     ItemStack stack = pattern.getItem(slot).copy();
-                    if (!stack.isEmpty()) recovered.add(stack);
+                    if (!stack.isEmpty()) cellRecovered.add(stack);
                 }
             }
             List<ItemStack> drops = Block.getDrops(state, level, pos, blockEntity, player, player.getMainHandItem());
@@ -298,7 +309,9 @@ public final class FactoryOperations {
                 Item item = state.getBlock().asItem();
                 if (item != net.minecraft.world.item.Items.AIR) drops = List.of(new ItemStack(item));
             }
-            recovered.addAll(drops);
+            cellRecovered.addAll(drops);
+            recoveredByBlock.put(pos, cellRecovered);
+            recovered.addAll(cellRecovered);
             removable.add(pos);
         }
 
@@ -319,27 +332,25 @@ public final class FactoryOperations {
             return;
         }
 
-        Map<AEItemKey, Long> insertedIntoAe = new LinkedHashMap<>();
-        if (grid != null) {
-            for (var entry : countByKey(recovered).entrySet()) {
-                long inserted = grid.getStorageService().getInventory().insert(
-                        entry.getKey(), entry.getValue(), Actionable.MODULATE, source);
-                if (inserted > 0) insertedIntoAe.put(entry.getKey(), inserted);
+        List<ItemStack> owned = new ArrayList<>();
+        int removed = 0;
+        try {
+            removed = com.appliedmoremachines.structure.StructureDismantle.remove(level, removable, generated,
+                    entity -> entity instanceof FactoryPatternBlockEntity,
+                    pos -> owned.addAll(recoveredByBlock.get(pos)), owned::add);
+        } finally {
+            var remainder = countByKey(owned);
+            if (grid != null) remainder.replaceAll((key, amount) -> amount - Math.clamp(
+                    grid.getStorageService().getInventory().insert(key, amount, Actionable.MODULATE, source), 0, amount));
+            remainder.values().removeIf(amount -> amount == 0);
+            if (!insertRemainingIntoPlayer(player, remainder)) {
+                var slots = playerSlots(player);
+                remainder.replaceAll((key, amount) -> amount - insertAmount(slots, key.getReadOnlyStack(), amount));
+                restorePlayer(player, slots);
+                remainder.values().removeIf(amount -> amount == 0);
+                controller.multiplicationUpgrade().retain(remainder);
             }
         }
-        Map<AEItemKey, Long> remainingAfterAe = countByKey(recovered);
-        for (var entry : insertedIntoAe.entrySet()) {
-            long left = remainingAfterAe.getOrDefault(entry.getKey(), 0L) - entry.getValue();
-            if (left <= 0) remainingAfterAe.remove(entry.getKey());
-            else remainingAfterAe.put(entry.getKey(), left);
-        }
-        if (!insertRemainingIntoPlayer(player, remainingAfterAe)) {
-            restoreToAe(grid, insertedIntoAe, source);
-            controller.setActionStatus(FactoryControllerBlockEntity.STATUS_RETURN_FULL, recovered.size());
-            return;
-        }
-
-        for (BlockPos pos : removable) level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
         var processor = controller.processor();
         if (processor != null) processor.clearTierPayments();
         for (FactoryControllerBlockEntity member : FactoryUpgradeCards.controllers(controller)) {
@@ -349,7 +360,8 @@ public final class FactoryOperations {
                 instanceof FactoryControllerBlockEntity second) {
             FactoryStructures.refresh(second);
         }
-        controller.setActionStatus(FactoryControllerBlockEntity.STATUS_DISMANTLED, removable.size());
+        controller.setActionStatus(removed == removable.size() ? FactoryControllerBlockEntity.STATUS_DISMANTLED
+                : FactoryControllerBlockEntity.STATUS_PLACEMENT_FAILED, removed);
     }
 
     private static long countInPlayer(Player player, ItemStack sample) {
@@ -414,6 +426,10 @@ public final class FactoryOperations {
     }
 
     private static boolean insertInto(List<ItemStack> slots, ItemStack sample, long amount) {
+        return insertAmount(slots, sample, amount) == amount;
+    }
+
+    private static long insertAmount(List<ItemStack> slots, ItemStack sample, long amount) {
         long remaining = amount;
         for (int pass = 0; pass < 2 && remaining > 0; pass++) {
             for (int index = 0; index < slots.size() && remaining > 0; index++) {
@@ -429,7 +445,7 @@ public final class FactoryOperations {
                 remaining -= inserted;
             }
         }
-        return remaining == 0;
+        return amount - remaining;
     }
 
     private static Map<AEItemKey, Long> countByKey(List<ItemStack> stacks) {

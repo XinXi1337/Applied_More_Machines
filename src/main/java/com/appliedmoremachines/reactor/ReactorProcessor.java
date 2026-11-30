@@ -23,6 +23,7 @@ import appeng.api.stacks.GenericStack;
 import appeng.api.stacks.KeyCounter;
 import com.appliedmoremachines.ReactorControllerBlockEntity;
 import com.appliedmoremachines.ReactorPatternBlockEntity;
+import com.appliedmoremachines.processing.MachineTime;
 import com.appliedmoremachines.ReactorUpgradeCards;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
@@ -78,6 +79,7 @@ public final class ReactorProcessor {
     private int bulkRecipeKinds;
     private int elapsed, duration, roundParallel, roundKinds, state, illegal, chemicalPaused;
     private double credit;
+    private double roundTimeFactor = 1;
     private boolean validationRequired = true;
     private List<GenericStack> displayCache;
 
@@ -271,7 +273,13 @@ public final class ReactorProcessor {
                 data.setDirty();
             }
             if (!haveActive) {
-                var selected = FactoryRoundPlanner.select(candidates, copies, parallel, kinds, multipliers);
+                int timeParallel = FactoryRoundPlanner.acceleratedParallel(parallel, MachineTime.rate(), duration);
+                var power = FactoryEnergy.source(grid, source);
+                var selected = FactoryRoundPlanner.selectAffordable(candidates, copies, parallel, timeParallel, kinds, multipliers,
+                        trial -> {
+                            double factor = timeFactor(trial, parallel);
+                            return factor <= 1 || FactoryEnergy.canPay(power, credit, selectedFee(trial) * factor);
+                        });
                 if (selected.isEmpty()) { pause(missing ? CHEMICAL_MISSING : invalid ? RECIPE_CHANGED : OUTPUT_FULL); return; }
                 // Native AE2's rolling operation budget can separate deliveries by four
                 // ticks. Wait past that window before deciding a partial group is a tail.
@@ -280,10 +288,11 @@ public final class ReactorProcessor {
                 int allowance = FactoryRoundPlanner.recipeParallel(parallel, kinds, counts.size());
                 if (lastAccepted != Long.MIN_VALUE && level.getGameTime() - lastAccepted < 5
                         && counts.entrySet().stream().noneMatch(entry -> entry.getValue()
-                                >= allowance * multipliers.getOrDefault(entry.getKey(), 1))) {
+                                >= FactoryRoundPlanner.recipeLimit(allowance, multipliers.getOrDefault(entry.getKey(), 1)))) {
                     state = IDLE; return;
                 }
                 if (!checkProcessingStart(owner)) { pause(UNFORMED); return; }
+                roundTimeFactor = timeFactor(selected, parallel);
                 List<Work> next = new ArrayList<>();
                 for (int index = 0; index < work.size(); index++) {
                     Work batch = work.get(index);
@@ -302,16 +311,18 @@ public final class ReactorProcessor {
             }
             validationRequired = false;
         }
-        double fee = work.stream().filter(batch -> batch.tag.getBoolean("Active"))
-                .mapToDouble(batch -> batch.tag.contains("RoundFee") ? batch.tag.getDouble("RoundFee") : FactoryEnergy.ROUND_COST)
+        double baseFee = work.stream().filter(batch -> batch.tag.getBoolean("Active"))
+                .mapToDouble(ReactorProcessor::roundFee)
                 .max().orElse(FactoryEnergy.ROUND_COST);
+        double fee = baseFee * roundTimeFactor;
         if (!checkProcessingStart(owner)) { pause(UNFORMED); return; }
         var power = FactoryEnergy.source(grid, source);
-        double paid = fee == FactoryEnergy.ROUND_COST ? FactoryEnergy.pay(power, credit) : FactoryEnergy.payNative(power, credit, fee);
+        double paid = baseFee == FactoryEnergy.ROUND_COST
+                ? FactoryEnergy.pay(power, credit, fee) : FactoryEnergy.payNative(power, credit, fee);
         if (paid != credit) { credit = paid; data.setDirty(); }
         if (credit + 0.000001 < fee) { pause(NO_POWER); return; }
         state = WORKING;
-        elapsed++;
+        elapsed = MachineTime.advance(owner.formation(), elapsed, duration);
         data.setDirty();
         if (elapsed < duration) return;
         boolean fuelRound = false;
@@ -330,8 +341,10 @@ public final class ReactorProcessor {
             task.putBoolean("Complete", true);
             task.put("Inputs", new ListTag());
         }
+        MachineTime.completed(active);
         active = 0;
         elapsed = 0; credit = 0;
+        roundTimeFactor = 1;
         displayCache = null;
         // Generation is a one-time round effect, never part of the pending outputs ledger.
         if (fuelRound && ModList.get().isLoaded("appflux")) {
@@ -343,6 +356,20 @@ public final class ReactorProcessor {
             processingStructureChecked = false;
             state = IDLE;
         }
+    }
+
+    private static double timeFactor(Map<Integer, Integer> selected, int baseParallel) {
+        int copies = selected.values().stream().mapToInt(Integer::intValue).sum();
+        return Math.max(1, (double) copies / baseParallel);
+    }
+
+    private double selectedFee(Map<Integer, Integer> selected) {
+        return selected.keySet().stream().map(work::get).mapToDouble(ReactorProcessor::roundFee)
+                .max().orElse(FactoryEnergy.ROUND_COST);
+    }
+
+    private static double roundFee(Work batch) {
+        return batch.tag.contains("RoundFee") ? batch.tag.getDouble("RoundFee") : FactoryEnergy.ROUND_COST;
     }
 
     /** Do not run legacy rounds, but keep completed products and canceled input refunds deliverable. */
@@ -456,6 +483,7 @@ public final class ReactorProcessor {
     private void clearActive() {
         work.forEach(task -> task.tag.putBoolean("Active", false));
         active = 0;
+        roundTimeFactor = 1;
     }
 
     private record ValidationKey(CompoundTag pattern, ListTag inputs, ListTag outputs) {}
@@ -480,11 +508,16 @@ public final class ReactorProcessor {
     }
     private void resetProgress() { if (elapsed != 0) { elapsed = 0; data.setDirty(); } }
     private int capacity(ReactorControllerBlockEntity owner) {
-        return 2 * FactoryRoundPlanner.maximumRoundSize(ReactorUpgradeCards.parallel(owner), kindSlots(owner), bulkRecipeKinds);
+        return FactoryRoundPlanner.totalQueue(intakeParallel(owner), kindSlots(owner), bulkRecipeKinds);
     }
 
     private int maximumRecipeQueue(ReactorControllerBlockEntity owner, int multiplier) {
-        return 2 * FactoryRoundPlanner.recipeParallel(ReactorUpgradeCards.parallel(owner), kindSlots(owner), 1) * multiplier;
+        return FactoryRoundPlanner.recipeQueue(intakeParallel(owner), kindSlots(owner), multiplier);
+    }
+
+    private static int intakeParallel(ReactorControllerBlockEntity owner) {
+        int base = ReactorUpgradeCards.parallel(owner), rate = MachineTime.requestedRate(owner);
+        return rate <= 1 ? base : FactoryRoundPlanner.acceleratedParallel(base, rate, ReactorUpgradeCards.durationTicks(owner));
     }
 
     private int kindSlots(ReactorControllerBlockEntity owner) {
@@ -638,6 +671,7 @@ public final class ReactorProcessor {
         }
         tag.put("Work", tasks);
         tag.putDouble("PaidAE", credit);
+        if (roundTimeFactor > 1) tag.putDouble("RoundTimeFactor", roundTimeFactor);
         tag.putInt("Duration", duration);
         tag.putInt("Parallel", roundParallel);
         tag.putInt("Kinds", roundKinds);
@@ -650,16 +684,18 @@ public final class ReactorProcessor {
         work.clear();
         displayCache = null;
         validationRequired = true;
+        double factor = tag.getDouble("RoundTimeFactor");
+        roundTimeFactor = Double.isFinite(factor) && factor > 1 && factor <= MachineTime.MAX_RATE ? factor : 1;
         for (Tag value : tag.getList("Work", Tag.TAG_COMPOUND)) {
             CompoundTag task = ((CompoundTag) value).copy();
             int copies = task.contains("Copies", Tag.TAG_INT) ? task.getInt("Copies") : 1;
             task.remove("Copies");
-            task.putBoolean("Active", false);
+            if (roundTimeFactor <= 1 || task.getBoolean("Complete")) task.putBoolean("Active", false);
             append(work, task, copies);
         }
         reindex();
         double saved = tag.getDouble("PaidAE");
-        credit = Double.isFinite(saved) ? Math.clamp(saved, 0, Integer.MAX_VALUE) : 0;
+        credit = Double.isFinite(saved) ? Math.clamp(saved, 0, Integer.MAX_VALUE * roundTimeFactor) : 0;
         duration = Math.max(1, tag.getInt("Duration"));
         roundParallel = Math.max(1, tag.getInt("Parallel"));
         roundKinds = Math.max(1, tag.getInt("Kinds"));

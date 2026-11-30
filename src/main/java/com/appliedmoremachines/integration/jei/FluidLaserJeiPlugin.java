@@ -23,7 +23,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.fml.ModList;
 
 /** Optional JEI bridge; reuse exactly the recipes accepted by machine processing. */
 @JeiPlugin
@@ -34,7 +33,7 @@ public final class FluidLaserJeiPlugin implements IModPlugin {
         return ResourceLocation.fromNamespaceAndPath(AppliedMoreMachines.MOD_ID, "fluid_laser_jei");
     }
     private static boolean available() {
-        return FluidLaserAvailability.enabled() && ModList.get().isLoaded("industrialforegoing");
+        return ModBlocks.AE_FLUID_LASER_BASE != null && FluidLaserAvailability.enabled();
     }
     @Override public void registerCategories(IRecipeCategoryRegistration registration) {
         if (available()) registration.addRecipeCategories(new FluidLaserJeiCategory(registration.getJeiHelpers().getGuiHelper()));

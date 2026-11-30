@@ -12,7 +12,6 @@ import com.appliedmoremachines.factory.FactoryUpgrades;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.ChatFormatting;
-import net.neoforged.fml.ModList;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -178,11 +177,12 @@ public final class FactoryControllerScreen extends AbstractContainerScreen<Facto
     private void drawUpgradePanel(GuiGraphics graphics) {
         int x = leftPos + imageWidth;
         int width = FactoryControllerMenu.UPGRADE_PANEL_WIDTH;
-        int height = MultiplicationScreen.panelHeight(menu, FactoryControllerMenu.UPGRADE_PANEL_HEIGHT);
+        int height = MultiplicationScreen.panelHeight(menu, menu.standardUpgradePanelHeight());
         graphics.fill(x, topPos, x + width, topPos + height, BORDER);
         graphics.fill(x + 1, topPos + 1, x + width - 1, topPos + height - 1, 0xffffffff);
         graphics.fill(x + 2, topPos + 2, x + width - 2, topPos + height - 2, PANEL);
         for (int slot = 0; slot < FactoryControllerBlockEntity.UPGRADE_COUNT; slot++) {
+            if (!menu.getSlot(slot).isActive()) continue;
             int slotX = leftPos + FactoryControllerMenu.UPGRADE_X;
             int slotY = topPos + FactoryControllerMenu.UPGRADE_Y + slot * FactoryControllerMenu.SLOT_SPACING;
             Icon.SLOT_BACKGROUND.getBlitter().dest(slotX - 1, slotY - 1).blit(graphics);
@@ -383,7 +383,7 @@ public final class FactoryControllerScreen extends AbstractContainerScreen<Facto
     @Override
     protected boolean hasClickedOutside(double mouseX, double mouseY, int left, int top, int button) {
         if (mouseX >= left + imageWidth && mouseX < left + imageWidth + FactoryControllerMenu.UPGRADE_PANEL_WIDTH
-                && mouseY >= top && mouseY < top + MultiplicationScreen.panelHeight(menu, FactoryControllerMenu.UPGRADE_PANEL_HEIGHT)) {
+                && mouseY >= top && mouseY < top + MultiplicationScreen.panelHeight(menu, menu.standardUpgradePanelHeight())) {
             return false;
         }
         return super.hasClickedOutside(mouseX, mouseY, left, top, button);
@@ -422,13 +422,7 @@ public final class FactoryControllerScreen extends AbstractContainerScreen<Facto
             lines.add(Component.translatable("gui.ae2mm.factory.merged_upgrades")
                     .withStyle(ChatFormatting.GRAY));
             for (FactoryUpgradeCards.Kind kind : FactoryUpgradeCards.Kind.values()) {
-                String requiredMod = switch (kind) {
-                    case AE_SPEED -> "ae2";
-                    case OVERLOAD -> "ae2cs";
-                    case MEKANISM_SPEED -> "mekanism";
-                    case MEKANISM_STACK -> "mekanism_extras";
-                };
-                if (!ModList.get().isLoaded(requiredMod)) continue;
+                if (!FactoryUpgradeCards.available(kind)) continue;
                 lines.add(Component.translatable("gui.ae2mm.factory.upgrade_limit",
                         kind.label(), menu.combinedCount(kind), kind.limit()).withStyle(ChatFormatting.GRAY));
             }

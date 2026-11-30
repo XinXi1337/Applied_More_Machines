@@ -250,7 +250,10 @@ public final class ReactorOperations {
         }
 
         // Only removed blocks become owned returns. A refused removal keeps its inventory.
-        boolean complete = removeBlocks(level, removable, recoveredByBlock, controller);
+        boolean complete = com.appliedmoremachines.structure.StructureDismantle.remove(level, removable, List.of(),
+                entity -> entity instanceof ReactorPatternBlockEntity,
+                pos -> controller.retainStructureReturns(countByKey(recoveredByBlock.get(pos))),
+                stack -> controller.retainStructureReturns(Map.of(AEItemKey.of(stack), (long) stack.getCount()))) == removable.size();
         controller.flushStructureReturns(player);
         for (ReactorControllerBlockEntity member : ReactorUpgradeCards.controllers(controller)) {
             ReactorStructures.refresh(member);
@@ -261,31 +264,6 @@ public final class ReactorOperations {
         }
         controller.setActionStatus(complete ? ReactorControllerBlockEntity.STATUS_DISMANTLED
                 : ReactorControllerBlockEntity.STATUS_PLACEMENT_FAILED, complete ? removable.size() : 0);
-    }
-
-    private static boolean removeBlocks(ServerLevel level, List<BlockPos> positions,
-            Map<BlockPos, List<ItemStack>> recoveredByBlock, ReactorControllerBlockEntity controller) {
-        List<BlockPos> removed = new ArrayList<>();
-        for (BlockPos pos : positions) {
-            ReactorPatternBlockEntity assembly = level.getBlockEntity(pos) instanceof ReactorPatternBlockEntity found
-                    ? found : null;
-            List<ItemStack> contents = new ArrayList<>();
-            if (assembly != null) {
-                for (int slot = 0; slot < assembly.getContainerSize(); slot++) contents.add(assembly.getItem(slot).copy());
-                assembly.clearContent();
-            }
-            level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
-            if (!level.getBlockState(pos).isAir()) {
-                if (assembly != null) {
-                    for (int slot = 0; slot < contents.size(); slot++) assembly.setItem(slot, contents.get(slot));
-                }
-                break;
-            }
-            removed.add(pos);
-            controller.retainStructureReturns(countByKey(recoveredByBlock.get(pos)));
-        }
-        for (BlockPos pos : removed) level.updateNeighborsAt(pos, Blocks.AIR);
-        return removed.size() == positions.size();
     }
 
     private static long countInPlayer(Player player, ItemStack sample) {
@@ -338,6 +316,18 @@ public final class ReactorOperations {
     }
 
     private static boolean insertInto(List<ItemStack> slots, ItemStack sample, long amount) {
+        return insertAmount(slots, sample, amount) == amount;
+    }
+
+    static long insertReturn(Player player, AEItemKey item, long amount) {
+        if (amount <= 0) return 0;
+        var slots = playerSlots(player);
+        long accepted = insertAmount(slots, item.getReadOnlyStack(), amount);
+        if (accepted > 0) restorePlayer(player, slots);
+        return accepted;
+    }
+
+    private static long insertAmount(List<ItemStack> slots, ItemStack sample, long amount) {
         long remaining = amount;
         for (int pass = 0; pass < 2 && remaining > 0; pass++) {
             for (int index = 0; index < slots.size() && remaining > 0; index++) {
@@ -353,7 +343,7 @@ public final class ReactorOperations {
                 remaining -= inserted;
             }
         }
-        return remaining == 0;
+        return amount - remaining;
     }
 
     private static Map<AEItemKey, Long> countByKey(List<ItemStack> stacks) {

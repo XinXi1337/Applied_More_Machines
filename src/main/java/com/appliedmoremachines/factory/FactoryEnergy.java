@@ -37,19 +37,35 @@ public final class FactoryEnergy {
 
     /** Simulate full affordability first. Any unexpected partial payment remains credited. */
     public static double pay(Source source, double credit) {
-        double missing = Math.max(0, ROUND_COST - credit);
-        if (missing < 0.000001) return ROUND_COST;
+        return pay(source, credit, ROUND_COST);
+    }
+
+    public static boolean canPay(Source source, double credit, double cost) {
+        double missing = Math.max(0, cost - credit);
+        if (missing < 0.000001) return true;
         double ratio = source.aePerFe();
-        long requested = Double.isFinite(ratio) && ratio > 0
-                ? (long) Math.floor(missing / ratio) : 0;
-        long availableFe = Math.clamp(source.fe(requested, true), 0, requested);
-        double remaining = Math.max(0, missing - availableFe * ratio);
+        long availableFe = simulatedFe(source, missing, ratio);
+        double remaining = Math.max(0, missing - (availableFe == 0 ? 0 : availableFe * ratio));
+        return source.ae(remaining, true) + 0.000001 >= remaining;
+    }
+
+    public static double pay(Source source, double credit, double cost) {
+        double missing = Math.max(0, cost - credit);
+        if (missing < 0.000001) return Math.max(credit, cost);
+        double ratio = source.aePerFe();
+        long availableFe = simulatedFe(source, missing, ratio);
+        double remaining = Math.max(0, missing - (availableFe == 0 ? 0 : availableFe * ratio));
         if (source.ae(remaining, true) + 0.000001 < remaining) return credit;
-        long extractedFe = Math.clamp(source.fe(availableFe, false), 0, availableFe);
-        double paid = extractedFe * ratio;
+        long extractedFe = availableFe == 0 ? 0 : Math.clamp(source.fe(availableFe, false), 0, availableFe);
+        double paid = extractedFe == 0 ? 0 : extractedFe * ratio;
         remaining = Math.max(0, missing - paid);
         paid += Math.clamp(source.ae(remaining, false), 0, remaining);
-        return Math.min(ROUND_COST, credit + paid);
+        return Math.min(cost, credit + paid);
+    }
+
+    private static long simulatedFe(Source source, double missing, double ratio) {
+        long requested = Double.isFinite(ratio) && ratio > 0 ? (long) Math.floor(missing / ratio) : 0;
+        return requested == 0 ? 0 : Math.clamp(source.fe(requested, true), 0, requested);
     }
 
     /** Native costs can exceed the entire network buffer, so accept payment across refills. */

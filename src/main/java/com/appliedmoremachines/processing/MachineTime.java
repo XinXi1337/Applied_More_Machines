@@ -11,9 +11,10 @@ public final class MachineTime {
     public interface Target {
         State machineTime();
         default boolean acceptsMachineTime() { return true; }
+        default BlockEntity machineTimeRecipient(BlockEntity self) { return self; }
     }
 
-    private static final int MAX_RATE = 1024;
+    public static final int MAX_RATE = 1024;
     private static final int MAX_PARALLEL = 256;
     private static final int SERVER_EXTRA_PER_TICK = 32_768;
     private static final ThreadLocal<Frame> CURRENT = new ThreadLocal<>();
@@ -61,7 +62,10 @@ public final class MachineTime {
     public static boolean request(BlockEntity entity, int extra) {
         if (!(entity instanceof Target target) || !(entity.getLevel() instanceof ServerLevel world)) return false;
         if (extra > 0 && target.acceptsMachineTime() && !entity.isRemoved() && world.getServer().isSameThread()) {
-            target.machineTime().record(world.getServer().getTickCount(), extra);
+            var recipient = target.machineTimeRecipient(entity);
+            if (recipient instanceof Target receiving && !recipient.isRemoved() && recipient.getLevel() == world) {
+                receiving.machineTime().record(world.getServer().getTickCount(), extra);
+            }
         }
         return true;
     }
@@ -89,6 +93,13 @@ public final class MachineTime {
     public static int rate() {
         var frame = CURRENT.get();
         return frame == null || !frame.entered ? 1 : frame.rate;
+    }
+
+    /** Intake uses the last complete tick's requests, even outside a scheduled machine tick. */
+    public static int requestedRate(BlockEntity entity) {
+        if (!(entity instanceof Target target) || !(entity.getLevel() instanceof ServerLevel world)
+                || entity.isRemoved() || world.getServer() == null || !target.acceptsMachineTime()) return 1;
+        return 1 + target.machineTime().extraBefore(world.getServer().getTickCount());
     }
 
     public static int parallel(Object recipe, int base, int duration) {

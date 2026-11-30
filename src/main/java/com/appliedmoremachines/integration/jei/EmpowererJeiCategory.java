@@ -40,7 +40,11 @@ public final class EmpowererJeiCategory implements IRecipeCategory<Entry> {
     @Override public void setRecipe(IRecipeLayoutBuilder builder, Entry recipe, IFocusGroup focuses) {
         for (int i = 0; i < INPUTS.length; i++) {
             var position = INPUTS[i];
-            builder.addSlot(RecipeIngredientRole.INPUT, position[0], position[1]).addIngredients(recipe.ingredients().get(i));
+            var slot = builder.addSlot(RecipeIngredientRole.INPUT, position[0], position[1]);
+            int amount = recipe.amounts().get(i);
+            if (amount == 1) slot.addIngredients(recipe.ingredients().get(i));
+            else slot.addItemStacks(java.util.Arrays.stream(recipe.ingredients().get(i).getItems())
+                    .map(stack -> stack.copyWithCount(amount)).toList());
         }
         builder.addSlot(RecipeIngredientRole.OUTPUT, 107, 28).addItemStack(recipe.output());
     }

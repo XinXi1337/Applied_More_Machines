@@ -49,6 +49,20 @@ public final class FactoryUpgradeCards {
 
     private FactoryUpgradeCards() {}
 
+    public static boolean available(Kind kind) {
+        return switch (kind) {
+            case AE_SPEED -> BuiltInRegistries.ITEM.containsKey(AEItems.SPEED_CARD.id());
+            case OVERLOAD -> BuiltInRegistries.ITEM.containsKey(OVERLOAD_CARD);
+            case MEKANISM_SPEED -> registered(MEKANISM_SPEED, MEKANISM_SPEED_LEGACY);
+            case MEKANISM_STACK -> registered(MEKANISM_STACK, MEKANISM_STACK_LEGACY, MEKANISM_STACK_LEGACY_2);
+        };
+    }
+
+    private static boolean registered(ResourceLocation... ids) {
+        for (var id : ids) if (BuiltInRegistries.ITEM.containsKey(id)) return true;
+        return false;
+    }
+
     public static Kind type(ItemStack stack) {
         if (stack.isEmpty()) return null;
         if (stack.is(AEItems.SPEED_CARD.asItem())) return Kind.AE_SPEED;
@@ -62,7 +76,8 @@ public final class FactoryUpgradeCards {
 
     public static boolean canAccept(FactoryControllerBlockEntity owner, int slot, ItemStack stack) {
         Kind kind = type(stack);
-        if (kind == null || slot < 0 || slot >= FactoryControllerBlockEntity.UPGRADE_COUNT) return false;
+        if (kind == null || slot < 0 || slot >= FactoryControllerBlockEntity.UPGRADE_COUNT
+                || !owner.upgradeSlotEnabled(slot)) return false;
 
         ItemStack current = owner.getUpgrade(slot);
         if (!current.isEmpty() && type(current) != kind) return false;

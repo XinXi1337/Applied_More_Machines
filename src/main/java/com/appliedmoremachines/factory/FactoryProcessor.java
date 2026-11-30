@@ -15,6 +15,7 @@ import appeng.api.stacks.KeyCounter;
 import com.appliedmoremachines.FactoryControllerBlockEntity;
 import com.appliedmoremachines.FactoryPatternBlockEntity;
 import com.appliedmoremachines.FactoryUpgradeCards;
+import com.appliedmoremachines.processing.MachineTime;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -88,6 +89,8 @@ public final class FactoryProcessor {
     private int bulkRecipeKinds;
     private int elapsed, duration, roundParallel, roundKinds, state, illegal, chemicalPaused;
     private double credit;
+    private double standardRoundCost = FactoryEnergy.ROUND_COST;
+    private boolean timeExpandedRound;
     private boolean validationRequired = true;
     private List<GenericStack> displayCache;
 
@@ -278,19 +281,29 @@ public final class FactoryProcessor {
                 data.setDirty();
             }
             if (!haveActive) {
-                var selected = FactoryRoundPlanner.select(candidates, copies, parallel, kinds, multipliers);
+                int timeParallel = FactoryRoundPlanner.acceleratedParallel(parallel, MachineTime.rate(), duration);
+                var power = FactoryEnergy.source(grid, source);
+                var selected = FactoryRoundPlanner.selectAffordable(candidates, copies, parallel, timeParallel, kinds, multipliers,
+                        trial -> {
+                            double fee = scaledStandardFee(trial, candidates, multipliers, normalAllowance(trial, candidates, parallel, kinds));
+                            return fee <= FactoryEnergy.ROUND_COST || FactoryEnergy.canPay(power, credit, fee);
+                        });
                 if (selected.isEmpty()) { pause(missing ? CHEMICAL_MISSING : invalid ? RECIPE_CHANGED : OUTPUT_FULL); return; }
+                int allowance = normalAllowance(selected, candidates, parallel, kinds);
+                double fee = scaledStandardFee(selected, candidates, multipliers, allowance);
                 // Native AE2's rolling operation budget can separate deliveries by four
                 // ticks. Wait past that window before deciding a partial group is a tail.
                 Map<String, Integer> counts = new LinkedHashMap<>();
                 selected.forEach((index, count) -> counts.merge(candidates.get(index), count, Integer::sum));
-                int allowance = FactoryRoundPlanner.recipeParallel(parallel, kinds, counts.size());
                 if (lastAccepted != Long.MIN_VALUE && level.getGameTime() - lastAccepted < 5
                         && counts.entrySet().stream().noneMatch(entry -> entry.getValue()
-                                >= allowance * multipliers.getOrDefault(entry.getKey(), 1))) {
+                                >= FactoryRoundPlanner.recipeLimit(allowance, multipliers.getOrDefault(entry.getKey(), 1)))) {
                     state = IDLE; return;
                 }
                 if (!checkProcessingStart(owner)) { pause(UNFORMED); return; }
+                standardRoundCost = fee;
+                timeExpandedRound = counts.entrySet().stream().anyMatch(entry -> entry.getValue()
+                        > FactoryRoundPlanner.recipeLimit(allowance, multipliers.getOrDefault(entry.getKey(), 1)));
                 List<Work> next = new ArrayList<>();
                 for (int index = 0; index < work.size(); index++) {
                     Work batch = work.get(index);
@@ -307,7 +320,7 @@ public final class FactoryProcessor {
         if (!checkProcessingStart(owner)) { pause(UNFORMED); return; }
         if (!payRound(FactoryEnergy.source(grid, source))) { pause(NO_POWER); return; }
         state = WORKING;
-        elapsed++;
+        elapsed = MachineTime.advance(owner.formation(), elapsed, duration);
         data.setDirty();
         if (elapsed < duration) return;
         for (Work batch : work) {
@@ -330,14 +343,36 @@ public final class FactoryProcessor {
             task.remove(NATIVE_COST);
             task.remove(NATIVE_PAID);
         }
+        MachineTime.completed(active);
         active = 0;
         elapsed = 0; credit = 0;
+        standardRoundCost = FactoryEnergy.ROUND_COST;
+        timeExpandedRound = false;
         displayCache = null;
         flush(grid, source, registries);
         if (!hasWork()) {
             processingStructureChecked = false;
             state = IDLE;
         }
+    }
+
+    private static int normalAllowance(Map<Integer, Integer> selected, List<String> recipes, int parallel, int kinds) {
+        int selectedKinds = (int) selected.keySet().stream().map(recipes::get).distinct().count();
+        return FactoryRoundPlanner.recipeParallel(parallel, kinds, selectedKinds);
+    }
+
+    private double scaledStandardFee(Map<Integer, Integer> selected, List<String> recipes,
+            Map<String, Integer> multipliers, int allowance) {
+        Map<String, Integer> standardCounts = new LinkedHashMap<>();
+        selected.forEach((index, count) -> {
+            if (!work.get(index).tag.contains(NATIVE_COST)) standardCounts.merge(recipes.get(index), count, Integer::sum);
+        });
+        double factor = 1;
+        for (var entry : standardCounts.entrySet()) {
+            factor = Math.max(factor, (double) entry.getValue()
+                    / FactoryRoundPlanner.recipeLimit(allowance, multipliers.getOrDefault(entry.getKey(), 1)));
+        }
+        return FactoryEnergy.ROUND_COST * factor;
     }
 
     private static void selectForRound(List<Work> next, Work work, int count) {
@@ -379,9 +414,9 @@ public final class FactoryProcessor {
             if (paid < cost) return false;
         }
         if (!standardFee) return true;
-        double paid = FactoryEnergy.pay(source, credit);
+        double paid = FactoryEnergy.pay(source, credit, standardRoundCost);
         if (paid != credit) { credit = paid; data.setDirty(); }
-        return credit + 0.000001 >= FactoryEnergy.ROUND_COST;
+        return credit + 0.000001 >= standardRoundCost;
     }
 
     private static double nativePaid(CompoundTag tag) {
@@ -497,6 +532,8 @@ public final class FactoryProcessor {
     private void clearActive() {
         work.forEach(task -> task.tag.putBoolean("Active", false));
         active = 0;
+        standardRoundCost = FactoryEnergy.ROUND_COST;
+        timeExpandedRound = false;
     }
 
     private record ValidationKey(CompoundTag pattern, ListTag inputs, ListTag outputs) {}
@@ -520,11 +557,16 @@ public final class FactoryProcessor {
     }
     private void resetProgress() { if (elapsed != 0) { elapsed = 0; data.setDirty(); } }
     private int capacity(FactoryControllerBlockEntity owner) {
-        return 2 * FactoryRoundPlanner.maximumRoundSize(FactoryUpgradeCards.parallel(owner), kindSlots(owner), bulkRecipeKinds);
+        return FactoryRoundPlanner.totalQueue(intakeParallel(owner), kindSlots(owner), bulkRecipeKinds);
     }
 
     private int maximumRecipeQueue(FactoryControllerBlockEntity owner, int multiplier) {
-        return 2 * FactoryRoundPlanner.recipeParallel(FactoryUpgradeCards.parallel(owner), kindSlots(owner), 1) * multiplier;
+        return FactoryRoundPlanner.recipeQueue(intakeParallel(owner), kindSlots(owner), multiplier);
+    }
+
+    private static int intakeParallel(FactoryControllerBlockEntity owner) {
+        int base = FactoryUpgradeCards.parallel(owner), rate = MachineTime.requestedRate(owner);
+        return rate <= 1 ? base : FactoryRoundPlanner.acceleratedParallel(base, rate, FactoryUpgradeCards.durationTicks(owner));
     }
 
     private int kindSlots(FactoryControllerBlockEntity owner) {
@@ -692,6 +734,7 @@ public final class FactoryProcessor {
         }
         tag.put("Work", tasks);
         tag.putDouble("PaidAE", credit);
+        if (timeExpandedRound) tag.putDouble("ExpandedRoundCost", standardRoundCost);
         tag.putInt("Duration", duration);
         tag.putInt("Parallel", roundParallel);
         tag.putInt("Kinds", roundKinds);
@@ -706,16 +749,20 @@ public final class FactoryProcessor {
         work.clear();
         displayCache = null;
         validationRequired = true;
+        double expandedCost = tag.getDouble("ExpandedRoundCost");
+        timeExpandedRound = Double.isFinite(expandedCost) && expandedCost >= FactoryEnergy.ROUND_COST
+                && expandedCost <= MachineTime.MAX_RATE * FactoryEnergy.ROUND_COST;
+        standardRoundCost = timeExpandedRound ? expandedCost : FactoryEnergy.ROUND_COST;
         for (Tag value : tag.getList("Work", Tag.TAG_COMPOUND)) {
             CompoundTag task = ((CompoundTag) value).copy();
             int copies = task.contains("Copies", Tag.TAG_INT) ? task.getInt("Copies") : 1;
             task.remove("Copies");
-            task.putBoolean("Active", false);
+            if (!timeExpandedRound || task.getBoolean("Complete")) task.putBoolean("Active", false);
             append(work, task, copies);
         }
         reindex();
         double saved = tag.getDouble("PaidAE");
-        credit = Double.isFinite(saved) ? Math.clamp(saved, 0, FactoryEnergy.ROUND_COST) : 0;
+        credit = Double.isFinite(saved) ? Math.clamp(saved, 0, standardRoundCost) : 0;
         duration = Math.max(1, tag.getInt("Duration"));
         roundParallel = Math.max(1, tag.getInt("Parallel"));
         roundKinds = Math.max(1, tag.getInt("Kinds"));

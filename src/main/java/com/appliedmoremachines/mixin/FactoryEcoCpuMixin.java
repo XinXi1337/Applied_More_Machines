@@ -14,7 +14,10 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Pseudo
-@Mixin(targets = "cn.dancingsnow.neoecoae.crafting.execution.ECOCraftingCPULogic", remap = false)
+@Mixin(targets = {
+        "cn.dancingsnow.neoecoae.crafting.execution.ECOCraftingCPULogic",
+        "cn.dancingsnow.neoecoae.grid.crafting.execution.cpu.ECOCraftingCPULogic"
+}, remap = false)
 public abstract class FactoryEcoCpuMixin {
     @Shadow public abstract ICraftingLink getLastLink();
 

@@ -37,6 +37,7 @@ import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 /** Controller UI state, shared upgrade storage and persistent structure projection. */
@@ -44,7 +45,8 @@ public final class FactoryControllerBlockEntity extends BaseContainerBlockEntity
         implements IGridConnectedBlockEntity, MultiplicationHost, MachineTime.Target {
     private final MachineTime.State machineTime = new MachineTime.State();
     @Override public MachineTime.State machineTime() { return machineTime; }
-    @Override public boolean acceptsMachineTime() { return false; }
+    @Override public boolean acceptsMachineTime() { return isFormed(); }
+    @Override public BlockEntity machineTimeRecipient(BlockEntity self) { return FactoryProcessor.host(this); }
     private final MultiplicationUpgrade multiplicationUpgrade = new MultiplicationUpgrade(this);
     private final FactoryUpgradeOrders upgradeOrders = new FactoryUpgradeOrders(this);
     @Override public MultiplicationUpgrade multiplicationUpgrade() { return multiplicationUpgrade; }
@@ -239,6 +241,7 @@ public final class FactoryControllerBlockEntity extends BaseContainerBlockEntity
         if (level == null || level.isClientSide) return;
         upgradeOrders.tick();
         FactoryStructures.refreshIfDue(this);
+        migrateUpgradeSlots();
         if (!multiplicationUpgrade.tick()) return;
         if (actionStatusTicks > 0 && --actionStatusTicks == 0) setActionStatus(STATUS_IDLE, 0);
         if (dismantleClicks > 0 && level.getGameTime() - lastDismantleClick > 20L) {
@@ -307,6 +310,33 @@ public final class FactoryControllerBlockEntity extends BaseContainerBlockEntity
     }
 
     @Override public int getContainerSize() { return UPGRADE_COUNT; }
+
+    public boolean upgradeSlotEnabled(int slot) {
+        return slot == 0 || !isUpgradeController() || FactoryUpgradeCards.available(FactoryUpgradeCards.Kind.MEKANISM_STACK);
+    }
+
+    private void migrateUpgradeSlots() {
+        if (!isUpgradeController()) return;
+        boolean moveCard = multiplicationUpgrade.installed();
+        boolean moveUpgrade = !upgradeSlotEnabled(1) && !items.get(1).isEmpty();
+        if (!moveCard && !moveUpgrade) return;
+        var left = FactoryUpgradeCards.controllers(this).stream()
+                .filter(partner -> partner != this && !partner.isUpgradeController()).findFirst().orElse(null);
+        if (left != null && moveCard) multiplicationUpgrade.moveCardTo(left.multiplicationUpgrade());
+        if (!moveUpgrade) return;
+        var stack = items.get(1);
+        if (items.get(0).isEmpty()) {
+            items.set(0, stack);
+        } else if (left != null && left.items.get(0).isEmpty()) {
+            left.items.set(0, stack);
+            left.setChanged();
+        } else if (left != null && left.items.get(1).isEmpty()) {
+            left.items.set(1, stack);
+            left.setChanged();
+        } else return;
+        items.set(1, ItemStack.EMPTY);
+        setChanged();
+    }
 
     @Override public boolean canPlaceItem(int slot, ItemStack stack) {
         return FactoryUpgradeCards.canAccept(this, slot, stack);

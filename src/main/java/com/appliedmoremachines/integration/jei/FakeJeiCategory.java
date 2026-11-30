@@ -3,6 +3,10 @@ package com.appliedmoremachines.integration.jei;
 import com.appliedmoremachines.ModBlocks;
 import com.appliedmoremachines.adaptive.FakeRecipes;
 import com.appliedmoremachines.adaptive.FakeTier;
+import com.appliedmoremachines.integration.FakeDataFlow;
+import appeng.api.stacks.GenericStack;
+import mezz.jei.api.gui.builder.IRecipeSlotBuilder;
+import mezz.jei.api.ingredients.IIngredientType;
 import java.util.List;
 import mezz.jei.api.gui.ITickTimer;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
@@ -40,10 +44,28 @@ public final class FakeJeiCategory implements IRecipeCategory<FakeRecipes.Entry>
     @Override public void setRecipe(IRecipeLayoutBuilder builder, FakeRecipes.Entry recipe, IFocusGroup focuses) {
         var inputs = recipe.displayInputs();
         for (int i = 0; i < inputs.size(); i++)
-            builder.addSlot(RecipeIngredientRole.INPUT, 33 + 18 * (i % 3), 31 + 18 * (i / 3)).addItemStack(inputs.get(i));
+            if (!inputs.get(i).isEmpty())
+                builder.addSlot(RecipeIngredientRole.INPUT, 33 + 18 * (i % 3), 31 + 18 * (i / 3)).addItemStack(inputs.get(i));
+        if (recipe.dataFlow() > 0 && FakeDataFlow.key() != null)
+            dataFlow(builder.addSlot(RecipeIngredientRole.INPUT, 51, 31).setSlotName("data_flow"), recipe.dataFlow());
         if (!recipe.output().isEmpty()) builder.addSlot(RecipeIngredientRole.OUTPUT, 127, 49).addItemStack(recipe.output());
         fluid(builder, RecipeIngredientRole.INPUT, "input_fluid", 14, recipe.fluidInput());
         fluid(builder, RecipeIngredientRole.OUTPUT, "output_fluid", 148, recipe.fluidOutput());
+    }
+    @SuppressWarnings("unchecked")
+    private static void dataFlow(IRecipeSlotBuilder slot, int amount) {
+        var stack = new GenericStack(FakeDataFlow.key(), amount);
+        try {
+            var type = Class.forName("com.fish_dan_.data_energistics.integration.viewer.jei.ingredient.DataResourceJeiIngredient");
+            var ingredient = type.getMethod("from", GenericStack.class).invoke(null, stack);
+            if (ingredient != null) {
+                slot.addIngredient((IIngredientType<Object>) type.getField("TYPE").get(null), ingredient);
+                return;
+            }
+        } catch (ReflectiveOperationException | LinkageError unavailable) {
+            // Older integrations can still display AE's generic-stack wrapper.
+        }
+        slot.addItemStack(GenericStack.wrapInItemStack(stack));
     }
     private static void fluid(IRecipeLayoutBuilder builder, RecipeIngredientRole role, String name, int x, FluidStack stack) {
         if (stack.isEmpty()) return;

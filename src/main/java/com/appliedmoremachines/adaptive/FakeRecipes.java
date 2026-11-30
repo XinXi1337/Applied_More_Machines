@@ -15,6 +15,7 @@ import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
+import com.appliedmoremachines.integration.FakeDataFlow;
 
 /** Shapeless counterfeiting catalogue. Quantities may span input slots. */
 public final class FakeRecipes {
@@ -36,8 +37,14 @@ public final class FakeRecipes {
         @Override public ItemStack output() { return output.copy(); }
         @Override public FluidStack fluidInput() { return fluidInput.copy(); }
         @Override public FluidStack fluidOutput() { return fluidOutput.copy(); }
+        public int dataFlow() { return !custom && id.equals(FakeDataFlow.RECIPE) ? 1000 : 0; }
         public List<ItemStack> displayInputs() {
             if (custom) return inputs();
+            if (dataFlow() > 0) {
+                var grid = new ArrayList<>(java.util.Collections.nCopies(5, ItemStack.EMPTY));
+                grid.set(4, inputs.getFirst().copy());
+                return List.copyOf(grid);
+            }
             if (output.is(Items.BEDROCK)) {
                 var grid = new ArrayList<ItemStack>();
                 for (int i = 0; i < 9; i++) grid.add(s(i == 4 ? Items.DEEPSLATE : Items.STONE, 512));
@@ -48,6 +55,9 @@ public final class FakeRecipes {
                 case PATH_PREFIX + "matter_ball_ingot" -> ring(Items.IRON_INGOT, Items.WHITE_DYE);
                 case PATH_PREFIX + "matter_ball_block" -> ring(Items.IRON_BLOCK, Items.WHITE_DYE);
                 case PATH_PREFIX + "singularity" -> ring(item("ae2:fluix_pearl"), item("ae2:matter_ball"));
+                case PATH_PREFIX + "data_meteorite_0", PATH_PREFIX + "data_meteorite_1", PATH_PREFIX + "data_meteorite_2" ->
+                        java.util.stream.IntStream.range(0, 9).mapToObj(i -> i == 4 ? inputs.get(2).copy()
+                                : inputs.get(i % 2).copyWithCount(1)).toList();
                 case PATH_PREFIX + "cobweb" -> java.util.stream.IntStream.range(0, 9)
                         .mapToObj(i -> s(i % 2 == 0 ? Items.STICK : Items.WHITE_DYE, 1)).toList();
                 default -> inputs.stream().map(ItemStack::copy).toList();
@@ -101,6 +111,10 @@ public final class FakeRecipes {
     public static boolean isOutput(Level level, FakeTier tier, ItemStack stack) {
         return !stack.isEmpty() && available(level, tier).stream().anyMatch(recipe ->
                 ItemStack.isSameItemSameComponents(recipe.output(), stack));
+    }
+    public static boolean isCorrosionInput(Level level, ItemStack stack) {
+        return available(level, FakeTier.REAL).stream().anyMatch(recipe -> recipe.dataFlow() > 0
+                && stack.is(recipe.inputs.getFirst().getItem()));
     }
     public static List<NativeRecipes.Entry> selectedNativeEntries(Level level, FakeTier tier, ItemStack selector) {
         return select(nativeEntries(level, tier), selector);
@@ -219,8 +233,27 @@ public final class FakeRecipes {
         addIce(result, FakeTier.PERFECT, "packed_ice", Items.PACKED_ICE, Items.LIGHT_BLUE_STAINED_GLASS);
         add(result, FakeTier.PERFECT, "wither_rose", s(Items.WITHER_ROSE, 1), s(Items.POPPY, 1), s(Items.BLACK_DYE, 1));
         addIce(result, FakeTier.REAL, "blue_ice", Items.BLUE_ICE, Items.BLUE_STAINED_GLASS);
+        addMeteorite(result, FakeTier.FLAWED, 0, "entro_crystal", "1k", 8);
+        addMeteorite(result, FakeTier.PERFECT, 1, "entro_block", "64k", 16);
+        addMeteorite(result, FakeTier.REAL, 2, "entro_ingot", "256k", 64);
+        var meteorite = optionalItem("data_energistics:data_meteorite_2");
+        var corrosion = FakeDataFlow.CORROSION_FLUID;
+        if (meteorite != Items.AIR && BuiltInRegistries.FLUID.containsKey(corrosion) && FakeDataFlow.key() != null) {
+            result.add(new Entry(FakeDataFlow.RECIPE, FakeTier.REAL, List.of(s(meteorite, 1)), ItemStack.EMPTY,
+                    new FluidStack(Fluids.WATER, 1000), new FluidStack(BuiltInRegistries.FLUID.get(corrosion), 1000)));
+        }
         return List.copyOf(result);
     }
+    private static void addMeteorite(List<Entry> recipes, FakeTier tier, int grade, String entro, String component, int count) {
+        String path = "data_meteorite_" + grade;
+        Item output = optionalItem("data_energistics:" + path);
+        Item material = optionalItem("extendedae:" + entro);
+        if (output != Items.AIR && material != Items.AIR) {
+            add(recipes, tier, path, s(output, count), s(material, 4), s(item("ae2:cell_component_" + component), 4),
+                    s(item("ae2:sky_stone_block"), count));
+        }
+    }
+    private static Item optionalItem(String id) { return BuiltInRegistries.ITEM.get(ResourceLocation.parse(id)); }
     private static Item item(String id) {
         var key = ResourceLocation.parse(id);
         if (!BuiltInRegistries.ITEM.containsKey(key)) throw new IllegalStateException("Missing required item " + id);
