@@ -2,7 +2,8 @@ package com.appliedmoremachines.integration.jei;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.math.Axis;
-import com.appliedmoremachines.reactor.ReactorStructure;
+import java.util.List;
+import java.util.function.Function;
 import mezz.jei.api.gui.widgets.IRecipeWidget;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -11,18 +12,26 @@ import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.block.BlockRenderDispatcher;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
 
-final class ReactorPreviewWidget implements IRecipeWidget {
-    private final ReactorJeiRecipe recipe;
+final class StructurePreviewWidget<T> implements IRecipeWidget {
+    private final List<T> cells;
+    private final BlockPos size;
+    private final Function<T, BlockPos> offsets;
+    private final Function<T, BlockState> states;
     private final ReactorPreviewRotation rotation;
     private final ScreenPosition position;
     private final int width;
     private final int height;
 
-    ReactorPreviewWidget(ReactorJeiRecipe recipe, ReactorPreviewRotation rotation,
+    StructurePreviewWidget(List<T> cells, BlockPos size, Function<T, BlockPos> offsets,
+            Function<T, BlockState> states, ReactorPreviewRotation rotation,
             int x, int y, int width, int height) {
-        this.recipe = recipe;
+        this.cells = cells;
+        this.size = size;
+        this.offsets = offsets;
+        this.states = states;
         this.rotation = rotation;
         this.position = new ScreenPosition(x, y);
         this.width = width;
@@ -39,8 +48,7 @@ final class ReactorPreviewWidget implements IRecipeWidget {
         pose.pushPose();
         try {
             pose.translate(width / 2.0, height / 2.0, 120.0);
-            var size = ReactorStructure.definition().size();
-            float scale = (float) (Math.min(width, height) / Math.sqrt(size.distSqr(net.minecraft.core.BlockPos.ZERO)));
+            float scale = (float) (Math.min(width, height) / Math.sqrt(size.distSqr(BlockPos.ZERO)));
             pose.scale(scale, -scale, scale);
             pose.mulPose(Axis.XP.rotationDegrees(rotation.pitch));
             pose.mulPose(Axis.YP.rotationDegrees(rotation.yaw));
@@ -49,10 +57,10 @@ final class ReactorPreviewWidget implements IRecipeWidget {
             var minecraft = Minecraft.getInstance();
             BlockRenderDispatcher renderer = minecraft.getBlockRenderer();
             MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
-            for (ReactorJeiRecipe.Cell cell : recipe.cells()) {
-                BlockState state = cell.state();
+            for (T cell : cells) {
+                BlockState state = states.apply(cell);
                 pose.pushPose();
-                var offset = cell.offset();
+                var offset = offsets.apply(cell);
                 pose.translate(offset.getX(), offset.getY(), offset.getZ());
                 renderer.renderSingleBlock(state, pose, buffers, LightTexture.FULL_BRIGHT,
                         OverlayTexture.NO_OVERLAY);

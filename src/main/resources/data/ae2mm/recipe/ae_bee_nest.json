@@ -1,0 +1,14 @@
+{
+  "neoforge:conditions": [{"type":"neoforge:mod_loaded","modid":"productivebees"}],
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": ["CLC", "BNB", "CRC"],
+  "key": {
+    "C": {"item":"ae2:cell_component_256k"},
+    "L": {"item":"productivebees:nest_locator"},
+    "B": {"item":"productivebees:bee_cage"},
+    "N": {"item":"minecraft:bee_nest"},
+    "R": {"item":"productivebees:breeding_chamber"}
+  },
+  "result": {"id":"ae2mm:ae_bee_nest","count":1}
+}

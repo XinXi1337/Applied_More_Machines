@@ -1,5 +1,6 @@
 package com.appliedmoremachines;
 
+import com.appliedmoremachines.structure.MysticRitualLightBlock;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.level.block.Block;
@@ -92,6 +93,13 @@ public final class ModBlocks {
             ReconstructorBlockEntity.ID,
             () -> new ReconstructorBlock(BlockBehaviour.Properties.of().strength(3.5F).sound(SoundType.METAL).noOcclusion()));
     public static final DeferredItem<BlockItem> AE_ATOMIC_RECONSTRUCTOR_ITEM = registerMachineItem(AE_ATOMIC_RECONSTRUCTOR);
+    public static final DeferredBlock<BeeNestBlock> AE_BEE_NEST = registerMachine(BeeNestBlockEntity.ID,
+            () -> new BeeNestBlock(BlockBehaviour.Properties.of().strength(3.5F).sound(SoundType.METAL).requiresCorrectToolForDrops()));
+    public static final DeferredItem<BlockItem> AE_BEE_NEST_ITEM = registerMachineItem(AE_BEE_NEST);
+    public static final DeferredBlock<BeeGeneBankBlock> AE_BEE_GENE_BANK = registerMachine(BeeGeneBankBlockEntity.ID,
+            () -> new BeeGeneBankBlock(BlockBehaviour.Properties.of().strength(3.5F).sound(SoundType.METAL)
+                    .noOcclusion().requiresCorrectToolForDrops()));
+    public static final DeferredItem<BlockItem> AE_BEE_GENE_BANK_ITEM = registerMachineItem(AE_BEE_GENE_BANK);
     public static final DeferredBlock<EmpowererBlock> AE_EMPOWERER = registerMachine(
             EmpowererBlockEntity.ID,
             () -> new EmpowererBlock(BlockBehaviour.Properties.of().strength(3.5F).sound(SoundType.METAL).noOcclusion()));
@@ -169,6 +177,8 @@ public final class ModBlocks {
             MultiblockDisplayBlock.ID, () -> new MultiblockDisplayBlock(BlockBehaviour.Properties.of()
                     .strength(3.5F).sound(SoundType.METAL)));
     public static final DeferredItem<BlockItem> AE_MULTIBLOCK_DISPLAY_ITEM = registerMachineItem(AE_MULTIBLOCK_DISPLAY);
+    public static final DeferredBlock<MysticRitualLightBlock> MYSTIC_RITUAL_LIGHT =
+            BLOCKS.register("mystic_ritual_light", MysticRitualLightBlock::create);
 
     public static final DeferredItem<com.appliedmoremachines.items.FakeCoreItem> AE_FLAWED_FAKE =
             ITEMS.register("ae_flawed_fake", () -> new com.appliedmoremachines.items.FakeCoreItem(com.appliedmoremachines.adaptive.FakeTier.FLAWED));
@@ -221,6 +231,8 @@ public final class ModBlocks {
             event.accept(AE_WORLD_INTERACTION_MACHINE_ITEM.get());
             if (AE_TIME_CRYSTAL_GROWER_ITEM != null) event.accept(AE_TIME_CRYSTAL_GROWER_ITEM.get());
             if (AE_ATOMIC_RECONSTRUCTOR_ITEM != null) event.accept(AE_ATOMIC_RECONSTRUCTOR_ITEM.get());
+            if (AE_BEE_NEST_ITEM != null) event.accept(AE_BEE_NEST_ITEM.get());
+            if (AE_BEE_GENE_BANK_ITEM != null) event.accept(AE_BEE_GENE_BANK_ITEM.get());
             if (AE_EMPOWERER_ITEM != null) event.accept(AE_EMPOWERER_ITEM.get());
             if (AE_REACTORS_SHELL_ITEM != null) event.accept(AE_REACTORS_SHELL_ITEM.get());
             if (AE_REACTORS_FUELROD_ITEM != null) event.accept(AE_REACTORS_FUELROD_ITEM.get());

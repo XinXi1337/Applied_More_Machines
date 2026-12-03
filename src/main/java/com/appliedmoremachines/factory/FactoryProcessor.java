@@ -228,9 +228,10 @@ public final class FactoryProcessor {
         }
         if (!owner.isFormed() || !validStructure(owner)) { pause(UNFORMED); return; }
         if (grid == null) { pause(OFFLINE); return; }
-        if (work.stream().anyMatch(task -> task.tag.getBoolean("Complete"))) { pause(OUTPUT_FULL); return; }
+        boolean creative = FactoryUpgradeCards.creative(owner);
+        if (!creative && work.stream().anyMatch(task -> task.tag.getBoolean("Complete"))) { pause(OUTPUT_FULL); return; }
 
-        int nextDuration = FactoryUpgradeCards.durationTicks(owner);
+        int nextDuration = creative ? 1 : FactoryUpgradeCards.durationTicks(owner);
         int parallel = FactoryUpgradeCards.parallel(owner);
         int kinds = kindSlots(owner);
         if (duration != nextDuration || roundParallel != parallel || roundKinds != kinds) {
@@ -243,7 +244,7 @@ public final class FactoryProcessor {
         }
 
         // Recheck retained inputs and recipes before starting/resuming a round or after reloads.
-        if (activeCount() == 0 || validationRequired) {
+        if (creative || activeCount() == 0 || validationRequired) {
             List<String> candidates = new ArrayList<>();
             List<Integer> copies = new ArrayList<>();
             Map<String, Integer> multipliers = new LinkedHashMap<>();
@@ -272,6 +273,23 @@ public final class FactoryProcessor {
                 invalid |= rejected && !result.missing();
                 candidates.add(result.recipe());
                 if (!rejected) multipliers.put(result.recipe(), result.multiplier());
+            }
+            if (creative) {
+                if (candidates.stream().noneMatch(java.util.Objects::nonNull)) {
+                    pause(missing ? CHEMICAL_MISSING : invalid ? RECIPE_CHANGED : OUTPUT_FULL);
+                    return;
+                }
+                if (!checkProcessingStart(owner)) { pause(UNFORMED); return; }
+                boolean boosted = MultiplicationUpgrade.active(owner);
+                for (int i = 0; i < candidates.size(); i++) {
+                    if (candidates.get(i) != null) complete(work.get(i).tag, boosted, registries);
+                }
+                // Leave remaining work eligible for revalidation on card removal or a recipe reload.
+                validationRequired = true;
+                state = WORKING;
+                finishRound(grid, source, registries);
+                if (work.stream().anyMatch(task -> task.tag.getBoolean("Complete"))) state = OUTPUT_FULL;
+                return;
             }
             if (haveActive && invalidActive) {
                 resetProgress();
@@ -323,32 +341,40 @@ public final class FactoryProcessor {
         elapsed = MachineTime.advance(owner.formation(), elapsed, duration);
         data.setDirty();
         if (elapsed < duration) return;
+        boolean boosted = MultiplicationUpgrade.active(owner);
         for (Work batch : work) {
-            CompoundTag task = batch.tag;
-            if (!task.getBoolean("Active")) continue;
-            task.putBoolean("Active", false);
-            if (MultiplicationUpgrade.active(owner)) {
-                var outputs = FactoryAmounts.load(task.getList("Outputs", Tag.TAG_COMPOUND), registries);
-                if (outputs == null) throw new IllegalStateException("Validated output became unavailable");
-                java.util.Map<appeng.api.stacks.AEKey, Long> boosted = new java.util.LinkedHashMap<>();
-                var remainders = FactoryAmounts.load(task.getList("Remainders", Tag.TAG_COMPOUND), registries);
-                outputs.forEach((key, amount) -> {
-                    long returned = remainders == null ? 0 : Math.clamp(remainders.getOrDefault(key, 0L), 0, amount);
-                    boosted.put(key, Math.addExact(returned, MultiplicationUpgrade.boost(amount - returned)));
-                });
-                task.put("Outputs", FactoryAmounts.save(boosted, registries));
-            }
-            task.putBoolean("Complete", true);
-            task.put("Inputs", new ListTag());
-            task.remove(NATIVE_COST);
-            task.remove(NATIVE_PAID);
+            if (batch.tag.getBoolean("Active")) complete(batch.tag, boosted, registries);
         }
         MachineTime.completed(active);
+        finishRound(grid, source, registries);
+    }
+
+    private static void complete(CompoundTag task, boolean multiplied, HolderLookup.Provider registries) {
+        if (multiplied) {
+            var outputs = FactoryAmounts.load(task.getList("Outputs", Tag.TAG_COMPOUND), registries);
+            if (outputs == null) throw new IllegalStateException("Validated output became unavailable");
+            Map<AEKey, Long> boosted = new LinkedHashMap<>();
+            var remainders = FactoryAmounts.load(task.getList("Remainders", Tag.TAG_COMPOUND), registries);
+            outputs.forEach((key, amount) -> {
+                long returned = remainders == null ? 0 : Math.clamp(remainders.getOrDefault(key, 0L), 0, amount);
+                boosted.put(key, Math.addExact(returned, MultiplicationUpgrade.boost(amount - returned)));
+            });
+            task.put("Outputs", FactoryAmounts.save(boosted, registries));
+        }
+        task.putBoolean("Active", false);
+        task.putBoolean("Complete", true);
+        task.put("Inputs", new ListTag());
+        task.remove(NATIVE_COST);
+        task.remove(NATIVE_PAID);
+    }
+
+    private void finishRound(IGrid grid, IActionSource source, HolderLookup.Provider registries) {
         active = 0;
         elapsed = 0; credit = 0;
         standardRoundCost = FactoryEnergy.ROUND_COST;
         timeExpandedRound = false;
         displayCache = null;
+        data.setDirty();
         flush(grid, source, registries);
         if (!hasWork()) {
             processingStructureChecked = false;

@@ -33,7 +33,7 @@ public final class ReconstructorScreen extends AbstractContainerScreen<Reconstru
     private static final int MAIN_WIDTH = 176, MAIN_HEIGHT = 184, CONFIG_SIZE = 136;
     private final List<AltarIconButton> icons = new ArrayList<>();
     private FactoryProgressMask progressMask;
-    private AltarIconButton configuration;
+    private AltarIconButton configuration, effects;
     private boolean configurationOpen, controlPress;
 
     public ReconstructorScreen(ReconstructorMenu menu, Inventory inventory, Component title) {
@@ -50,6 +50,7 @@ public final class ReconstructorScreen extends AbstractContainerScreen<Reconstru
         super.init();
         icons.clear();
         configuration = null;
+        effects = null;
         menu.setConfigurationOpen(configurationOpen);
         if (configurationOpen) {
             icon(CONFIG_SIZE - 24, 6, () -> Component.translatable("gui.ae2mm.return"), b -> changePage(false),
@@ -69,7 +70,7 @@ public final class ReconstructorScreen extends AbstractContainerScreen<Reconstru
             configuration = icon(-20, 44, () -> Component.translatable("gui.ae2mm.output_configuration"),
                     b -> changePage(true), () -> false, null, GuiIconSprites.DIRECTION);
             configuration.visible = configuration.active = menu.autoExport();
-            icon(-20, 64, () -> Component.translatable("gui.ae2mm.world_interaction.disable_effects"),
+            effects = icon(-20, toolbarHeight() - 20, () -> Component.translatable("gui.ae2mm.world_interaction.disable_effects"),
                     b -> send(ReconstructorMenu.TOGGLE_EFFECTS), menu::effectsDisabled, null, GuiIconSprites.DISABLE);
         }
     }
@@ -115,7 +116,7 @@ public final class ReconstructorScreen extends AbstractContainerScreen<Reconstru
                     PROGRESS_X, PROGRESS_Y, PROGRESS_WIDTH, PROGRESS_HEIGHT);
             progressMask.draw(g, leftPos, topPos, progress);
         }
-        panel(g, leftPos - 24, topPos, 24, 84);
+        panel(g, leftPos - 24, topPos, 24, toolbarHeight());
         panel(g, leftPos + MAIN_WIDTH, topPos, 24, 80);
         for (int i = 0; i < ReconstructorMenu.UPGRADE_COUNT; i++) {
             int x = leftPos + 180, y = topPos + 5 + 18 * i;
@@ -151,6 +152,7 @@ public final class ReconstructorScreen extends AbstractContainerScreen<Reconstru
     @Override public void render(GuiGraphics g, int mouseX, int mouseY, float tick) {
         if (configurationOpen && !menu.autoExport()) changePage(false);
         if (configuration != null) configuration.visible = configuration.active = menu.autoExport();
+        if (effects != null) effects.setY(topPos + toolbarHeight() - 20);
         super.render(g, mouseX, mouseY, tick);
         renderTooltip(g, mouseX, mouseY);
     }
@@ -192,9 +194,11 @@ public final class ReconstructorScreen extends AbstractContainerScreen<Reconstru
     @Override protected boolean hasClickedOutside(double x, double y, int left, int top, int button) {
         if (configurationOpen) return false;
         if (x >= left + MAIN_WIDTH && x < left + MAIN_WIDTH + 24 && y >= top && y < top + 80) return false;
-        if (x >= left - 24 && x < left && y >= top && y < top + 84) return false;
+        if (x >= left - 24 && x < left && y >= top && y < top + toolbarHeight()) return false;
         return super.hasClickedOutside(x, y, left, top, button);
     }
+
+    private int toolbarHeight() { return menu.autoExport() ? 84 : 64; }
 
     @Override public void onClose() { if (configurationOpen) changePage(false); else super.onClose(); }
     @Override public void removed() { menu.setConfigurationOpen(false); super.removed(); }

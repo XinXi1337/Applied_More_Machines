@@ -1,5 +1,6 @@
 package com.appliedmoremachines;
 
+import com.appliedmoremachines.integration.IndustrialForegoingAddons;
 import java.util.Map;
 import java.util.Set;
 import net.neoforged.fml.ModList;
@@ -27,10 +28,12 @@ public final class MachineAvailability {
             Map.entry("ae_factory_casing", Set.of("mekanism")),
             Map.entry("ae_latex_extraction_processor", Set.of("industrialforegoing")),
             Map.entry("ae_dissolution_chamber_front", Set.of("industrialforegoing")),
-            Map.entry("ae_fluid_laser_base", Set.of("industrialforegoing", "ifeu")),
+            Map.entry("ae_fluid_laser_base", Set.of("industrialforegoing")),
             Map.entry("ae_salvaging_table", Set.of("apotheosis")),
             Map.entry("ae_time_crystal_grower", Set.of("justdirethings")),
             Map.entry("ae_atomic_reconstructor", Set.of("actuallyadditions")),
+            Map.entry("ae_bee_nest", Set.of("productivebees")),
+            Map.entry("ae_bee_gene_bank", Set.of("productivebees")),
             Map.entry("ae_empowerer", Set.of("actuallyadditions")),
             Map.entry("ae_reactors_shell", Set.of("bigreactors")),
             Map.entry("ae_reactors_controller", Set.of("bigreactors")),
@@ -47,6 +50,7 @@ public final class MachineAvailability {
 
     public static boolean enabled(String machineId) {
         return requiredMods(machineId).stream()
-                .allMatch(mod -> ModList.get() != null && ModList.get().isLoaded(mod));
+                .allMatch(mod -> ModList.get() != null && ModList.get().isLoaded(mod))
+                && (!"ae_fluid_laser_base".equals(machineId) || IndustrialForegoingAddons.isLoaded());
     }
 }

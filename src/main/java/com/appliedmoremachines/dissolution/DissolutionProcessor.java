@@ -43,28 +43,59 @@ public final class DissolutionProcessor {
     private List<ItemStack> reserved = List.of();
     private FluidStack reservedFluid = FluidStack.EMPTY;
     private int ticks, duration, parallel, baseParallel;
+    private List<DissolutionRecipes.Entry> catalog;
+    private List<ItemStack> matchInputs = List.of();
+    private FluidStack matchFluid = FluidStack.EMPTY;
+    private final Map<DissolutionRecipes.Entry, Map<Integer, int[]>> allocations = new IdentityHashMap<>();
     public int ticks() { return ticks; }
     public int duration() { return duration; }
     public int parallel() { return parallel; }
+    public boolean hasWork() { return id != null; }
     public void tick(Host host, boolean active, LatexUpgrades.Stats upgrades,
                      List<DissolutionRecipes.Entry> recipes, HolderLookup.Provider lookup) {
+        boolean reloaded = catalog != recipes;
+        if (reloaded) { catalog = recipes; allocations.clear(); }
         if (id != null) {
-            var current = recipes.stream().filter(r -> r.id().equals(id)).findFirst().orElse(null);
+            var current = recipe;
+            if (reloaded || current == null) {
+                current = null;
+                for (var entry : recipes) if (entry.id().equals(id)) { current = entry; break; }
+            }
             if (current == null || current != recipe && !current.definition(lookup).equals(definition)
                     || !exclusiveMaterials(host, current) || !matchesReserved(host)) { reset(); host.dirty(); }
             else recipe = current;
         }
         if (!active || id != null && !host.powered(roundFee(recipe.energy(), parallel, baseParallel))) return;
         if (id == null) {
+            var inputs = host.inputs();
+            var fluid = host.inputFluid();
+            int available = 0;
+            for (var input : inputs) available += input.getCount();
+            if (available == 0 && fluid.isEmpty()) return;
+            if (!ItemStack.listMatches(matchInputs, inputs) || !FluidStack.matches(matchFluid, fluid)) {
+                matchInputs = inputs.stream().map(ItemStack::copy).toList();
+                matchFluid = fluid.copy();
+                allocations.clear();
+            }
             int base = upgrades.parallel(), time = upgrades.ticks(true);
             for (var candidate : recipes) {
+                int ingredients = candidate.inputs().size();
+                var required = candidate.fluid();
+                if ((ingredients > 0 && available < ingredients) || (required != null && (fluid.getAmount() < required.amount()
+                        || !required.ingredient().test(fluid))) || !exclusiveMaterials(host, candidate)) continue;
                 if (!host.powered(candidate.energy())) continue;
                 int cap = MachineTime.parallel(candidate.id(), base, time, MAX_TIME_PARALLEL);
+                if (ingredients > 0) cap = Math.min(cap, available / ingredients);
+                if (required != null) cap = Math.min(cap, fluid.getAmount() / required.amount());
                 int p = cap;
                 Plan plan = null;
+                var byParallel = allocations.computeIfAbsent(candidate, ignored -> new HashMap<>());
                 for (; p >= 1; p--) {
                     if (!host.powered(roundFee(candidate.energy(), p, base))) continue;
-                    plan = plan(host, candidate, p);
+                    if (!byParallel.containsKey(p)) byParallel.put(p, allocate(inputs, candidate.inputs(), p));
+                    var used = byParallel.get(p);
+                    if (used == null) continue;
+                    plan = finish(host, candidate, p, used.clone());
                     if (plan != null) break;
                 }
                 if (plan == null) continue;
@@ -165,6 +196,7 @@ public final class DissolutionProcessor {
     }
     /** Integral maximum flow handles overlapping ingredients without reusing any stack count. */
     public static int[] allocate(List<ItemStack> stacks, List<Ingredient> ingredients, int parallel) {
+        if (ingredients.isEmpty()) return new int[stacks.size()];
         int n = stacks.size(), m = ingredients.size(), sink = n + m + 1, size = sink + 1;
         int[][] residual = new int[size][size];
         for (int i = 0; i < n; i++) {

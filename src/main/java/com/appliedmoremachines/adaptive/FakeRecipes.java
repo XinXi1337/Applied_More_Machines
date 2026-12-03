@@ -60,6 +60,12 @@ public final class FakeRecipes {
                                 : inputs.get(i % 2).copyWithCount(1)).toList();
                 case PATH_PREFIX + "cobweb" -> java.util.stream.IntStream.range(0, 9)
                         .mapToObj(i -> s(i % 2 == 0 ? Items.STICK : Items.WHITE_DYE, 1)).toList();
+                case PATH_PREFIX + "poppy", PATH_PREFIX + "dandelion", PATH_PREFIX + "cornflower", PATH_PREFIX + "blue_orchid" ->
+                        List.of(ItemStack.EMPTY, inputs.getFirst().copyWithCount(1), ItemStack.EMPTY,
+                                s(Items.GREEN_DYE, 1), s(Items.STICK, 1), s(Items.GREEN_DYE, 1),
+                                s(Items.GREEN_DYE, 1), s(Items.STICK, 1), s(Items.GREEN_DYE, 1));
+                case PATH_PREFIX + "rose_bush" -> List.of(s(Items.POPPY, 1), s(Items.POPPY, 1), ItemStack.EMPTY,
+                        s(Items.POPPY, 1), s(Items.POPPY, 1));
                 default -> inputs.stream().map(ItemStack::copy).toList();
             };
         }
@@ -146,6 +152,10 @@ public final class FakeRecipes {
         list.add(new Entry(ResourceLocation.fromNamespaceAndPath("ae2mm", PATH_PREFIX + path), tier, List.of(inputs), output));
     }
 
+    private static void addFlower(List<Entry> recipes, String path, Item flower, Item dye) {
+        add(recipes, FakeTier.FLAWED, path, s(flower, 1), s(dye, 1), s(Items.GREEN_DYE, 4), s(Items.STICK, 2));
+    }
+
     private static void addIce(List<Entry> recipes, FakeTier tier, String path, Item output, Item glass) {
         recipes.add(new Entry(ResourceLocation.fromNamespaceAndPath("ae2mm", PATH_PREFIX + path), tier,
                 List.of(s(glass, 8), s(Items.SNOW_BLOCK, 1)), s(output, 8), new FluidStack(Fluids.WATER, 1000), FluidStack.EMPTY));
@@ -230,6 +240,11 @@ public final class FakeRecipes {
         add(result, FakeTier.FLAWED, "acacia_log", s(Items.ACACIA_LOG, 8), s(Items.OAK_LOG, 8), s(Items.BRICK, 1));
         add(result, FakeTier.FLAWED, "honeycomb", s(Items.HONEYCOMB, 8), s(Items.SUGAR, 8), s(Items.ORANGE_DYE, 1));
         add(result, FakeTier.FLAWED, "cobweb", s(Items.COBWEB, 1), s(Items.STICK, 5), s(Items.WHITE_DYE, 4));
+        addFlower(result, "poppy", Items.POPPY, Items.RED_DYE);
+        add(result, FakeTier.FLAWED, "rose_bush", s(Items.ROSE_BUSH, 1), s(Items.POPPY, 4));
+        addFlower(result, "dandelion", Items.DANDELION, Items.YELLOW_DYE);
+        addFlower(result, "cornflower", Items.CORNFLOWER, Items.BLUE_DYE);
+        addFlower(result, "blue_orchid", Items.BLUE_ORCHID, Items.LIGHT_BLUE_DYE);
         addIce(result, FakeTier.PERFECT, "packed_ice", Items.PACKED_ICE, Items.LIGHT_BLUE_STAINED_GLASS);
         add(result, FakeTier.PERFECT, "wither_rose", s(Items.WITHER_ROSE, 1), s(Items.POPPY, 1), s(Items.BLACK_DYE, 1));
         addIce(result, FakeTier.REAL, "blue_ice", Items.BLUE_ICE, Items.BLUE_STAINED_GLASS);

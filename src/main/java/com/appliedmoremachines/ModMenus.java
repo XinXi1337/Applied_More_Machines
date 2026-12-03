@@ -61,6 +61,12 @@ public final class ModMenus {
     public static final DeferredHolder<MenuType<?>, MenuType<ReconstructorMenu>> AE_ATOMIC_RECONSTRUCTOR =
             ModBlocks.AE_ATOMIC_RECONSTRUCTOR == null ? null : MENUS.register(ReconstructorBlockEntity.ID,
                     () -> new MenuType<>(ReconstructorMenu::new, FeatureFlags.DEFAULT_FLAGS));
+    public static final DeferredHolder<MenuType<?>, MenuType<BeeNestMenu>> AE_BEE_NEST =
+            ModBlocks.AE_BEE_NEST == null ? null : MENUS.register(BeeNestBlockEntity.ID,
+                    () -> new MenuType<>(BeeNestMenu::new, FeatureFlags.DEFAULT_FLAGS));
+    public static final DeferredHolder<MenuType<?>, MenuType<BeeGeneBankMenu>> AE_BEE_GENE_BANK =
+            ModBlocks.AE_BEE_GENE_BANK == null ? null : MENUS.register(BeeGeneBankBlockEntity.ID,
+                    () -> new MenuType<>(BeeGeneBankMenu::new, FeatureFlags.DEFAULT_FLAGS));
     public static final DeferredHolder<MenuType<?>, MenuType<EmpowererMenu>> AE_EMPOWERER =
             ModBlocks.AE_EMPOWERER == null ? null : MENUS.register(EmpowererBlockEntity.ID,
                     () -> new MenuType<>(EmpowererMenu::new, FeatureFlags.DEFAULT_FLAGS));
@@ -91,6 +97,30 @@ public final class ModMenus {
 
     public static final DeferredHolder<MenuType<?>, MenuType<MultiblockDisplayMenu>> AE_MULTIBLOCK_DISPLAY =
             MENUS.register(MultiblockDisplayBlock.ID, () -> new MenuType<>(MultiblockDisplayMenu::new, FeatureFlags.DEFAULT_FLAGS));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<FactoryPatternMenu>> AE_MYSTIC_PROJECTION_PATTERN =
+            MENUS.register("ae_mystic_projection_pattern", () -> new MenuType<>((id, inventory) ->
+                    new FactoryPatternMenu(ModMenus.mysticPatternMenuType(), id, inventory,
+                            new net.minecraft.world.SimpleContainer(FactoryPatternMenu.PATTERN_SLOT_COUNT)), FeatureFlags.DEFAULT_FLAGS));
+
+    private static MenuType<FactoryPatternMenu> mysticPatternMenuType() { return AE_MYSTIC_PROJECTION_PATTERN.get(); }
+
+    public static final DeferredHolder<MenuType<?>, MenuType<MysticProjectionMenu>> AE_MYSTIC_PROJECTION_CONTROLLER =
+            MENUS.register("ae_mystic_projection_controller", () -> new MenuType<>((id, inventory) ->
+                    new MysticProjectionMenu(id, inventory, false, null), FeatureFlags.DEFAULT_FLAGS));
+    public static final DeferredHolder<MenuType<?>, MenuType<MysticProjectionMenu>> AE_MYSTIC_PROJECTION_SLOT =
+            MENUS.register("ae_mystic_projection_slot", () -> new MenuType<>((id, inventory) ->
+                    new MysticProjectionMenu(id, inventory, true, null), FeatureFlags.DEFAULT_FLAGS));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<EnergyHubMenu>> AE_ENERGY_HUB_CONTROLLER =
+            MENUS.register("ae_energy_hub_controller", () -> new MenuType<>((id, inventory) ->
+                    new EnergyHubMenu(id, inventory, false, null), FeatureFlags.DEFAULT_FLAGS));
+    public static final DeferredHolder<MenuType<?>, MenuType<EnergyHubMenu>> AE_ENERGY_HUB_UPGRADE =
+            MENUS.register("ae_energy_hub_upgrade", () -> new MenuType<>((id, inventory) ->
+                    new EnergyHubMenu(id, inventory, true, null), FeatureFlags.DEFAULT_FLAGS));
+    public static final DeferredHolder<MenuType<?>, MenuType<EnergyHubCardMenu>> AE_ENERGY_HUB_CARDS =
+            MENUS.register("ae_energy_hub_cards", () -> new MenuType<>((id, inventory) ->
+                    new EnergyHubCardMenu(id, inventory, null), FeatureFlags.DEFAULT_FLAGS));
 
     private ModMenus() {}
 

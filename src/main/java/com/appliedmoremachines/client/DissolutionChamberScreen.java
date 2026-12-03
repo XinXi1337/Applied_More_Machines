@@ -1,5 +1,6 @@
 package com.appliedmoremachines.client;
 
+import com.appliedmoremachines.integration.IndustrialForegoingAddons;
 import appeng.client.gui.Icon;
 import appeng.core.localization.ButtonToolTips;
 import appeng.items.tools.GuideItem;
@@ -192,7 +193,7 @@ public final class DissolutionChamberScreen extends AbstractContainerScreen<Diss
             if (ModList.get().isLoaded("ae2cs")) {
                 addUpgradeLine(lines, Component.translatable("gui.ae2mm.overload_card"), 4);
             }
-            if (ModList.get().isLoaded("ifeu")) {
+            if (IndustrialForegoingAddons.isLoaded()) {
                 addUpgradeLine(lines, text("upgrade_speed"), 1);
                 addUpgradeLine(lines, text("upgrade_efficiency"), 1);
                 addUpgradeLine(lines, text("upgrade_processing"), 1);

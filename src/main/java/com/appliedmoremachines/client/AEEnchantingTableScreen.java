@@ -6,7 +6,6 @@ import com.appliedmoremachines.AEEnchantingTableMenu;
 import com.appliedmoremachines.AppliedMoreMachines;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.IntSupplier;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
@@ -55,9 +54,9 @@ public final class AEEnchantingTableScreen extends AbstractContainerScreen<AEEnc
     private Holder<Enchantment> focusedEnchantment;
     private ItemStack lastInput = ItemStack.EMPTY;
     private GuideButton guideButton;
-    private AtlasButton confirmButton;
-    private AtlasButton decreaseButton;
-    private AtlasButton increaseButton;
+    private EnchantingAtlasButton confirmButton;
+    private EnchantingAtlasButton decreaseButton;
+    private EnchantingAtlasButton increaseButton;
     private int scrollOffset;
     private boolean draggingScrollbar;
     private int rowClickButton = -1;
@@ -77,17 +76,17 @@ public final class AEEnchantingTableScreen extends AbstractContainerScreen<AEEnc
             rowButtons.add(addRenderableWidget(new EnchantmentRow(row)));
         }
         guideButton = addRenderableWidget(new GuideButton());
-        confirmButton = addRenderableWidget(new AtlasButton(leftPos + CONFIRM_X, topPos + CONFIRM_Y,
+        confirmButton = addRenderableWidget(new EnchantingAtlasButton(leftPos + CONFIRM_X, topPos + CONFIRM_Y,
                 CONFIRM_WIDTH, CONTROL_SIZE, () -> 0, Component.translatable(KEY + "confirm"),
                 () -> {
                     if (!menu.isWorking() && menu.hasChannel() && menu.canConfirm()) {
                         sendAction(AEEnchantingTableMenu.CONFIRM);
                     }
                 }));
-        decreaseButton = addRenderableWidget(new AtlasButton(leftPos + DECREASE_X, topPos + ARROW_Y,
+        decreaseButton = addRenderableWidget(new EnchantingAtlasButton(leftPos + DECREASE_X, topPos + ARROW_Y,
                 CONTROL_SIZE, CONTROL_SIZE, () -> hasShiftDown() ? 64 : 32,
                 Component.translatable(KEY + "decrease"), () -> changeFocusedLevel(false)));
-        increaseButton = addRenderableWidget(new AtlasButton(leftPos + INCREASE_X, topPos + ARROW_Y,
+        increaseButton = addRenderableWidget(new EnchantingAtlasButton(leftPos + INCREASE_X, topPos + ARROW_Y,
                 CONTROL_SIZE, CONTROL_SIZE, () -> hasShiftDown() ? 48 : 16,
                 Component.translatable(KEY + "increase"), () -> changeFocusedLevel(true)));
         refreshState();
@@ -409,33 +408,4 @@ public final class AEEnchantingTableScreen extends AbstractContainerScreen<AEEnc
         }
     }
 
-    private final class AtlasButton extends Button {
-        private final IntSupplier spriteRow;
-        private boolean pressed;
-
-        private AtlasButton(int x, int y, int width, int height, IntSupplier spriteRow,
-                Component message, Runnable action) {
-            super(x, y, width, height, message, button -> action.run(), DEFAULT_NARRATION);
-            this.spriteRow = spriteRow;
-        }
-
-        @Override
-        protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-            int column = !active || pressed ? 2 : isHoveredOrFocused() ? 1 : 0;
-            graphics.blit(TEXTURE, getX(), getY(), getWidth(), getHeight(),
-                    192.0F + column * 16, spriteRow.getAsInt(), 16, 16, ATLAS_SIZE, ATLAS_SIZE);
-        }
-
-        @Override
-        public void onClick(double mouseX, double mouseY, int button) {
-            pressed = true;
-            super.onClick(mouseX, mouseY, button);
-        }
-
-        private boolean releasePress() {
-            boolean wasPressed = pressed;
-            pressed = false;
-            return wasPressed;
-        }
-    }
 }

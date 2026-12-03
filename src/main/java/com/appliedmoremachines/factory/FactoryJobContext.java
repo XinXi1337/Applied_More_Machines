@@ -34,6 +34,8 @@ public final class FactoryJobContext {
         var server = ServerLifecycleHooks.getCurrentServer();
         if (link != null && server != null) {
             FactoryProcessingData.get(server).cancel(link.getCraftingID());
+            if (com.appliedmoremachines.occultism.OccultismRecipes.loaded())
+                com.appliedmoremachines.occultism.MysticOrders.get(server).cancel(link.getCraftingID());
             if (net.neoforged.fml.ModList.get().isLoaded("bigreactors"))
                 com.appliedmoremachines.reactor.ReactorProcessingData.get(server).cancel(link.getCraftingID());
         }

@@ -126,7 +126,8 @@ public final class FluidLaserBaseBlockEntity extends BaseContainerBlockEntity
         };
     }
     private void pushAdjacent(){
-        if(!autoExport)return;
+        if(!autoExport || outputSides == 0)return;
+        if (fluids[0].isEmpty() && fluids[1].isEmpty() && fluids[2].isEmpty()) return;
         Direction front=getBlockState().getValue(FluidLaserBaseBlock.FACING);
         for(var side:InfusionOutputSide.values()){
             Direction direction=side.worldDirection(front);BlockPos pos=worldPosition.relative(direction);
@@ -145,7 +146,8 @@ public final class FluidLaserBaseBlockEntity extends BaseContainerBlockEntity
         if(mainNode.isActive()&&getAECurrentPower()<getAEMaxPower()) mainNode.ifPresent(grid ->
             DissolutionCharging.charge(energy,FactoryEnergy.source(grid,IActionSource.ofMachine(this))));
         if(level.getGameTime()%4==0)pushAdjacent();
-        processing.tick(this,mainNode.isActive(),FluidLaserRecipes.all(level),level.registryAccess());
+        boolean active = mainNode.isActive();
+        if (active || processing.hasWork()) processing.tick(this,active,FluidLaserRecipes.all(level),level.registryAccess());
     }
     @Override public boolean powered(){return getAECurrentPower()>=FluidLaserProcessor.COST;}
     @Override public boolean powered(double fee){return getAECurrentPower()>=fee;}

@@ -43,6 +43,10 @@ public final class FactoryControllerScreen extends AbstractContainerScreen<Facto
     private static final int BUTTON_WIDTH = 46;
     private static final int BUTTON_HEIGHT = 18;
     private static final int[] BUTTON_X = {13, 65, 117};
+    static int structureButtonX(int index) { return BUTTON_X[index]; }
+    static int structureButtonY() { return BUTTON_Y; }
+    static int structureButtonWidth() { return BUTTON_WIDTH; }
+    static int structureButtonHeight() { return BUTTON_HEIGHT; }
     private static final int UPGRADE_BUTTON_Y = 77;
     private static final int GRID_X = 7, GRID_Y = 6;
     private static final int MATERIAL_X = 7, MATERIAL_Y = 26, MATERIAL_WIDTH = 158;
@@ -181,7 +185,7 @@ public final class FactoryControllerScreen extends AbstractContainerScreen<Facto
         graphics.fill(x, topPos, x + width, topPos + height, BORDER);
         graphics.fill(x + 1, topPos + 1, x + width - 1, topPos + height - 1, 0xffffffff);
         graphics.fill(x + 2, topPos + 2, x + width - 2, topPos + height - 2, PANEL);
-        for (int slot = 0; slot < FactoryControllerBlockEntity.UPGRADE_COUNT; slot++) {
+        for (int slot = 0; slot < FactoryControllerMenu.PLAYER_START; slot++) {
             if (!menu.getSlot(slot).isActive()) continue;
             int slotX = leftPos + FactoryControllerMenu.UPGRADE_X;
             int slotY = topPos + FactoryControllerMenu.UPGRADE_Y + slot * FactoryControllerMenu.SLOT_SPACING;
@@ -189,6 +193,11 @@ public final class FactoryControllerScreen extends AbstractContainerScreen<Facto
             if (!menu.getSlot(slot).hasItem()) {
                 Icon.BACKGROUND_UPGRADE.getBlitter().dest(slotX, slotY).blit(graphics);
             }
+        }
+        var creative = menu.creativeSlot();
+        if (creative.isActive()) {
+            Icon.SLOT_BACKGROUND.getBlitter().dest(leftPos + creative.x - 1, topPos + creative.y - 1).blit(graphics);
+            if (!creative.hasItem()) Icon.BACKGROUND_UPGRADE.getBlitter().dest(leftPos + creative.x, topPos + creative.y).blit(graphics);
         }
     }
 
@@ -203,7 +212,7 @@ public final class FactoryControllerScreen extends AbstractContainerScreen<Facto
 
         if (menu.isFormed()) {
             graphics.drawString(font, Component.translatable("gui.ae2mm.factory.parallel",
-                    " " + menu.parallel()), INFO_X, 10, TEXT, false);
+                    " " + menu.parallel() + (menu.creativeMode() ? "!" : "")), INFO_X, 10, TEXT, false);
             graphics.drawString(font, Component.translatable("gui.ae2mm.factory.duration",
                     " " + menu.durationTicks()), INFO_X, 27, TEXT, false);
         } else {
@@ -392,6 +401,14 @@ public final class FactoryControllerScreen extends AbstractContainerScreen<Facto
     @Override
     protected void renderTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
         if (MultiplicationScreen.tooltip(graphics, font, hoveredSlot, menu.getCarried(), mouseX, mouseY, this::getTooltipFromContainerItem)) return;
+        if (hoveredSlot == menu.creativeSlot() && hoveredSlot.isActive() && menu.getCarried().isEmpty()) {
+            List<Component> lines = new ArrayList<>();
+            if (hoveredSlot.hasItem()) lines.addAll(getTooltipFromContainerItem(hoveredSlot.getItem()));
+            lines.add(Component.translatable("gui.ae2mm.factory.upgrade_limit",
+                    Component.translatable("item.mekanism_extras.upgrade_creative"), hoveredSlot.hasItem() ? 1 : 0, 1));
+            graphics.renderComponentTooltip(font, lines, mouseX, mouseY);
+            return;
+        }
         if (menu.upgradePage() && menu.getCarried().isEmpty()) {
             int cell = upgradeCell(mouseX, mouseY);
             if (cell >= 0) {
@@ -412,7 +429,7 @@ public final class FactoryControllerScreen extends AbstractContainerScreen<Facto
             return;
         }
         if (hoveredSlot != null && hoveredSlot.index >= 0
-                && hoveredSlot.index < FactoryControllerBlockEntity.UPGRADE_COUNT) {
+                && hoveredSlot.index < FactoryControllerMenu.PLAYER_START) {
             List<Component> lines = new ArrayList<>();
             if (hoveredSlot.hasItem() && menu.getCarried().isEmpty()) {
                 lines.addAll(getTooltipFromContainerItem(hoveredSlot.getItem()));

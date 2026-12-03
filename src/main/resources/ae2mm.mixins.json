@@ -6,6 +6,7 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "MachineTimeWorldMixin",
+    "GeneBankSpawnEggMixin",
     "MachineTimeGridMixin",
     "MachineTimeJdtMixin",
     "MachineTimeJdteMixin",
@@ -38,6 +39,10 @@
     "DraconicEquipmentAttributesMixin",
     "DraconicEquipmentConfigMenuMixin",
     "DraconicEquipmentModuleMenuMixin",
+    "QuantumClusterAccess",
+    "ReverseQuantumClusterLifecycleMixin",
+    "ReverseQuantumCalculatorMixin",
+    "ReverseQuantumBridgeMixin",
     "ProtectionPlayerBreakMixin",
     "ProtectionContainerDropsMixin",
     "ProtectionItemSpawnMixin",

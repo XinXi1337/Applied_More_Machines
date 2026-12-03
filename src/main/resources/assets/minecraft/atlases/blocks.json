@@ -2,6 +2,43 @@
   "sources": [
     {
       "type": "minecraft:unstitch",
+      "resource": "ae2mm:block/ae_bee/ae_bee_nest",
+      "divisor_x": 64,
+      "divisor_y": 64,
+      "regions": [
+        {"sprite":"ae2mm:block/ae_bee_nest/up","x":16,"y":0,"width":16,"height":16},
+        {"sprite":"ae2mm:block/ae_bee_nest/west","x":0,"y":16,"width":16,"height":16},
+        {"sprite":"ae2mm:block/ae_bee_nest/north","x":16,"y":16,"width":16,"height":16},
+        {"sprite":"ae2mm:block/ae_bee_nest/east","x":32,"y":16,"width":16,"height":16},
+        {"sprite":"ae2mm:block/ae_bee_nest/south","x":48,"y":16,"width":16,"height":16},
+        {"sprite":"ae2mm:block/ae_bee_nest/down","x":16,"y":32,"width":16,"height":16}
+      ]
+    },
+    {
+      "type": "minecraft:unstitch",
+      "resource": "ae2mm:block/ae_bee/ae_bee_gene_bank",
+      "divisor_x": 64,
+      "divisor_y": 64,
+      "regions": [
+        {"sprite":"ae2mm:block/ae_bee_gene_bank/top","x":16,"y":0,"width":16,"height":16},
+        {"sprite":"ae2mm:block/ae_bee_gene_bank/left","x":0,"y":16,"width":16,"height":16},
+        {"sprite":"ae2mm:block/ae_bee_gene_bank/front","x":16,"y":16,"width":16,"height":16},
+        {"sprite":"ae2mm:block/ae_bee_gene_bank/right","x":32,"y":16,"width":16,"height":16},
+        {"sprite":"ae2mm:block/ae_bee_gene_bank/bottom","x":16,"y":32,"width":16,"height":16}
+      ]
+    },
+    {
+      "type": "minecraft:unstitch",
+      "resource": "ae2mm:block/ae_bee/ae_bee_gene_bank_inner",
+      "divisor_x": 32,
+      "divisor_y": 16,
+      "regions": [
+        {"sprite":"ae2mm:block/ae_bee_gene_bank/floor","x":0,"y":0,"width":16,"height":16},
+        {"sprite":"ae2mm:block/ae_bee_gene_bank/ceiling","x":16,"y":0,"width":16,"height":16}
+      ]
+    },
+    {
+      "type": "minecraft:unstitch",
       "resource": "ae2mm:block/ae_multiblock_display",
       "divisor_x": 64,
       "divisor_y": 64,

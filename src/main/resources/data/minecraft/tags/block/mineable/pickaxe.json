@@ -76,6 +76,14 @@
       "required": false
     },
     {
+      "id": "ae2mm:ae_bee_nest",
+      "required": false
+    },
+    {
+      "id": "ae2mm:ae_bee_gene_bank",
+      "required": false
+    },
+    {
       "id": "ae2mm:ae_empowerer",
       "required": false
     }

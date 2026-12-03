@@ -5,12 +5,10 @@ import appeng.api.stacks.AEFluidKey;
 import com.appliedmoremachines.processing.MachineProcessingRecipe;
 import com.appliedmoremachines.processing.MachineProcessingRecipes;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.*;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.crafting.SizedFluidIngredient;
-import net.minecraft.core.registries.BuiltInRegistries;
 
 /** Imports only loaded IF fluid-drill recipes; catalyst structures replace entity/environment checks. */
 public final class FluidLaserRecipes {
@@ -56,10 +54,9 @@ public final class FluidLaserRecipes {
                 // A fluid tag with multiple alternatives is not a deterministic output.
                 if (fluids.length != 1 || fluids[0].isEmpty()) continue;
                 for (int lane = 0; lane < 3; lane++) {
-                    var id = FluidLaserSlots.expected(FluidLaserSlots.LENS + lane);
-                    if (BuiltInRegistries.ITEM.containsKey(id)
-                            && catalyst.test(new ItemStack(BuiltInRegistries.ITEM.get(id))))
-                        entries.add(new Entry(holder.id(), lane, fluids[0]));
+                    if (FluidLaserSlots.equipment(FluidLaserSlots.LENS + lane).stream().anyMatch(catalyst::test))
+                        entries.add(new Entry(holder.id(), lane, fluids[0].copyWithAmount(10),
+                                FluidLaserProcessor.COST, catalyst));
                 }
             } catch (ReflectiveOperationException | LinkageError ignored) {
                 // Optional IF API mismatch produces no fallback recipe and no hard class linkage.

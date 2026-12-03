@@ -12,7 +12,7 @@ item_ids:
 
 <BlockImage id="ae2mm:ae_dissolution_chamber_front" scale="6" />
 
-Uses the world's loaded Industrial Foregoing dissolution chamber recipes and IFEU fluid crafting table, precision crafting table, and infuser recipes. Precision recipes always succeed; repeated materials in recipes with more than eight entries are merged and shown with stack counts in JEI. The eight input slots match total quantities in any arrangement. Repeated materials may share a stack. Base duration is 8 seconds and cost is 4,000 AE per batch, including parallel batches. Processing needs an active ME network and one channel.
+Uses the world's loaded Industrial Foregoing dissolution chamber recipes, plus fluid crafting table and infuser recipes from Industrial Foregoing Extra or IFEU. Precision crafting recipes are imported only from IFEU and always succeed. Repeated materials in recipes with more than eight entries are merged and shown with stack counts in JEI. The eight input slots match total quantities in any arrangement. Repeated materials may share a stack. Base duration is 8 seconds and cost is 4,000 AE per batch, including parallel batches. Processing needs an active ME network and one channel.
 
 ## Inventory and fluids
 

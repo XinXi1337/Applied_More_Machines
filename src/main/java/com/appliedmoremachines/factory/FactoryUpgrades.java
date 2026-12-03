@@ -98,10 +98,14 @@ public final class FactoryUpgrades {
         }
 
         public Funding fund(Plan plan) {
+            return fund(plan.materials());
+        }
+
+        public Funding fund(Map<AEItemKey, Long> materials) {
             var network = new LinkedHashMap<AEItemKey, Long>();
             var player = new ArrayList<PlayerTake>();
             var missing = new LinkedHashMap<AEItemKey, Long>();
-            plan.materials().forEach((canonical, amount) -> {
+            materials.forEach((canonical, amount) -> {
                 Item item = canonical.getReadOnlyStack().getItem();
                 long left = takeNetwork(network, canonical, amount);
                 for (var variant : variantsByItem.getOrDefault(item, List.of())) {

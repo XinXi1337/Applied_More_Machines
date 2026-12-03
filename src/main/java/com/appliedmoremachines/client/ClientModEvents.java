@@ -42,6 +42,7 @@ public final class ClientModEvents {
     public static void bindProtectionClient(net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent event) {
         com.appliedmoremachines.protection.ProtectionNetwork.bindClient(
                 ContainerProtectionClient::state, ContainerProtectionClient::reply);
+        com.appliedmoremachines.occultism.MysticMaterialBookmarks.bindClient(ResearchJeiBridge::bookmark);
     }
 
     @SubscribeEvent
@@ -52,12 +53,15 @@ public final class ClientModEvents {
 
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerBlockEntityRenderer(ModBlockEntities.AE_MULTIBLOCK_DISPLAY.get(), MultiblockDisplayRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.AE_WORLD_INTERACTION_MACHINE.get(), WorldInteractionRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.AE_ADAPTIVE_COMPACT_FACTORY.get(), AdaptiveCompactFactoryRenderer::new);
         if (ModBlockEntities.AE_ATOMIC_RECONSTRUCTOR != null)
             event.registerBlockEntityRenderer(ModBlockEntities.AE_ATOMIC_RECONSTRUCTOR.get(), ReconstructorRenderer::new);
         if (ModBlockEntities.AE_EMPOWERER != null)
             event.registerBlockEntityRenderer(ModBlockEntities.AE_EMPOWERER.get(), EmpowererRenderer::new);
+        if (ModBlockEntities.AE_BEE_GENE_BANK != null)
+            event.registerBlockEntityRenderer(ModBlockEntities.AE_BEE_GENE_BANK.get(), BeeGeneBankRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.INSCRIBER_X8.get(), appeng.client.render.tesr.InscriberTESR::new);
         event.registerBlockEntityRenderer(ModBlockEntities.INSCRIBER_X64.get(), appeng.client.render.tesr.InscriberTESR::new);
         event.registerBlockEntityRenderer(ModBlockEntities.AE_ENCHANTING_TABLE.get(), AEEnchantingTableRenderer::new);
@@ -67,6 +71,12 @@ public final class ClientModEvents {
     @SubscribeEvent
     public static void registerScreens(RegisterMenuScreensEvent event) {
         event.register(ModMenus.AE_MULTIBLOCK_DISPLAY.get(), MultiblockDisplayScreen::new);
+        event.register(ModMenus.AE_ENERGY_HUB_CONTROLLER.get(), EnergyHubScreen::new);
+        event.register(ModMenus.AE_ENERGY_HUB_UPGRADE.get(), EnergyHubScreen::new);
+        event.register(ModMenus.AE_ENERGY_HUB_CARDS.get(), EnergyHubCardScreen::new);
+        event.register(ModMenus.AE_MYSTIC_PROJECTION_PATTERN.get(), FactoryPatternScreen::new);
+        event.register(ModMenus.AE_MYSTIC_PROJECTION_CONTROLLER.get(), MysticProjectionScreen::new);
+        event.register(ModMenus.AE_MYSTIC_PROJECTION_SLOT.get(), MysticProjectionScreen::new);
         event.register(ModMenus.AE_CONTAINER_PROTECTION.get(), AEContainerProtectionScreen::new);
         event.register(ModMenus.AE_ADAPTIVE_COMPACT_FACTORY.get(), AdaptiveCompactFactoryScreen::new);
         if (ModMenus.AE_INFUSION_PEDESTA != null)
@@ -86,6 +96,10 @@ public final class ClientModEvents {
             event.register(ModMenus.AE_TIME_CRYSTAL_GROWER.get(), TimeCrystalGrowerScreen::new);
         if (ModMenus.AE_ATOMIC_RECONSTRUCTOR != null)
             event.register(ModMenus.AE_ATOMIC_RECONSTRUCTOR.get(), ReconstructorScreen::new);
+        if (ModMenus.AE_BEE_NEST != null)
+            event.register(ModMenus.AE_BEE_NEST.get(), BeeNestScreen::new);
+        if (ModMenus.AE_BEE_GENE_BANK != null)
+            event.register(ModMenus.AE_BEE_GENE_BANK.get(), BeeGeneBankScreen::new);
         if (ModMenus.AE_EMPOWERER != null)
             event.register(ModMenus.AE_EMPOWERER.get(), EmpowererScreen::new);
         if (ModMenus.AE_WORLD_INTERACTION_MACHINE != null)

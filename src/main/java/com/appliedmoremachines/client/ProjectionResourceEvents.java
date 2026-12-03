@@ -10,6 +10,10 @@ import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 @EventBusSubscriber(modid = AppliedMoreMachines.MOD_ID, value = Dist.CLIENT)
 final class ProjectionResourceEvents {
     @SubscribeEvent public static void reload(RegisterClientReloadListenersEvent event) {
-        event.registerReloadListener((ResourceManagerReloadListener) manager -> ProjectionMeshCache.modelsReloaded());
+        event.registerReloadListener(new EnergyHubWallAnimation());
+        event.registerReloadListener((ResourceManagerReloadListener) manager -> {
+            ProjectionMeshCache.modelsReloaded();
+            MysticOccultismPreview.modelsReloaded();
+        });
     }
 }

@@ -62,6 +62,12 @@ public final class ModBlockEntities {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ReconstructorBlockEntity>> AE_ATOMIC_RECONSTRUCTOR =
             ModBlocks.AE_ATOMIC_RECONSTRUCTOR == null ? null : BLOCK_ENTITIES.register(ReconstructorBlockEntity.ID,
                     () -> BlockEntityType.Builder.of(ReconstructorBlockEntity::new, ModBlocks.AE_ATOMIC_RECONSTRUCTOR.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<BeeNestBlockEntity>> AE_BEE_NEST =
+            ModBlocks.AE_BEE_NEST == null ? null : BLOCK_ENTITIES.register(BeeNestBlockEntity.ID,
+                    () -> BlockEntityType.Builder.of(BeeNestBlockEntity::new, ModBlocks.AE_BEE_NEST.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<BeeGeneBankBlockEntity>> AE_BEE_GENE_BANK =
+            ModBlocks.AE_BEE_GENE_BANK == null ? null : BLOCK_ENTITIES.register(BeeGeneBankBlockEntity.ID,
+                    () -> BlockEntityType.Builder.of(BeeGeneBankBlockEntity::new, ModBlocks.AE_BEE_GENE_BANK.get()).build(null));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<EmpowererBlockEntity>> AE_EMPOWERER =
             ModBlocks.AE_EMPOWERER == null ? null : BLOCK_ENTITIES.register(EmpowererBlockEntity.ID,
                     () -> BlockEntityType.Builder.of(EmpowererBlockEntity::new, ModBlocks.AE_EMPOWERER.get()).build(null));

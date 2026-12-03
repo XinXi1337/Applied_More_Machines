@@ -173,22 +173,26 @@ public final class DissolutionChamberBlockEntity extends BaseContainerBlockEntit
         };
     }
     private void pushAdjacent() {
-        if (!autoExport) return;
+        if (!autoExport || outputSides == 0 || outputFluid.isEmpty() && !hasItems(8, 11)) return;
         Direction front = getBlockState().getValue(DissolutionChamberBlock.FACING);
         for (var side : InfusionOutputSide.values()) {
             Direction direction = side.worldDirection(front); BlockPos pos = worldPosition.relative(direction);
             if (!outputEnabled(direction) || !level.hasChunkAt(pos)) continue;
-            var target = level.getCapability(Capabilities.ItemHandler.BLOCK, pos, direction.getOpposite());
+            var target = hasItems(8, 11) ? level.getCapability(Capabilities.ItemHandler.BLOCK, pos, direction.getOpposite()) : null;
             if (target != null) for (int i = 8; i < 11; i++) if (!getItem(i).isEmpty()) {
                 ItemStack rest = BulkItemExport.insert(target, getItem(i));
                 if (rest.getCount() < getItem(i).getCount()) setItem(i, rest);
             }
-            var tank = level.getCapability(Capabilities.FluidHandler.BLOCK, pos, direction.getOpposite());
+            var tank = outputFluid.isEmpty() ? null : level.getCapability(Capabilities.FluidHandler.BLOCK, pos, direction.getOpposite());
             if (tank != null && !outputFluid.isEmpty()) {
                 int count = Math.clamp(tank.fill(outputFluid.copy(), IFluidHandler.FluidAction.EXECUTE), 0, outputFluid.getAmount());
                 if (count > 0) { outputFluid.shrink(count); setChanged(); }
             }
         }
+    }
+    private boolean hasItems(int from, int to) {
+        for (int slot = from; slot < to; slot++) if (!getItem(slot).isEmpty()) return true;
+        return false;
     }
     public void serverTick() {
         if (!MachineTime.enter(this)) return;
@@ -196,7 +200,9 @@ public final class DissolutionChamberBlockEntity extends BaseContainerBlockEntit
         if (level == null || level.isClientSide) return;
         if (mainNode.isActive() && getAECurrentPower() < getAEMaxPower()) mainNode.ifPresent(grid ->
                 DissolutionCharging.charge(energy, FactoryEnergy.source(grid, IActionSource.ofMachine(this))));
-        processing.tick(this, mainNode.isActive(), LatexUpgrades.stats(this, UPGRADE_START), DissolutionRecipes.all(level), level.registryAccess());
+        boolean active = mainNode.isActive();
+        if (processing.hasWork() || active && (!inputFluid.isEmpty() || hasItems(0, 8)))
+            processing.tick(this, active, LatexUpgrades.stats(this, UPGRADE_START), DissolutionRecipes.all(level), level.registryAccess());
         if (level.getGameTime() % 4 == 0) pushAdjacent();
     }
     @Override public List<ItemStack> inputs() { return items.subList(0, 8); }

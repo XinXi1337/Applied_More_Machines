@@ -1,27 +1,28 @@
 package com.appliedmoremachines.latex;
 
+import com.appliedmoremachines.integration.IndustrialForegoingAddons;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.Container;
 
 /** Five shared categories, one physical slot per category. Effects are snapshotted per batch. */
 public final class LatexUpgrades {
+    private static final String[] ADDON_KINDS = {"speed", "efficiency", "processing"};
+
     public static int kind(ItemStack stack) {
         if (stack.isEmpty()) return -1;
-        String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
-        if (id.equals("ae2:speed_card")) return 0;
-        if (id.equals("ae2cs:overload_card")) return 1;
-        for (int kind = 2; kind < 5; kind++) {
-            String name = new String[]{"speed", "efficiency", "processing"}[kind - 2];
-            for (int tier = 3; tier <= 6; tier++)
-                if (id.equals("ifeu:" + name + "_addon_" + tier)) return kind;
-        }
+        var id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        if (id.toString().equals("ae2:speed_card")) return 0;
+        if (id.toString().equals("ae2cs:overload_card")) return 1;
+        for (int i = 0; i < ADDON_KINDS.length; i++)
+            if (IndustrialForegoingAddons.tier(id, ADDON_KINDS[i], 3) > 0) return i + 2;
         return -1;
     }
     public static int limit(ItemStack stack) { return kind(stack) < 2 && kind(stack) >= 0 ? 4 : 1; }
     public static int tier(ItemStack stack) {
-        return kind(stack) >= 2 ? Integer.parseInt(BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath().substring(
-                BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath().length() - 1)) : 0;
+        int kind = kind(stack);
+        return kind >= 2 ? IndustrialForegoingAddons.tier(
+                BuiltInRegistries.ITEM.getKey(stack.getItem()), ADDON_KINDS[kind - 2], 3) : 0;
     }
     public static boolean accepts(Container inventory, int slot, ItemStack offered) {
         return accepts(inventory, slot, offered, 2);

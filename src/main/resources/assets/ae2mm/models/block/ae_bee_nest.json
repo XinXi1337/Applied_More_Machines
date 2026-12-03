@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "north": "ae2mm:block/ae_bee_nest/north",
+    "east": "ae2mm:block/ae_bee_nest/east",
+    "south": "ae2mm:block/ae_bee_nest/south",
+    "west": "ae2mm:block/ae_bee_nest/west",
+    "up": "ae2mm:block/ae_bee_nest/up",
+    "down": "ae2mm:block/ae_bee_nest/down",
+    "particle": "ae2mm:block/ae_bee_nest/north"
+  }
+}

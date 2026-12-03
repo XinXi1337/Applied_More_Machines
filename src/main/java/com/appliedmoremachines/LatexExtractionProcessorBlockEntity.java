@@ -48,6 +48,9 @@ public final class LatexExtractionProcessorBlockEntity extends BaseContainerBloc
     private boolean autoExport;
     private final int[] sides = {63, 63, 63, 0, 0};
     private final LatexProcessor processing = new LatexProcessor();
+    private java.util.List<LatexRecipes.Extraction> extractionCatalog;
+    private ItemStack extractionInput = ItemStack.EMPTY;
+    private LatexRecipes.Extraction extractionRecipe;
     private final InfusionEnergyStorage energy = new InfusionEnergyStorage(this::setChanged);
     private final IEnergyStorage forgeEnergy = new InfusionForgeEnergyStorage(energy);
     private final IManagedGridNode mainNode = GridHelper.createManagedNode(this, BlockEntityNodeListener.INSTANCE)
@@ -218,6 +221,8 @@ public final class LatexExtractionProcessorBlockEntity extends BaseContainerBloc
         }
     }
     private void exportToNetwork() {
+        if (!(mode == LatexProcessor.PASSIVE && !output().isEmpty())
+                && !(mode == LatexProcessor.LATEX && latex > processing.reservedLatex())) return;
         MEStorage storage = network(); if (storage == null) return;
         if (mode == LatexProcessor.PASSIVE && !output().isEmpty()) {
             int count = (int) storage.insert(AEItemKey.of(output()), output().getCount(), Actionable.MODULATE, IActionSource.ofMachine(this));
@@ -230,7 +235,8 @@ public final class LatexExtractionProcessorBlockEntity extends BaseContainerBloc
         }
     }
     private void pushAdjacent() {
-        if (!autoExport) return;
+        if (!autoExport || !(sides[RUBBER_OUTPUT] != 0 && !output().isEmpty())
+                && !(sides[LATEX_OUTPUT] != 0 && mode != LatexProcessor.RUBBER && latex > processing.reservedLatex())) return;
         Direction front = getBlockState().getValue(LatexExtractionProcessorBlock.FACING);
         for (var side : InfusionOutputSide.values()) {
             Direction direction = side.worldDirection(front); BlockPos pos = worldPosition.relative(direction);
@@ -242,9 +248,10 @@ public final class LatexExtractionProcessorBlockEntity extends BaseContainerBloc
                     if (rest.getCount() < output().getCount()) setItem(1, rest);
                 }
             }
-            if (mode != LatexProcessor.RUBBER && enabled(LATEX_OUTPUT, direction)) {
+            if (mode != LatexProcessor.RUBBER && latex > processing.reservedLatex() && enabled(LATEX_OUTPUT, direction)) {
                 var source = getFluidHandler(direction);
                 FluidStack offered = source.drain(Integer.MAX_VALUE, IFluidHandler.FluidAction.SIMULATE);
+                if (offered.isEmpty()) continue;
                 var target = level.getCapability(Capabilities.FluidHandler.BLOCK, pos, direction.getOpposite());
                 if (target != null && !offered.isEmpty()) {
                     int count = target.fill(offered, IFluidHandler.FluidAction.EXECUTE);
@@ -252,6 +259,17 @@ public final class LatexExtractionProcessorBlockEntity extends BaseContainerBloc
                 }
             }
         }
+    }
+    private LatexRecipes.Extraction extractionRecipe() {
+        var current = input();
+        if (current.isEmpty()) return null;
+        var catalog = LatexRecipes.all(level);
+        if (extractionCatalog != catalog || !ItemStack.matches(extractionInput, current)) {
+            extractionCatalog = catalog;
+            extractionInput = current.copy();
+            extractionRecipe = LatexRecipes.find(catalog, current);
+        }
+        return extractionRecipe;
     }
     public void serverTick() {
         if (!MachineTime.enter(this)) return;
@@ -263,10 +281,10 @@ public final class LatexExtractionProcessorBlockEntity extends BaseContainerBloc
                     .extractAEPower(demand, Actionable.MODULATE, PowerMultiplier.ONE), Actionable.MODULATE));
             if (mode == LatexProcessor.PASSIVE && level.getGameTime() % 20 == 0) pullInputs();
             exportToNetwork();
+            processing.tick(this, true, LatexUpgrades.stats(this), extractionRecipe(),
+                    mode != LatexProcessor.LATEX && latex > 0 && water > 0 ? LatexRecipes.rubber(level) : null);
+            exportToNetwork();
         }
-        processing.tick(this, mainNode.isActive(), LatexUpgrades.stats(this),
-                LatexRecipes.find(LatexRecipes.all(level), input()), LatexRecipes.rubber(level));
-        if (mainNode.isActive()) exportToNetwork();
         if (level.getGameTime() % 4 == 0) pushAdjacent();
     }
     @Override public ItemStack input() { return getItem(0); }

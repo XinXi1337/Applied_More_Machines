@@ -4,6 +4,7 @@ import appeng.client.gui.Icon;
 import appeng.core.localization.ButtonToolTips;
 import appeng.items.tools.GuideItem;
 import com.appliedmoremachines.*;
+import com.appliedmoremachines.integration.IndustrialForegoingAddons;
 import com.appliedmoremachines.laser.FluidLaserSlots;
 import com.mojang.blaze3d.systems.RenderSystem;
 import guideme.GuidesCommon;
@@ -16,10 +17,10 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.texture.TextureAtlas;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -187,10 +188,9 @@ public final class FluidLaserBaseScreen extends AbstractContainerScreen<FluidLas
         if (!configurationOpen && hoveredSlot != null && !hoveredSlot.hasItem()
                 && hoveredSlot.index >= 0 && hoveredSlot.index < FluidLaserSlots.UPGRADE
                 && menu.getCarried().isEmpty()) {
-            var expected = FluidLaserSlots.expected(hoveredSlot.index);
-            if (BuiltInRegistries.ITEM.containsKey(expected)) {
-                var name = BuiltInRegistries.ITEM.get(expected).getDefaultInstance().getHoverName();
-                g.renderComponentTooltip(font, List.of(name), mx, my);
+            var names = FluidLaserSlots.equipment(hoveredSlot.index).stream().map(ItemStack::getHoverName).distinct().toList();
+            if (!names.isEmpty()) {
+                g.renderComponentTooltip(font, names, mx, my);
                 return;
             }
         }
@@ -205,7 +205,7 @@ public final class FluidLaserBaseScreen extends AbstractContainerScreen<FluidLas
             }
             lines.add(Component.translatable("gui.ae2mm.available_upgrades"));
             if (hoveredSlot.index == FluidLaserBaseMenu.UPGRADE_START + 5) {
-                if (ModList.get().isLoaded("ifeu")) {
+                if (IndustrialForegoingAddons.isLoaded()) {
                     addUpgradeLine(lines, Component.translatable("gui.ae2mm.fluid_laser.healing"), 1);
                 }
             } else {
@@ -213,7 +213,7 @@ public final class FluidLaserBaseScreen extends AbstractContainerScreen<FluidLas
                 if (ModList.get().isLoaded("ae2cs")) {
                     addUpgradeLine(lines, Component.translatable("gui.ae2mm.overload_card"), 4);
                 }
-                if (ModList.get().isLoaded("ifeu")) {
+                if (IndustrialForegoingAddons.isLoaded()) {
                     addUpgradeLine(lines, text("upgrade_speed"), 1);
                     addUpgradeLine(lines, text("upgrade_efficiency"), 1);
                     addUpgradeLine(lines, text("upgrade_processing"), 1);

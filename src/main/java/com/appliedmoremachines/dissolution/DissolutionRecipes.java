@@ -16,7 +16,7 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.crafting.DataComponentFluidIngredient;
 import net.neoforged.neoforge.fluids.crafting.SizedFluidIngredient;
 
-/** Optional IF/IFEU bridge; imports only recipes loaded in the world's manager. */
+/** Imports only loaded Industrial Foregoing and supported addon recipes. */
 public final class DissolutionRecipes {
     public record Input(Ingredient ingredient, int count) {}
 
@@ -75,7 +75,9 @@ public final class DissolutionRecipes {
     private record Cache(RecipeManager manager, Object loaded, List<Entry> entries) {}
     private static final Map<Level, Cache> CACHE = Collections.synchronizedMap(new WeakHashMap<>());
     private static final String IFEU = "net.yxiao233.ifeu.common.recipe.";
-    private static final ResourceLocation AIR = ResourceLocation.parse("ifeu:air");
+    private static final String EXTRA = "net.yxiao233.industrialforegoingextra.common.recipes.";
+    private static final Set<ResourceLocation> AIR = Set.of(
+            ResourceLocation.parse("ifeu:air"), ResourceLocation.parse("industrialforegoingextra:air"));
     public static void invalidate() { CACHE.clear(); }
     public static List<Entry> all(Level level) {
         if (level == null) return List.of();
@@ -134,14 +136,16 @@ public final class DissolutionRecipes {
                     item.orElse(null) instanceof ItemStack stack ? stack : ItemStack.EMPTY,
                     liquid.orElse(null) instanceof FluidStack stack ? stack : FluidStack.EMPTY);
         }
-        if (type.equals(IFEU + "InfuserRecipe")) {
+        if (type.equals(IFEU + "InfuserRecipe") || type.equals(EXTRA + "InfuserRecipe")) {
             ItemStack input = (ItemStack) field(recipe, "input");
             if (input.isEmpty() || input.getCount() > 8 * 64) return null;
             return new Entry(holder.id(), Collections.nCopies(input.getCount(), Ingredient.of(input.copyWithCount(1))),
                     fluid((FluidStack) field(recipe, "inputFluid")), (ItemStack) field(recipe, "output"), FluidStack.EMPTY);
         }
         boolean precision = type.equals(IFEU + "PrecisionShapedRecipe") || type.equals(IFEU + "PrecisionShapelessRecipe");
-        if (!precision && !type.equals(IFEU + "ShapedRecipe") && !type.equals(IFEU + "ShapelessRecipe")) return null;
+        boolean fluidCrafting = type.equals(IFEU + "ShapedRecipe") || type.equals(IFEU + "ShapelessRecipe")
+                || type.equals(EXTRA + "ShapedRecipe") || type.equals(EXTRA + "ShapelessRecipe");
+        if (!precision && !fluidCrafting) return null;
         List<Ingredient> inputs = ingredients(recipe, "inputs").stream().filter(i -> !placeholder(i)).toList();
         // The machine deliberately treats precision crafting as 100% successful.
         return new Entry(holder.id(), inputs, precision ? null : fluid((FluidStack) field(recipe, "inputFluid")),
@@ -161,7 +165,7 @@ public final class DissolutionRecipes {
         if (ingredient.isEmpty()) return true;
         ItemStack[] choices = ingredient.getItems();
         return choices.length > 0 && Arrays.stream(choices)
-                .allMatch(stack -> stack.isEmpty() || AIR.equals(BuiltInRegistries.ITEM.getKey(stack.getItem())));
+                .allMatch(stack -> stack.isEmpty() || AIR.contains(BuiltInRegistries.ITEM.getKey(stack.getItem())));
     }
     private DissolutionRecipes() {}
 }

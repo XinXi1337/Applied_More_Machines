@@ -1,7 +1,9 @@
 package com.appliedmoremachines.structure;
 
 import com.appliedmoremachines.AppliedMoreMachines;
+import com.appliedmoremachines.EnergyHubOperations;
 import com.appliedmoremachines.FactoryControllerBlockEntity;
+import com.appliedmoremachines.MultiblockDisplayBlockEntity;
 import com.appliedmoremachines.ReactorControllerBlockEntity;
 import com.appliedmoremachines.factory.FactoryFormation;
 import com.appliedmoremachines.factory.FactoryStructure;
@@ -67,6 +69,14 @@ public final class MultiblockChunks {
         if (next != null) retain(server, next.position(anchor), next, MultiblockChunks::reactorFootprint);
     }
 
+    public static void energyHub(ServerLevel level, EnergyHubFormation formation) {
+        retain(level, formation.anchor(), formation, MultiblockChunks::energyHubFootprint);
+    }
+
+    public static void removeEnergyHub(ServerLevel level, BlockPos anchor) {
+        release(level, anchor);
+    }
+
     public static void removeFactoryController(Level level, BlockPos pos, FactoryFormation formation) {
         if (level instanceof ServerLevel server) release(server, formation == null ? pos
                 : formation.position(FactoryStructure.definition().controllerOffsets().getFirst()));
@@ -98,6 +108,11 @@ public final class MultiblockChunks {
 
     static Set<ChunkPos> reactorFootprint(ReactorFormation formation) {
         return footprint(ReactorStructure.definition().cells().stream().map(ReactorStructure.Cell::offset), formation::position);
+    }
+
+    static Set<ChunkPos> energyHubFootprint(EnergyHubFormation formation) {
+        return footprint(EnergyHubFormation.definition().cells().stream().map(MysticProjectionStructure.Cell::offset),
+                formation::position);
     }
 
     private static Set<ChunkPos> footprint(Stream<BlockPos> offsets, Function<BlockPos, BlockPos> position) {
@@ -138,8 +153,8 @@ public final class MultiblockChunks {
         helper.getBlockTickets().forEach((owner, tickets) -> {
             var chunks = new HashSet<ChunkPos>();
             for (long chunk : tickets.ticking()) chunks.add(new ChunkPos(chunk));
-            // A 34x35 footprint spans at most sixteen chunks, including the owner.
-            if (level.isOutsideBuildHeight(owner) || chunks.size() > 16 || !chunks.contains(new ChunkPos(owner))) {
+            // A 52x52 footprint spans at most twenty-five chunks, including the owner.
+            if (level.isOutsideBuildHeight(owner) || chunks.size() > 25 || !chunks.contains(new ChunkPos(owner))) {
                 helper.removeAllTickets(owner);
             } else {
                 for (long chunk : tickets.nonTicking()) helper.removeTicket(owner, chunk, false);
@@ -160,6 +175,9 @@ public final class MultiblockChunks {
             var controller = level.getBlockEntity(owner);
             if (controller instanceof FactoryControllerBlockEntity factory) FactoryStructures.refresh(factory);
             else if (controller instanceof ReactorControllerBlockEntity reactor) ReactorStructures.refresh(reactor);
+            else if (controller instanceof MultiblockDisplayBlockEntity display
+                    && display.role() == MultiblockDisplayBlockEntity.Role.ENERGY_HUB_CONTROLLER)
+                EnergyHubOperations.refresh(level, display);
             if (coverage.restoring.contains(owner)) release(level, owner);
         }
     }

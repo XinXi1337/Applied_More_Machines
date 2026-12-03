@@ -22,7 +22,6 @@ import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
@@ -62,17 +61,20 @@ public final class FluidLaserJeiCategory implements IRecipeCategory<FluidLaserRe
         int lane = recipe.lane();
         int first = lane == 0 ? 0 : lane == 1 ? 7 : 10;
         int end = lane == 0 ? 7 : lane == 1 ? 10 : 19;
-        for (int slot = first; slot < end; slot++) equipment(builder, slot);
-        equipment(builder, FluidLaserSlots.LENS + lane);
-        equipment(builder, FluidLaserSlots.DRILL + lane);
+        for (int slot = first; slot < end; slot++) equipment(builder, slot, FluidLaserSlots.equipment(slot));
+        int lensSlot = FluidLaserSlots.LENS + lane;
+        equipment(builder, lensSlot, FluidLaserSlots.equipment(lensSlot).stream()
+                .filter(stack -> recipe.lens().isEmpty() || recipe.lens().test(stack)).toList());
+        int drillSlot = FluidLaserSlots.DRILL + lane;
+        equipment(builder, drillSlot, FluidLaserSlots.equipment(drillSlot));
         builder.addSlot(RecipeIngredientRole.OUTPUT, 117 + 18 * lane, 82).setSlotName("fluid_" + lane)
                 .addIngredients(NeoForgeTypes.FLUID_STACK, List.of(recipe.fluid().copyWithAmount(recipe.fluid().getAmount() + 5)))
                 .setFluidRenderer(FluidLaserProcessor.CAPACITY, false, 14, 44).setOverlay(GRADUATIONS, 0, 0);
     }
-    private static void equipment(IRecipeLayoutBuilder builder, int slot) {
+    private static void equipment(IRecipeLayoutBuilder builder, int slot, List<ItemStack> stacks) {
         int[] position = FluidLaserBaseMenu.EQUIPMENT_POSITIONS[slot];
         builder.addSlot(RecipeIngredientRole.CATALYST, position[0], position[1]).setSlotName("equipment_" + slot)
-                .addItemStack(new ItemStack(BuiltInRegistries.ITEM.get(FluidLaserSlots.expected(slot))))
+                .addItemStacks(stacks)
                 .addRichTooltipCallback((view, tooltip) -> {
                     tooltip.add(Component.translatable("gui.ae2mm.fluid_laser.jei.retained"));
                     if (slot >= FluidLaserSlots.DRILL)

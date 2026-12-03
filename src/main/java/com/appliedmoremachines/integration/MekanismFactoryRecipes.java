@@ -52,7 +52,11 @@ public final class MekanismFactoryRecipes {
         var bounding = Attribute.get(state, AttributeHasBounding.class);
         if (bounding != AttributeHasBounding.ABOVE_ONLY) return false;
         bounding.placeBoundingBlocks(level, machine, state);
-        return level.getBlockEntity(machine.above()) instanceof mekanism.common.tile.TileEntityBoundingBlock part
+        return isBoundingFor(level, machine.above(), machine);
+    }
+
+    public static boolean isBoundingFor(Level level, BlockPos pos, BlockPos machine) {
+        return level.getBlockEntity(pos) instanceof mekanism.common.tile.TileEntityBoundingBlock part
                 && machine.equals(part.getMainPos());
     }
 
@@ -123,6 +127,13 @@ public final class MekanismFactoryRecipes {
 
     public static List<ReactorRecipe> reactorRecipes(Set<ResourceLocation> machines) {
         var recipes = new ArrayList<ReactorRecipe>();
+        var bioFuel = net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(ResourceLocation.parse("mekanism:block_bio_fuel"));
+        var hydrogen = registeredChemical("hydrogen", 1000);
+        var ethene = registeredChemical("ethene", 1000);
+        if (bioFuel.isPresent() && !hydrogen.isEmpty() && !ethene.isEmpty()) {
+            recipes.add(new ReactorRecipe(ResourceLocation.parse("ae2mm:factory/bio_fuel_ethene"),
+                    List.of(new ItemStack(bioFuel.get()), new FluidStack(Fluids.WATER, 1000), hydrogen), List.of(ethene), 0));
+        }
         if (machines.contains(Upgrade.FISSION.machine)) {
             var fuel = registeredChemical("fissile_fuel", 1);
             var waste = registeredChemical("nuclear_waste", 1);

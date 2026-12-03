@@ -2,6 +2,7 @@ package com.appliedmoremachines.adaptive;
 
 import appeng.api.config.PowerUnit;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 
 /** Slot coordinates refer to the user's installed 256px atlases. */
@@ -32,9 +33,10 @@ public enum AdaptiveKind {
     public boolean isTesla() { return this == TESLA; }
     public boolean isCatalyzer() { return this == CATALYZER; }
     public AdaptiveKind layout() { return isFake() ? REACTION : this; }
+    private static final java.util.Map<ResourceLocation, AdaptiveKind> BY_ID = java.util.Arrays.stream(values())
+            .filter(kind -> kind != NONE).collect(java.util.stream.Collectors.toUnmodifiableMap(kind -> ResourceLocation.parse(kind.id), kind -> kind));
     public static AdaptiveKind of(ItemStack stack) {
-        if (!stack.isEmpty()) for (var kind : values()) if (kind.id.equals(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString())) return kind;
-        return NONE;
+        return stack.isEmpty() ? NONE : BY_ID.getOrDefault(BuiltInRegistries.ITEM.getKey(stack.getItem()), NONE);
     }
     public double energyCapacity() {
         if (isCatalyzer()) return PowerUnit.FE.convertTo(PowerUnit.AE, CrystalCatalyzerRecipes.ENERGY_CAPACITY_FE);

@@ -2,6 +2,7 @@ package com.appliedmoremachines.integration.jei;
 
 import com.appliedmoremachines.AppliedMoreMachines;
 import com.appliedmoremachines.ModBlocks;
+import com.appliedmoremachines.reactor.ReactorStructure;
 import java.util.List;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
@@ -72,8 +73,9 @@ public final class ReactorJeiRecipeCategory implements IRecipeCategory<ReactorJe
         extras.addSlottedWidget(new ReactorMaterialGridWidget(materialSlots, scroll), materialSlots);
         extras.addGuiEventListener(new ReactorMaterialScrollHandler(scroll));
         var rotation = new ReactorPreviewRotation();
-        extras.addWidget(new ReactorPreviewWidget(recipe, rotation, PREVIEW_X, PREVIEW_Y,
-                PREVIEW_WIDTH, PREVIEW_HEIGHT));
+        extras.addWidget(new StructurePreviewWidget<>(recipe.cells(), ReactorStructure.definition().size(),
+                ReactorJeiRecipe.Cell::offset, ReactorJeiRecipe.Cell::state, rotation,
+                PREVIEW_X, PREVIEW_Y, PREVIEW_WIDTH, PREVIEW_HEIGHT));
         extras.addInputHandler(new ReactorPreviewInputHandler(rotation, PREVIEW_X, PREVIEW_Y,
                 PREVIEW_WIDTH, PREVIEW_HEIGHT));
     }

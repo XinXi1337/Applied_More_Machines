@@ -27,9 +27,11 @@ public final class LatexRecipes {
         public Rubber { result = result.copy(); }
     }
     private record Cache(RecipeManager manager, Object loaded, List<Extraction> recipes) {}
+    private record RubberCache(RecipeManager manager, Object loaded, Rubber recipe) {}
     private static final Map<Level, Cache> CACHE = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<Level, RubberCache> RUBBER_CACHE = Collections.synchronizedMap(new WeakHashMap<>());
     private static java.lang.reflect.Field rubberLatex, rubberWater;
-    public static void invalidate() { CACHE.clear(); }
+    public static void invalidate() { CACHE.clear(); RUBBER_CACHE.clear(); }
     public static List<Extraction> all(Level level) {
         if (level == null || !ModList.get().isLoaded("industrialforegoing")) return List.of();
         Cache cache = CACHE.get(level);
@@ -84,6 +86,16 @@ public final class LatexRecipes {
         } catch (ReflectiveOperationException | LinkageError ignored) { return null; }
     }
     public static Rubber rubber(Level level) {
+        if (level == null) return resolveRubber(null);
+        var manager = level.getRecipeManager();
+        var loaded = manager.getRecipes();
+        var cached = RUBBER_CACHE.get(level);
+        if (cached != null && cached.manager == manager && cached.loaded == loaded) return cached.recipe;
+        var recipe = resolveRubber(level);
+        RUBBER_CACHE.put(level, new RubberCache(manager, loaded, recipe));
+        return recipe;
+    }
+    private static Rubber resolveRubber(Level level) {
         var rules = MachineProcessingRecipes.forMachine(level, "latex");
         for (var holder : rules.additions()) {
             var rule = holder.value();

@@ -20,6 +20,7 @@ public final class AppliedMoreMachines {
     public AppliedMoreMachines(IEventBus modEventBus) {
         com.appliedmoremachines.world.AnvilRecipe.register(modEventBus);
         com.appliedmoremachines.processing.MachineProcessingRecipe.register(modEventBus);
+        com.appliedmoremachines.processing.FixedBindingRecipe.register(modEventBus);
         com.appliedmoremachines.structure.MultiblockChunks.register(modEventBus);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, WorldInteractionUpgradeInteraction::onRightClickBlock);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, com.appliedmoremachines.world.ChatLightning::onChat);
@@ -27,10 +28,14 @@ public final class AppliedMoreMachines {
         modEventBus.addListener(com.appliedmoremachines.protection.ProtectionNetwork::register);
         modEventBus.addListener(com.appliedmoremachines.adaptive.CatalyzerSelectionPacket::register);
         modEventBus.addListener(com.appliedmoremachines.factory.FactoryUpgradeFeedback::register);
+        modEventBus.addListener(com.appliedmoremachines.power.EnergyHubCardFeedback::register);
+        modEventBus.addListener(com.appliedmoremachines.occultism.MysticMaterialBookmarks::register);
         NeoForge.EVENT_BUS.addListener(com.appliedmoremachines.protection.ProtectionNetwork::tick);
         NeoForge.EVENT_BUS.addListener(com.appliedmoremachines.protection.ProtectionNetwork::logout);
         NeoForge.EVENT_BUS.addListener(com.appliedmoremachines.protection.ProtectionNetwork::stopped);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, com.appliedmoremachines.protection.ProtectionService::leftClick);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, MysticProjectionOperations::leftClick);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, MysticProjectionOperations::rightClick);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, com.appliedmoremachines.protection.ProtectionService::breaking);
         NeoForge.EVENT_BUS.addListener(com.appliedmoremachines.protection.ProtectionService::stopped);
         if (ModBlocks.BLADE_OF_BENEVOLENCE != null) {
@@ -55,6 +60,10 @@ public final class AppliedMoreMachines {
             NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, TimeCrystalGrowerUpgradeInteraction::onRightClickBlock);
         if (ModBlocks.AE_ATOMIC_RECONSTRUCTOR != null)
             NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ReconstructorUpgradeInteraction::onRightClickBlock);
+        if (ModBlocks.AE_BEE_NEST != null)
+            NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, BeeNestUpgradeInteraction::onRightClickBlock);
+        if (ModBlocks.AE_BEE_GENE_BANK != null)
+            NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, BeeGeneBankUpgradeInteraction::onRightClickBlock);
         if (ModBlocks.AE_EMPOWERER != null)
             NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, EmpowererUpgradeInteraction::onRightClickBlock);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, LatexUpgradeInteraction::onRightClickBlock);
@@ -71,6 +80,7 @@ public final class AppliedMoreMachines {
             CoreRecipes.invalidate();
             com.appliedmoremachines.fishing.FishingLoot.invalidate();
             com.appliedmoremachines.factory.FactoryRecipes.invalidate();
+            com.appliedmoremachines.occultism.OccultismRecipes.invalidate();
             com.appliedmoremachines.reactor.ReactorRecipes.invalidate();
         });
         LOGGER.info("Applied:MoreMachines loaded; AE2 API: {}", AEKey.class.getName());
@@ -154,6 +164,18 @@ public final class AppliedMoreMachines {
             var type = ModBlockEntities.AE_EMPOWERER.get();
             event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST, type, (machine, side) -> machine);
             event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, type, EmpowererBlockEntity::getAutomationInventory);
+            event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, type, (machine, side) -> machine.getForgeEnergyStorage());
+        }
+        if (ModBlockEntities.AE_BEE_NEST != null) {
+            var type = ModBlockEntities.AE_BEE_NEST.get();
+            event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST, type, (machine, side) -> machine);
+            event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, type, BeeNestBlockEntity::getAutomationInventory);
+            event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, type, (machine, side) -> machine.getForgeEnergyStorage());
+        }
+        if (ModBlockEntities.AE_BEE_GENE_BANK != null) {
+            var type = ModBlockEntities.AE_BEE_GENE_BANK.get();
+            event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST, type, (machine, side) -> machine);
+            event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, type, BeeGeneBankBlockEntity::getAutomationInventory);
             event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, type, (machine, side) -> machine.getForgeEnergyStorage());
         }
         if (ModBlockEntities.AE_DISSOLUTION_CHAMBER_FRONT != null) {

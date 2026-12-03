@@ -4,6 +4,7 @@ import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -15,6 +16,8 @@ import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.phys.BlockHitResult;
@@ -50,10 +53,30 @@ public final class MultiblockDisplayBlock extends HorizontalDirectionalBlock imp
         return new MultiblockDisplayBlockEntity(pos, state);
     }
 
+    @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
+        if (level.isClientSide || type != ModBlockEntities.AE_MULTIBLOCK_DISPLAY.get()) return null;
+        return (world, pos, current, entity) -> ((MultiblockDisplayBlockEntity) entity).serverTick();
+    }
+
+    @Override protected MenuProvider getMenuProvider(BlockState state, Level level, BlockPos pos) {
+        return level.getBlockEntity(pos) instanceof MultiblockDisplayBlockEntity display
+                && display.hasMenu() ? display : null;
+    }
+
     @Override protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (!(level.getBlockEntity(pos) instanceof MultiblockDisplayBlockEntity display)) return InteractionResult.PASS;
-        if (!level.isClientSide) player.openMenu(display);
+        var menu = getMenuProvider(state, level, pos);
+        if (menu == null) return InteractionResult.PASS;
+        if (!level.isClientSide) player.openMenu(menu);
         return InteractionResult.sidedSuccess(level.isClientSide);
+    }
+
+    @Override protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
+        if (!level.isClientSide && !state.is(newState.getBlock())
+                && level.getBlockEntity(pos) instanceof MultiblockDisplayBlockEntity display) {
+            EnergyHubOperations.remove(display);
+            display.dropContents();
+        }
+        super.onRemove(state, level, pos, newState, moving);
     }
 
     @Override public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {

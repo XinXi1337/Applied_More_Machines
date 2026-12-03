@@ -12,7 +12,7 @@ item_ids:
 
 <BlockImage id="ae2mm:ae_fluid_laser_base" scale="6" />
 
-Requires Industrial Foregoing and Industrial Foregoing: Extra Upgrades (ifeu). The machine is not registered without ifeu. Imports the world's loaded fluid-drill recipes for the purple, sculk and dragon lenses. The catalyst structures replace the original entity, biome, dimension and depth requirements.
+Requires Industrial Foregoing and either Industrial Foregoing Extra (`industrialforegoingextra`) or Industrial Foregoing: Extra Upgrades (`ifeu`). Imports the world's loaded fluid-drill recipes for the purple, sculk and dragon lenses. The catalyst structures replace the original entity, biome, dimension and depth requirements.
 
 ## Equipment
 

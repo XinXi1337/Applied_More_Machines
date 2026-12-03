@@ -374,11 +374,12 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
         if(tank==0)inputFluid=FluidStack.EMPTY;else outputFluid=FluidStack.EMPTY;setChanged();syncDisplay();
     }
     private void pushAdjacent(){
-        if(!autoExport||kind()==AdaptiveKind.TESLA||kind().isCatalyzer()&&catalyzerDirect)return;
+        if(!autoExport||outputSides==0||getItem(OUTPUT).isEmpty()&&outputFluid.isEmpty()
+                ||kind()==AdaptiveKind.TESLA||kind().isCatalyzer()&&catalyzerDirect)return;
         var front=getBlockState().getValue(AdaptiveCompactFactoryBlock.FACING);
         for(var side:InfusionOutputSide.values()){
             var dir=side.worldDirection(front);var pos=worldPosition.relative(dir);if(!outputEnabled(dir)||!level.hasChunkAt(pos))continue;
-            var target=level.getCapability(Capabilities.ItemHandler.BLOCK,pos,dir.getOpposite());
+            var target=getItem(OUTPUT).isEmpty()?null:level.getCapability(Capabilities.ItemHandler.BLOCK,pos,dir.getOpposite());
             PatternProviderLogic provider = null;
             if ((!getItem(OUTPUT).isEmpty() || !outputFluid.isEmpty())
                     && level.getBlockEntity(pos) instanceof PatternProviderBlockEntity adjacent
@@ -393,7 +394,7 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
                 pushCorrosion(provider);
                 continue;
             }
-            var tank=level.getCapability(Capabilities.FluidHandler.BLOCK,pos,dir.getOpposite());
+            var tank=outputFluid.isEmpty()?null:level.getCapability(Capabilities.FluidHandler.BLOCK,pos,dir.getOpposite());
             if(tank!=null&&!outputFluid.isEmpty()) {int accepted=Math.clamp(tank.fill(outputFluid.copy(),IFluidHandler.FluidAction.EXECUTE),0,outputFluid.getAmount());if(accepted>0){outputFluid.shrink(accepted);setChanged();}}
         }
     }
@@ -462,6 +463,7 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
         int startedCopies=0;
         if(work==null){
             var inputs=items.subList(0,mode.inputs);boolean found=false;
+            var lightningSearch = new LightningSearch();
             var recipes=recipeMatches.candidates(NativeRecipes.all(level,mode),inputs,inputFluid,
                     mode.isFake()?getItem(OUTPUT):ItemStack.EMPTY);
             for(var recipe:recipes){
@@ -480,7 +482,7 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
                     if (high == 0) { status = RESIDUE; continue; }
                 }
                 while(low<=high){int mid=low+(high-low)/2;var used=recipeMatches.match(recipe,inputs,inputFluid,mid);
-                    Map<AEKey,Long> candidate=used==null?null:lightningPlan(recipe,mid);
+                    Map<AEKey,Long> candidate=used==null?null:lightningPlan(recipe,mid,mode,lightningSearch);
                     if(used!=null&&candidate!=null&&(mid<=base||getAECurrentPower()>=recipe.energy()*mid)
                             &&fits(products(recipe,mid),recipe.fluidOutput(),mid,false)){best=mid;consumed=used;lightning=candidate;low=mid+1;}else high=mid-1;}
                 if(best==0){status=LIGHTNING;continue;}
@@ -824,27 +826,40 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
         if(accepted>0)setItem(OUTPUT,product.copyWithCount(getItem(OUTPUT).getCount()+accepted));
         if(accepted<product.getCount())multiplication.retain(AEItemKey.of(product),product.getCount()-accepted);
     }
-    private Map<AEKey,Long> lightningPlan(NativeRecipes.Entry recipe,int copies){
+    private final class LightningSearch {
+        private Object inventory;
+        private long high, extreme;
+
+        void prepare() throws ReflectiveOperationException {
+            if (inventory != null) return;
+            var key = Class.forName("com.moakiee.ae2lt.me.key.LightningKey");
+            var hv = (AEKey) key.getField("HIGH_VOLTAGE").get(null);
+            var ehv = (AEKey) key.getField("EXTREME_HIGH_VOLTAGE").get(null);
+            var storage = mainNode.getGrid().getStorageService().getInventory();
+            var source = IActionSource.ofMachine(AdaptiveCompactFactoryBlockEntity.this);
+            high = storage.extract(hv, Long.MAX_VALUE, Actionable.SIMULATE, source);
+            extreme = storage.extract(ehv, Long.MAX_VALUE, Actionable.SIMULATE, source);
+            inventory = NativeRecipes.construct("com.moakiee.ae2lt.machine.overloadfactory.OverloadProcessingFactoryInventory", (Runnable) () -> {});
+            NativeRecipes.call(inventory,"setStackInSlot",9,getItem(MATRIX).copy());
+        }
+    }
+    private Map<AEKey,Long> lightningPlan(NativeRecipes.Entry recipe,int copies,AdaptiveKind mode,LightningSearch search){
         if(recipe.lightning()<=0)return new LinkedHashMap<>();
-        if (kind() == AdaptiveKind.SIMULATION) {
+        if (mode == AdaptiveKind.SIMULATION) {
             var storage = mainNode.getGrid().getStorageService().getInventory();
             var source = IActionSource.ofMachine(this);
             return SimulationRoomNative.lightning(recipe, getItem(MATRIX), copies, storage, source);
         }
-        Object inventory=NativeRecipes.construct("com.moakiee.ae2lt.machine.overloadfactory.OverloadProcessingFactoryInventory",(Runnable)()->{});
-        NativeRecipes.call(inventory,"setStackInSlot",9,getItem(MATRIX).copy());
         try {
-            Class<?> key=Class.forName("com.moakiee.ae2lt.me.key.LightningKey");
-            AEKey hv=(AEKey)key.getField("HIGH_VOLTAGE").get(null),ehv=(AEKey)key.getField("EXTREME_HIGH_VOLTAGE").get(null);
-            var storage=mainNode.getGrid().getStorageService().getInventory();var source=IActionSource.ofMachine(this);
-            Optional<?> plan=(Optional<?>)NativeRecipes.staticCall("com.moakiee.ae2lt.machine.overloadfactory.recipe.OverloadProcessingRecipeService","resolveLightningConsumption",inventory,recipe.tier(),Math.multiplyExact((long)recipe.lightning(),copies),
-                storage.extract(hv,Long.MAX_VALUE,Actionable.SIMULATE,source),storage.extract(ehv,Long.MAX_VALUE,Actionable.SIMULATE,source));
+            search.prepare();
+            Optional<?> plan=(Optional<?>)NativeRecipes.staticCall("com.moakiee.ae2lt.machine.overloadfactory.recipe.OverloadProcessingRecipeService","resolveLightningConsumption",search.inventory,recipe.tier(),Math.multiplyExact((long)recipe.lightning(),copies),search.high,search.extreme);
             if(plan.isEmpty())return null;
             var result=new LinkedHashMap<AEKey,Long>();var p=plan.get();result.put((AEKey)NativeRecipes.call(p,"primaryKey"),((Number)NativeRecipes.call(p,"primaryAmount")).longValue());
             if((boolean)NativeRecipes.call(p,"hasSecondary"))result.put((AEKey)NativeRecipes.call(p,"secondaryKey"),((Number)NativeRecipes.call(p,"secondaryAmount")).longValue());return result;
         }catch(ReflectiveOperationException e){throw new IllegalStateException(e);}
     }
     private boolean payLightning(Work w){
+        if(w.lightning.isEmpty())return true;
         var grid=mainNode.getGrid();if(grid==null)return w.lightning.isEmpty();
         var storage=grid.getStorageService().getInventory();var source=IActionSource.ofMachine(this);
         for(var it=w.lightning.entrySet().iterator();it.hasNext();){var entry=it.next();long paid=Math.clamp(storage.extract(entry.getKey(),entry.getValue(),Actionable.MODULATE,source),0,entry.getValue());

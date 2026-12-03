@@ -5,6 +5,7 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -20,6 +21,7 @@ public final class FactoryPatternMenu extends AbstractContainerMenu {
     public static final int PLAYER_END = HOTBAR_START + 9;
 
     private final Container patternInventory;
+    private final java.util.function.LongSupplier illegalSource;
     private final SimpleContainerData illegalSlots = new SimpleContainerData((PATTERN_SLOT_COUNT + 15) / 16);
 
     public FactoryPatternMenu(int containerId, Inventory playerInventory) {
@@ -27,9 +29,21 @@ public final class FactoryPatternMenu extends AbstractContainerMenu {
     }
 
     public FactoryPatternMenu(int containerId, Inventory playerInventory, Container patternInventory) {
-        super(ModMenus.AE_FACTORY_PATTERN.get(), containerId);
+        this(ModMenus.AE_FACTORY_PATTERN.get(), containerId, playerInventory, patternInventory);
+    }
+
+    public FactoryPatternMenu(MenuType<FactoryPatternMenu> type, int containerId, Inventory playerInventory,
+            Container patternInventory) {
+        this(type, containerId, playerInventory, patternInventory,
+                patternInventory instanceof FactoryPatternBlockEntity assembly ? assembly::illegalPatternSlots : () -> 0);
+    }
+
+    public FactoryPatternMenu(MenuType<FactoryPatternMenu> type, int containerId, Inventory playerInventory,
+            Container patternInventory, java.util.function.LongSupplier illegalSource) {
+        super(type, containerId);
         checkContainerSize(patternInventory, PATTERN_SLOT_COUNT);
         this.patternInventory = patternInventory;
+        this.illegalSource = illegalSource;
         addDataSlots(illegalSlots);
         refreshIllegalSlots();
         patternInventory.startOpen(playerInventory.player);
@@ -61,8 +75,7 @@ public final class FactoryPatternMenu extends AbstractContainerMenu {
     @Override public boolean stillValid(Player player) { return patternInventory.stillValid(player); }
 
     private void refreshIllegalSlots() {
-        if (!(patternInventory instanceof FactoryPatternBlockEntity assembly)) return;
-        long marked = assembly.illegalPatternSlots();
+        long marked = illegalSource.getAsLong();
         for (int word = 0; word < illegalSlots.getCount(); word++) {
             illegalSlots.set(word, (int) (marked >>> (word * 16)) & 0xffff);
         }

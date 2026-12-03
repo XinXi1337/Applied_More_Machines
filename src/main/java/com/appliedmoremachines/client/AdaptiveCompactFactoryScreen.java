@@ -198,7 +198,7 @@ public final class AdaptiveCompactFactoryScreen extends AbstractContainerScreen<
         drawTeslaLine(g,Component.translatable(prefix+(extreme?"extreme_mode":"high_mode")),x,topPos+60,lowerRight,extreme?pink:white,time);
         drawTeslaLine(g,Component.translatable(prefix+"dust_count",formatTeslaCount(menu.teslaDustCount())),x,topPos+72,lowerRight,pink,time);
     }
-    private static String formatTeslaCount(long amount) {
+    static String formatTeslaCount(long amount) {
         if(amount<1000)return Long.toString(amount);
         int unit=0;
         for(long whole=amount;whole>=1000;whole/=1000)unit++;

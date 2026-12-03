@@ -19,6 +19,7 @@ public final class FactoryUpgradeCards {
     private static final ResourceLocation MEKANISM_STACK = id("mekanism_extras:upgrade_stack");
     private static final ResourceLocation MEKANISM_STACK_LEGACY = id("mekanism:upgrade_stack");
     private static final ResourceLocation MEKANISM_STACK_LEGACY_2 = id("mekanism:stack_upgrade");
+    private static final ResourceLocation CREATIVE = id("mekanism_extras:upgrade_creative");
 
     public enum Kind {
         AE_SPEED(4, "item.ae2.speed_card", 10, 64, 0.5D),
@@ -49,6 +50,21 @@ public final class FactoryUpgradeCards {
 
     private FactoryUpgradeCards() {}
 
+    public static boolean creativeAvailable() { return registered(CREATIVE); }
+
+    public static boolean isCreativeCard(ItemStack stack) {
+        return !stack.isEmpty() && CREATIVE.equals(BuiltInRegistries.ITEM.getKey(stack.getItem()));
+    }
+
+    public static boolean creative(FactoryControllerBlockEntity owner) {
+        if (!owner.isFormed()) return false;
+        if (owner.isUpgradeController()) return isCreativeCard(owner.getUpgrade(FactoryControllerBlockEntity.CREATIVE_SLOT));
+        var level = owner.getLevel();
+        var right = owner.formation().position(FactoryStructure.definition().controllerOffsets().get(1));
+        return level != null && level.hasChunkAt(right) && level.getBlockEntity(right) instanceof FactoryControllerBlockEntity controller
+                && owner.formation().equals(controller.formation()) && isCreativeCard(controller.getUpgrade(FactoryControllerBlockEntity.CREATIVE_SLOT));
+    }
+
     public static boolean available(Kind kind) {
         return switch (kind) {
             case AE_SPEED -> BuiltInRegistries.ITEM.containsKey(AEItems.SPEED_CARD.id());
@@ -75,15 +91,16 @@ public final class FactoryUpgradeCards {
     }
 
     public static boolean canAccept(FactoryControllerBlockEntity owner, int slot, ItemStack stack) {
+        if (slot == FactoryControllerBlockEntity.CREATIVE_SLOT) return owner.upgradeSlotEnabled(slot) && isCreativeCard(stack);
         Kind kind = type(stack);
-        if (kind == null || slot < 0 || slot >= FactoryControllerBlockEntity.UPGRADE_COUNT
+        if (kind == null || slot < 0 || slot >= FactoryControllerBlockEntity.CREATIVE_SLOT
                 || !owner.upgradeSlotEnabled(slot)) return false;
 
         ItemStack current = owner.getUpgrade(slot);
         if (!current.isEmpty() && type(current) != kind) return false;
 
         for (FactoryControllerBlockEntity controller : controllers(owner)) {
-            for (int localSlot = 0; localSlot < FactoryControllerBlockEntity.UPGRADE_COUNT; localSlot++) {
+            for (int localSlot = 0; localSlot < FactoryControllerBlockEntity.CREATIVE_SLOT; localSlot++) {
                 ItemStack existing = controller.getUpgrade(localSlot);
                 if (type(existing) != kind) continue;
                 if (!(controller == owner && localSlot == slot) && !existing.isEmpty()) return false;
@@ -97,7 +114,7 @@ public final class FactoryUpgradeCards {
     public static int count(FactoryControllerBlockEntity owner, Kind kind) {
         int total = 0;
         for (FactoryControllerBlockEntity controller : controllers(owner)) {
-            for (int slot = 0; slot < FactoryControllerBlockEntity.UPGRADE_COUNT; slot++) {
+            for (int slot = 0; slot < FactoryControllerBlockEntity.CREATIVE_SLOT; slot++) {
                 ItemStack stack = controller.getUpgrade(slot);
                 if (type(stack) == kind) total += stack.getCount();
             }

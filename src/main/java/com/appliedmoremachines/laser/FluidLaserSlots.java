@@ -1,6 +1,9 @@
 package com.appliedmoremachines.laser;
 
+import com.appliedmoremachines.integration.IndustrialForegoingAddons;
 import com.appliedmoremachines.latex.LatexUpgrades;
+import java.util.List;
+import java.util.stream.Stream;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.Container;
@@ -20,15 +23,27 @@ public final class FluidLaserSlots {
         "industrialforegoing:laser_drill", "industrialforegoing:laser_drill", "industrialforegoing:laser_drill"
     };
     public static ResourceLocation expected(int slot) { return ResourceLocation.parse(FIXED[slot]); }
+    private static ResourceLocation extraLens(int slot) {
+        return ResourceLocation.fromNamespaceAndPath(IndustrialForegoingAddons.EXTRA, expected(slot).getPath());
+    }
+    private static boolean hasExtraLens(int slot) { return slot > LENS && slot < DRILL; }
+
+    public static List<ItemStack> equipment(int slot) {
+        var ids = hasExtraLens(slot) ? Stream.of(expected(slot), extraLens(slot)) : Stream.of(expected(slot));
+        return ids.filter(BuiltInRegistries.ITEM::containsKey)
+                .map(id -> new ItemStack(BuiltInRegistries.ITEM.get(id))).toList();
+    }
+
+    public static boolean matches(int slot, ResourceLocation id) {
+        return slot >= 0 && slot < UPGRADE
+                && (expected(slot).equals(id) || hasExtraLens(slot) && extraLens(slot).equals(id));
+    }
     public static boolean matches(int slot, ItemStack stack) {
-        return slot >= 0 && slot < UPGRADE && !stack.isEmpty()
-                && BuiltInRegistries.ITEM.getKey(stack.getItem()).equals(expected(slot));
+        return !stack.isEmpty() && matches(slot, BuiltInRegistries.ITEM.getKey(stack.getItem()));
     }
     public static int healingTier(ItemStack stack) {
         if (stack.isEmpty()) return 0;
-        String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
-        for (int tier = 1; tier <= 6; tier++) if (id.equals("ifeu:heal_addon_" + tier)) return tier;
-        return 0;
+        return IndustrialForegoingAddons.tier(BuiltInRegistries.ITEM.getKey(stack.getItem()), "heal", 1);
     }
     public static int rateLimit(int tier) { return tier == 6 ? Integer.MAX_VALUE : 80 << Math.clamp(tier, 0, 5); }
     public static int limit(int slot, ItemStack stack) {

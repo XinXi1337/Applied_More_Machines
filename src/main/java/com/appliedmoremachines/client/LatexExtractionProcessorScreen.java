@@ -1,5 +1,6 @@
 package com.appliedmoremachines.client;
 
+import com.appliedmoremachines.integration.IndustrialForegoingAddons;
 import appeng.client.gui.Icon;
 import appeng.client.gui.widgets.AE2Button;
 import appeng.core.localization.ButtonToolTips;
@@ -219,7 +220,7 @@ public final class LatexExtractionProcessorScreen extends AbstractContainerScree
             if (ModList.get().isLoaded("ae2cs")) {
                 addUpgradeLine(lines, Component.translatable("gui.ae2mm.overload_card"), 4);
             }
-            if (ModList.get().isLoaded("ifeu")) {
+            if (IndustrialForegoingAddons.isLoaded()) {
                 addUpgradeLine(lines, text("upgrade_speed"), 1);
                 addUpgradeLine(lines, text("upgrade_efficiency"), 1);
                 addUpgradeLine(lines, text("upgrade_processing"), 1);

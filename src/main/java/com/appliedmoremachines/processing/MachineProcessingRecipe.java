@@ -35,6 +35,7 @@ public record MachineProcessingRecipe(String machine, Optional<ResourceLocation>
     public static final String FACTORY = "factory", REACTOR = "reactor", WORLD = "world", FAKE = "fake";
     public static final String CORE = "core", ALTAR = "altar", ENERGIZING = "energizing", DISSOLUTION = "dissolution",
             FLUID_LASER = "fluid_laser", LATEX = "latex", BREWING = "brewing", RECONSTRUCTOR = "reconstructor", EMPOWERER = "empowerer";
+    public static final String BEE_NEST = "bee_nest";
     private static final java.util.Set<String> NATIVE_OPERATIONS = java.util.Set.of("fishing", "grower", "enchanting",
             "adaptive/tesla", "adaptive/catalyzer", "adaptive/overload", "adaptive/simulation");
     private static final java.util.Set<String> ADAPTIVE_RECIPES = java.util.Set.of("adaptive/cutter", "adaptive/etcher", "adaptive/assembler", "adaptive/reaction");
@@ -78,10 +79,12 @@ public record MachineProcessingRecipe(String machine, Optional<ResourceLocation>
 
     private DataResult<MachineProcessingRecipe> validate() {
         if (!List.of(FACTORY, REACTOR, WORLD, FAKE, CORE, ALTAR, ENERGIZING, DISSOLUTION, FLUID_LASER,
-                LATEX, BREWING, RECONSTRUCTOR, EMPOWERER, "salvaging").contains(machine) && !NATIVE_OPERATIONS.contains(machine)
+                LATEX, BREWING, RECONSTRUCTOR, EMPOWERER, BEE_NEST, "salvaging").contains(machine) && !NATIVE_OPERATIONS.contains(machine)
                 && !ADAPTIVE_RECIPES.contains(machine) && !INSCRIBERS.contains(machine)) return DataResult.error(() -> "Unknown ae2mm machine: " + machine);
         if (!Double.isFinite(energy) || energy > Integer.MAX_VALUE || energy < -1 || energy < 0 && energy != -1)
             return DataResult.error(() -> "Invalid energy, use -1 for the default or a non-negative value");
+        if (BEE_NEST.equals(machine) && energy > 256_000)
+            return DataResult.error(() -> "Bee Nest recipe energy exceeds its 256,000 AE buffer");
         if (energyOnly) {
             if (!exclusionOnly() || replaces.isEmpty() || energy < 0 || ticks != 0 || requires.isPresent() || !operation.isEmpty()
                     || WORLD.equals(machine) && (energy > 8_000_000 || energy != (int) energy))
@@ -141,6 +144,11 @@ public record MachineProcessingRecipe(String machine, Optional<ResourceLocation>
                     || inputs.size() == 2 && com.appliedmoremachines.brewing.BrewingRecipes.bottle(item(inputs.get(1)))))
                 return DataResult.error(() -> "Invalid item recipe for " + machine);
             if (!operation.isEmpty()) return DataResult.error(() -> "Unsupported operation for " + machine);
+        } else if (BEE_NEST.equals(machine)) {
+            if (!operation.isEmpty() || inputs.size() != 3 || outputs.size() != 1
+                    || java.util.stream.Stream.concat(inputs.stream(), outputs.stream()).anyMatch(s -> !(s.what() instanceof AEItemKey item)
+                    || s.amount() > item.toStack().getMaxStackSize()))
+                return DataResult.error(() -> "Bee Nest processing requires three ordered item inputs and one item output");
         } else if (machine.equals("salvaging")) {
             if (!operation.isEmpty() || inputs.size() != 1 || inputs.getFirst().amount() != 1 || outputs.size() > 6
                     || java.util.stream.Stream.concat(inputs.stream(), outputs.stream()).anyMatch(s -> !(s.what() instanceof AEItemKey item)
@@ -180,8 +188,9 @@ public record MachineProcessingRecipe(String machine, Optional<ResourceLocation>
                     && inputs.stream().filter(s -> s.what() instanceof AEItemKey).allMatch(s -> s.amount() == 1);
             case FLUID_LASER -> List.of("0", "1", "2").contains(operation) && itemIn == 1 && fluidIn == 0
                     && itemOut == 0 && fluidOut == 1 && inputs.getFirst().amount() == 1
-                    && inputs.getFirst().what().getId().equals(com.appliedmoremachines.laser.FluidLaserSlots.expected(
-                            com.appliedmoremachines.laser.FluidLaserSlots.LENS + Integer.parseInt(operation)))
+                    && com.appliedmoremachines.laser.FluidLaserSlots.matches(
+                            com.appliedmoremachines.laser.FluidLaserSlots.LENS + Integer.parseInt(operation),
+                            inputs.getFirst().what().getId())
                     && outputs.getFirst().amount() <= 63_820;
             case LATEX -> operation.isEmpty() && itemIn == 1 && fluidIn == 0 && itemOut == 0 && fluidOut == 1
                     && inputs.getFirst().amount() == 1 && outputs.getFirst().what().equals(appeng.api.stacks.AEFluidKey.of(

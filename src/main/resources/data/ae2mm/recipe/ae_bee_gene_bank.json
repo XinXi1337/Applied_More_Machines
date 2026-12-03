@@ -1,0 +1,15 @@
+{
+  "neoforge:conditions": [{"type":"neoforge:mod_loaded","modid":"productivebees"}],
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": ["DND", "GIG", "CSC"],
+  "key": {
+    "D": {"item":"productivebees:draconic_chunk"},
+    "N": {"item":"ae2mm:ae_bee_nest"},
+    "G": {"item":"productivebees:gene_indexer"},
+    "I": {"item":"ae2:inscriber"},
+    "C": {"item":"productivebees:sturdy_bee_cage"},
+    "S": {"item":"ae2:256k_crafting_storage"}
+  },
+  "result": {"id":"ae2mm:ae_bee_gene_bank","count":1}
+}

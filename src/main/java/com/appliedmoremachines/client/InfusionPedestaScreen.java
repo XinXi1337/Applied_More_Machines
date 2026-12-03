@@ -6,6 +6,7 @@ import com.appliedmoremachines.InfusionPedestaBlockEntity;
 import com.appliedmoremachines.InfusionOutputSide;
 import appeng.client.gui.Icon;
 import appeng.core.localization.ButtonToolTips;
+import com.mojang.math.Axis;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -27,7 +28,7 @@ public final class InfusionPedestaScreen extends AbstractContainerScreen<Infusio
     private static final int TOOLBAR_HEIGHT = 44;
     private static final int PROGRESS_BAR_X = 132 + InfusionPedestaMenu.WORK_OFFSET_X;
     private static final int PROGRESS_BAR_Y = 40;
-    private static final int PROGRESS_BAR_WIDTH = 6;
+    static final int ENERGY_BAR_THICKNESS = 6;
     private static final int PROGRESS_BAR_HEIGHT = 18;
     public static final int RECIPE_AREA_X = 78 + InfusionPedestaMenu.WORK_OFFSET_X;
     public static final int RECIPE_AREA_Y = 34;
@@ -163,7 +164,38 @@ public final class InfusionPedestaScreen extends AbstractContainerScreen<Infusio
             int offset = PROGRESS_BAR_HEIGHT - filled;
             // Source row 33 is transparent; the actual bordered strip is rows 34..51.
             graphics.blit(TEXTURE, leftPos + PROGRESS_BAR_X, topPos + PROGRESS_BAR_Y + offset,
-                    176.0F, 34.0F + offset, PROGRESS_BAR_WIDTH, filled, TEXTURE_SIZE, TEXTURE_SIZE);
+                    176.0F, 34.0F + offset, ENERGY_BAR_THICKNESS, filled, TEXTURE_SIZE, TEXTURE_SIZE);
+        }
+    }
+
+    static void drawHorizontalEnergyBar(GuiGraphics graphics, int x, int y, int length, double progress) {
+        drawRotatedStrip(graphics, x, y, length, 132, 40);
+        int filled = (int)(length * Math.clamp(progress, 0, 1));
+        if (filled == 0) return;
+        graphics.enableScissor(x, y, x + filled, y + ENERGY_BAR_THICKNESS);
+        try {
+            drawRotatedStrip(graphics, x, y, length, 176, 34);
+        } finally {
+            graphics.disableScissor();
+        }
+    }
+
+    private static void drawRotatedStrip(GuiGraphics graphics, int x, int y, int length, int u, int v) {
+        var pose = graphics.pose();
+        pose.pushPose();
+        try {
+            pose.translate(x + length, y, 0);
+            pose.mulPose(Axis.ZP.rotationDegrees(90));
+            graphics.blit(TEXTURE, 0, 0, u, v, ENERGY_BAR_THICKNESS, 1, TEXTURE_SIZE, TEXTURE_SIZE);
+            for (int offset = 1; offset < length - 1;) {
+                int count = Math.min(PROGRESS_BAR_HEIGHT - 2, length - 1 - offset);
+                graphics.blit(TEXTURE, 0, offset, u, v + 1, ENERGY_BAR_THICKNESS, count, TEXTURE_SIZE, TEXTURE_SIZE);
+                offset += count;
+            }
+            graphics.blit(TEXTURE, 0, length - 1, u, v + PROGRESS_BAR_HEIGHT - 1,
+                    ENERGY_BAR_THICKNESS, 1, TEXTURE_SIZE, TEXTURE_SIZE);
+        } finally {
+            pose.popPose();
         }
     }
 
@@ -288,7 +320,7 @@ public final class InfusionPedestaScreen extends AbstractContainerScreen<Infusio
         super.render(graphics, mouseX, mouseY, partialTick);
         renderTooltip(graphics, mouseX, mouseY);
         if (!configurationOpen && isHovering(PROGRESS_BAR_X, PROGRESS_BAR_Y,
-                PROGRESS_BAR_WIDTH, PROGRESS_BAR_HEIGHT, mouseX, mouseY)) {
+                ENERGY_BAR_THICKNESS, PROGRESS_BAR_HEIGHT, mouseX, mouseY)) {
             graphics.renderTooltip(font, Component.translatable(
                     "gui.ae2mm.progress", (int) (100 * menu.getProcessingProgress())), mouseX, mouseY);
         }

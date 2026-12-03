@@ -1,0 +1,6 @@
+{
+  "neoforge:conditions": [{"type": "neoforge:mod_loaded", "modid": "occultism"}],
+  "type": "ae2mm:fixed_binding",
+  "ingredients": [{"item": "ae2:guide"}, {"item": "occultism:book_of_binding_marid"}],
+  "result": {"id": "occultism:book_of_binding_bound_marid", "components": {"occultism:spirit_name": "Fish_Dan_"}}
+}

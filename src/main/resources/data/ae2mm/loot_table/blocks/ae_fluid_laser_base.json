@@ -22,8 +22,11 @@
       "modid": "industrialforegoing"
     },
     {
-      "type": "neoforge:mod_loaded",
-      "modid": "ifeu"
+      "type": "neoforge:or",
+      "values": [
+        { "type": "neoforge:mod_loaded", "modid": "ifeu" },
+        { "type": "neoforge:mod_loaded", "modid": "industrialforegoingextra" }
+      ]
     }
   ]
 }

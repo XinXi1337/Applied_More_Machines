@@ -45,13 +45,14 @@ public final class FactoryControllerBlockEntity extends BaseContainerBlockEntity
         implements IGridConnectedBlockEntity, MultiplicationHost, MachineTime.Target {
     private final MachineTime.State machineTime = new MachineTime.State();
     @Override public MachineTime.State machineTime() { return machineTime; }
-    @Override public boolean acceptsMachineTime() { return isFormed(); }
+    @Override public boolean acceptsMachineTime() { return isFormed() && !FactoryUpgradeCards.creative(this); }
     @Override public BlockEntity machineTimeRecipient(BlockEntity self) { return FactoryProcessor.host(this); }
     private final MultiplicationUpgrade multiplicationUpgrade = new MultiplicationUpgrade(this);
     private final FactoryUpgradeOrders upgradeOrders = new FactoryUpgradeOrders(this);
     @Override public MultiplicationUpgrade multiplicationUpgrade() { return multiplicationUpgrade; }
 
-    public static final int UPGRADE_COUNT = 2;
+    public static final int CREATIVE_SLOT = 2;
+    public static final int UPGRADE_COUNT = CREATIVE_SLOT + 1;
     public static final int STATUS_IDLE = 0;
     public static final int STATUS_MATERIALS = 1;
     public static final int STATUS_CONFLICT = 2;
@@ -85,7 +86,7 @@ public final class FactoryControllerBlockEntity extends BaseContainerBlockEntity
             return switch (index) {
                 case 0 -> isFormed() ? 1 : 0;
                 case 1 -> FactoryUpgradeCards.parallel(FactoryControllerBlockEntity.this);
-                case 2 -> FactoryUpgradeCards.durationTicks(FactoryControllerBlockEntity.this);
+                case 2 -> FactoryUpgradeCards.creative(FactoryControllerBlockEntity.this) ? 1 : FactoryUpgradeCards.durationTicks(FactoryControllerBlockEntity.this);
                 case 3 -> isAeConnected() ? 1 : 0;
                 case 4 -> projectionEnabled ? 1 : 0;
                 case 5 -> dismantleClicks;
@@ -104,6 +105,7 @@ public final class FactoryControllerBlockEntity extends BaseContainerBlockEntity
                 case 18, 19, 20, 21 -> (int) (worldPosition.asLong() >>> ((index - 18) * 16)) & 65535;
                 case 22 -> processor() == null ? 0 : processor().queued() >>> 16;
                 case 23 -> processor() == null ? 0 : processor().activeCount() >>> 16;
+                case 24 -> FactoryUpgradeCards.creative(FactoryControllerBlockEntity.this) ? 1 : 0;
                 default -> 0;
             };
         }
@@ -312,7 +314,12 @@ public final class FactoryControllerBlockEntity extends BaseContainerBlockEntity
     @Override public int getContainerSize() { return UPGRADE_COUNT; }
 
     public boolean upgradeSlotEnabled(int slot) {
-        return slot == 0 || !isUpgradeController() || FactoryUpgradeCards.available(FactoryUpgradeCards.Kind.MEKANISM_STACK);
+        return switch (slot) {
+            case 0 -> true;
+            case 1 -> !isUpgradeController() || FactoryUpgradeCards.available(FactoryUpgradeCards.Kind.MEKANISM_STACK);
+            case CREATIVE_SLOT -> isUpgradeController() && FactoryUpgradeCards.creativeAvailable();
+            default -> false;
+        };
     }
 
     private void migrateUpgradeSlots() {
@@ -347,9 +354,8 @@ public final class FactoryControllerBlockEntity extends BaseContainerBlockEntity
     @Override public void setItem(int slot, ItemStack stack) {
         if (slot < 0 || slot >= UPGRADE_COUNT) return;
         if (!stack.isEmpty()) {
-            FactoryUpgradeCards.Kind kind = FactoryUpgradeCards.type(stack);
-            if (kind == null || !canPlaceItem(slot, stack)) return;
-            stack.limitSize(kind.limit());
+            if (!canPlaceItem(slot, stack)) return;
+            stack.limitSize(slot == CREATIVE_SLOT ? 1 : FactoryUpgradeCards.type(stack).limit());
         }
         items.set(slot, stack);
         setChanged();

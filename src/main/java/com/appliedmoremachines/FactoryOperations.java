@@ -18,6 +18,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -25,10 +26,14 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.SlabType;
 
 /** Server-authoritative structure placement and dismantling without block effects. */
 public final class FactoryOperations {
@@ -59,6 +64,12 @@ public final class FactoryOperations {
         var inventory = player.getInventory();
         var funding = new FactoryUpgrades.MaterialSources(storage, inventory, source).fund(plan);
         if (!funding.missing().isEmpty()) return false;
+        return placeFunded(player, storage, source, funding, () -> applyUpgradePlan(level, formation, selection, plan));
+    }
+
+    static boolean placeFunded(Player player, MEStorage storage, IActionSource source,
+            FactoryUpgrades.Funding funding, java.util.function.BooleanSupplier placement) {
+        var inventory = player.getInventory();
         var extracted = new LinkedHashMap<AEItemKey, Long>();
         var playerBefore = new LinkedHashMap<Integer, ItemStack>();
         boolean installed = false;
@@ -75,7 +86,7 @@ public final class FactoryOperations {
                 inventory.setItem(take.slot(), stack.copyWithCount(stack.getCount() - take.stack().getCount()));
             }
             if (!playerBefore.isEmpty()) inventory.setChanged();
-            installed = applyUpgradePlan(level, formation, selection, plan);
+            installed = placement.getAsBoolean();
             return installed;
         } finally {
             if (!installed) {
@@ -118,7 +129,7 @@ public final class FactoryOperations {
         FactoryFormation formation = FactoryStructures.prospective(view, facing, controller.getBlockPos());
         List<MissingCell> missing = new ArrayList<>();
         List<BlockPos> generated = new ArrayList<>();
-        Map<ResourceLocation, Integer> required = new LinkedHashMap<>();
+        Map<AEItemKey, Long> required = new LinkedHashMap<>();
         int conflicts = 0;
 
         for (var offset : structure.optionalPatternOffsets()) {
@@ -150,7 +161,7 @@ public final class FactoryOperations {
                 return;
             }
             missing.add(new MissingCell(pos, cell.placementState(formation.quarterTurns())));
-            required.merge(cell.block(), 1, Integer::sum);
+            required.merge(AEItemKey.of(block), 1L, Long::sum);
         }
 
         if (conflicts > 0) {
@@ -176,67 +187,18 @@ public final class FactoryOperations {
         IGrid grid = controller.aeGrid();
         IActionSource source = IActionSource.ofPlayer(player);
         var storage = grid == null ? null : grid.getStorageService().getInventory();
-        var funding = measureMaterials(required, player, storage, source);
+        var funding = new FactoryUpgrades.MaterialSources(storage, player.getInventory(), source).fund(required);
         if (!funding.missing().isEmpty()) {
             reportMaterialShortage(controller, player, funding.missing());
             return;
         }
-        List<ItemStack> playerBefore = playerSlots(player);
-        Map<AEItemKey, Long> extractedFromAe = new LinkedHashMap<>();
-        if (storage != null) {
-            for (var entry : funding.network().entrySet()) {
-                long extracted = storage.extract(entry.getKey(), entry.getValue(), Actionable.MODULATE, source);
-                if (extracted > 0) extractedFromAe.put(entry.getKey(), extracted);
-                if (extracted != entry.getValue()) {
-                    restoreToAe(grid, extractedFromAe, source);
-                    reportMaterialShortage(controller, player, measureMaterials(required, player, storage, source).missing());
-                    return;
-                }
-            }
-        }
-        for (var entry : funding.player().entrySet()) {
-            int count = safeInt(entry.getValue());
-            if (takeFromPlayer(player, entry.getKey().getReadOnlyStack(), count) != count) {
-                restoreToAe(grid, extractedFromAe, source);
-                restorePlayer(player, playerBefore);
-                reportMaterialShortage(controller, player, measureMaterials(required, player, storage, source).missing());
-                return;
-            }
-        }
-
-        if (!placeMissing(level, missing, generated, formation)) {
-            restoreToAe(grid, extractedFromAe, source);
-            restorePlayer(player, playerBefore);
+        if (!placeFunded(player, storage, source, funding, () -> placeMissing(level, missing, generated, formation))) {
             controller.setActionStatus(FactoryControllerBlockEntity.STATUS_PLACEMENT_FAILED, 0);
             return;
         }
 
         refreshFactory(level, controller, formation);
         controller.setActionStatus(FactoryControllerBlockEntity.STATUS_PLACED, 0);
-    }
-
-    private record BuildMaterials(Map<AEItemKey, Long> network, Map<AEItemKey, Long> player,
-            Map<AEItemKey, Long> missing) {}
-
-    private static BuildMaterials measureMaterials(Map<ResourceLocation, Integer> required, Player player,
-            MEStorage storage, IActionSource source) {
-        var network = new LinkedHashMap<AEItemKey, Long>();
-        var inventory = new LinkedHashMap<AEItemKey, Long>();
-        var missing = new LinkedHashMap<AEItemKey, Long>();
-        for (var entry : required.entrySet()) {
-            var sample = new ItemStack(BuiltInRegistries.BLOCK.get(entry.getKey()));
-            var key = AEItemKey.of(sample);
-            long amount = entry.getValue();
-            long fromAe = storage == null ? 0 : Math.clamp(storage.extract(key, amount, Actionable.SIMULATE, source), 0, amount);
-            if (fromAe > 0) network.put(key, fromAe);
-            long fromPlayer = amount - fromAe;
-            if (fromPlayer > 0) {
-                inventory.put(key, fromPlayer);
-                long shortage = fromPlayer - countInPlayer(player, sample);
-                if (shortage > 0) missing.put(key, shortage);
-            }
-        }
-        return new BuildMaterials(network, inventory, missing);
     }
 
     private static void reportMaterialShortage(FactoryControllerBlockEntity controller, Player player, Map<AEItemKey, Long> missing) {
@@ -288,13 +250,33 @@ public final class FactoryOperations {
             var pos = formation.position(offset);
             if (FactoryStructure.PATTERN.equals(view.block(pos))) positions.add(pos);
         }
+        for (var upgrade : FactoryStructure.Upgrade.values()) {
+            for (var cell : structure.upgradeCells(upgrade)) {
+                var pos = formation.position(cell.offset());
+                if (!view.loaded(pos)) {
+                    controller.setActionStatus(FactoryControllerBlockEntity.STATUS_PLACEMENT_FAILED, 0);
+                    return;
+                }
+                if (!cell.block().equals(view.block(pos))) continue;
+                if (cell.generated()) {
+                    // The native parent removal destroys its proxy, never recover it as an item.
+                    if (!upgrade.machine.equals(view.block(pos.below()))) continue;
+                    if (!level.mayInteract(player, pos) || !MekanismFactoryRecipes.isBoundingFor(level, pos, pos.below())) {
+                        controller.setActionStatus(FactoryControllerBlockEntity.STATUS_PLACEMENT_FAILED, 0);
+                        return;
+                    }
+                    generated.add(pos);
+                } else positions.add(pos);
+            }
+        }
+        var silkTool = new ItemStack(Items.DIAMOND_PICKAXE);
+        level.registryAccess().registry(Registries.ENCHANTMENT).flatMap(registry -> registry.getHolder(Enchantments.SILK_TOUCH))
+                .ifPresent(silk -> silkTool.enchant(silk, 1));
         for (BlockPos pos : positions) {
             if (!level.mayInteract(player, pos)) {
                 controller.setActionStatus(FactoryControllerBlockEntity.STATUS_PLACEMENT_FAILED, 0);
                 return;
             }
-            // The owning machine removes its generated block in Mekanism's removal hook.
-            if (FactoryStructure.BOUNDING.equals(view.block(pos))) { generated.add(pos); continue; }
             BlockState state = level.getBlockState(pos);
             BlockEntity blockEntity = level.getBlockEntity(pos);
             List<ItemStack> cellRecovered = new ArrayList<>();
@@ -304,12 +286,7 @@ public final class FactoryOperations {
                     if (!stack.isEmpty()) cellRecovered.add(stack);
                 }
             }
-            List<ItemStack> drops = Block.getDrops(state, level, pos, blockEntity, player, player.getMainHandItem());
-            if (drops.isEmpty()) {
-                Item item = state.getBlock().asItem();
-                if (item != net.minecraft.world.item.Items.AIR) drops = List.of(new ItemStack(item));
-            }
-            cellRecovered.addAll(drops);
+            cellRecovered.addAll(preciseDrops(level, pos, state, blockEntity, player, silkTool));
             recoveredByBlock.put(pos, cellRecovered);
             recovered.addAll(cellRecovered);
             removable.add(pos);
@@ -364,33 +341,18 @@ public final class FactoryOperations {
                 : FactoryControllerBlockEntity.STATUS_PLACEMENT_FAILED, removed);
     }
 
-    private static long countInPlayer(Player player, ItemStack sample) {
-        long total = 0;
-        Inventory inventory = player.getInventory();
-        for (int slot : PLAYER_SLOTS) {
-            ItemStack stack = inventory.getItem(slot);
-            if (ItemStack.isSameItemSameComponents(stack, sample)) total += stack.getCount();
-        }
-        return total;
+    static List<ItemStack> preciseDrops(ServerLevel level, BlockPos pos, BlockState state, BlockEntity blockEntity,
+            Player player, ItemStack tool) {
+        Item item = state.getBlock().asItem();
+        if (item == Items.AIR) return List.of();
+        int count = state.getBlock() instanceof SlabBlock && state.getValue(SlabBlock.TYPE) == SlabType.DOUBLE ? 2 : 1;
+        if (blockEntity == null) return List.of(new ItemStack(item, count));
+        // Keep native machine data on its item, but do not substitute loot for the block itself.
+        var drops = Block.getDrops(state, level, pos, blockEntity, player, tool).stream().filter(stack -> stack.is(item)).toList();
+        return drops.isEmpty() ? List.of(new ItemStack(item, count)) : drops;
     }
 
-    private static int takeFromPlayer(Player player, ItemStack sample, int amount) {
-        Inventory inventory = player.getInventory();
-        int remaining = amount;
-        for (int slot : PLAYER_SLOTS) {
-            ItemStack stack = inventory.getItem(slot);
-            if (remaining <= 0) break;
-            if (!ItemStack.isSameItemSameComponents(stack, sample)) continue;
-            int taken = Math.min(remaining, stack.getCount());
-            stack.shrink(taken);
-            if (stack.isEmpty()) inventory.setItem(slot, ItemStack.EMPTY);
-            remaining -= taken;
-        }
-        inventory.setChanged();
-        return amount - remaining;
-    }
-
-    private static boolean canFitInPlayer(Player player, Map<AEItemKey, Long> items) {
+    static boolean canFitInPlayer(Player player, Map<AEItemKey, Long> items) {
         List<ItemStack> slots = playerSlots(player);
         for (var entry : items.entrySet()) {
             long remaining = entry.getValue();
@@ -412,13 +374,13 @@ public final class FactoryOperations {
         return true;
     }
 
-    private static List<ItemStack> playerSlots(Player player) {
+    static List<ItemStack> playerSlots(Player player) {
         List<ItemStack> slots = new ArrayList<>(PLAYER_SLOTS.length);
         for (int slot : PLAYER_SLOTS) slots.add(player.getInventory().getItem(slot).copy());
         return slots;
     }
 
-    private static void restorePlayer(Player player, List<ItemStack> snapshot) {
+    static void restorePlayer(Player player, List<ItemStack> snapshot) {
         for (int index = 0; index < snapshot.size(); index++) {
             player.getInventory().setItem(PLAYER_SLOTS[index], snapshot.get(index).copy());
         }
@@ -429,7 +391,7 @@ public final class FactoryOperations {
         return insertAmount(slots, sample, amount) == amount;
     }
 
-    private static long insertAmount(List<ItemStack> slots, ItemStack sample, long amount) {
+    static long insertAmount(List<ItemStack> slots, ItemStack sample, long amount) {
         long remaining = amount;
         for (int pass = 0; pass < 2 && remaining > 0; pass++) {
             for (int index = 0; index < slots.size() && remaining > 0; index++) {
@@ -448,20 +410,13 @@ public final class FactoryOperations {
         return amount - remaining;
     }
 
-    private static Map<AEItemKey, Long> countByKey(List<ItemStack> stacks) {
+    static Map<AEItemKey, Long> countByKey(List<ItemStack> stacks) {
         Map<AEItemKey, Long> counts = new LinkedHashMap<>();
         for (ItemStack stack : stacks) {
             if (stack.isEmpty()) continue;
             counts.merge(AEItemKey.of(stack), (long) stack.getCount(), Long::sum);
         }
         return counts;
-    }
-
-    private static void restoreToAe(IGrid grid, Map<AEItemKey, Long> items, IActionSource source) {
-        if (grid == null) return;
-        for (var entry : items.entrySet()) {
-            grid.getStorageService().getInventory().insert(entry.getKey(), entry.getValue(), Actionable.MODULATE, source);
-        }
     }
 
     private static boolean placeMissing(ServerLevel level, List<MissingCell> missing, List<BlockPos> generated,

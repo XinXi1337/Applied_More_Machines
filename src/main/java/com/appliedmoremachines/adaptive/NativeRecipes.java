@@ -147,6 +147,13 @@ public final class NativeRecipes {
         int[] used=new int[m]; for(int j=0;j<m;j++) used[j]=Math.toIntExact(flow[sink][1+n+j]); return used;
     }
     public static Object field(Object target,String name) { try { return target.getClass().getField(name).get(target); } catch(ReflectiveOperationException e) { throw new IllegalStateException(e); } }
+    private static final ClassValue<Map<String, List<java.lang.reflect.Method>>> METHODS = new ClassValue<>() {
+        @Override protected Map<String, List<java.lang.reflect.Method>> computeValue(Class<?> type) {
+            var result = new HashMap<String, List<java.lang.reflect.Method>>();
+            for (var method : type.getMethods()) result.computeIfAbsent(method.getName(), name -> new ArrayList<>()).add(method);
+            return result;
+        }
+    };
     public static Object staticCall(String type,String name,Object... args) { try { return invoke(Class.forName(type),null,name,args); } catch(ClassNotFoundException e) { throw new IllegalStateException(e); } }
     public static Object call(Object target,String name,Object... args) { return invoke(target.getClass(),target,name,args); }
     private static boolean accepts(Class<?>[] types,Object[] args) {
@@ -159,7 +166,7 @@ public final class NativeRecipes {
             throw new NoSuchMethodException(type); } catch(ReflectiveOperationException e) { throw new IllegalStateException(e); }
     }
     private static Object invoke(Class<?> type,Object target,String name,Object[] args) {
-        try { for(var m:type.getMethods()) if(m.getName().equals(name)&&accepts(m.getParameterTypes(),args))return m.invoke(target,args);
+        try { for(var m:METHODS.get(type).getOrDefault(name,List.of())) if(accepts(m.getParameterTypes(),args))return m.invoke(target,args);
             throw new NoSuchMethodException(type.getName()+"."+name); } catch(ReflectiveOperationException e) { throw new IllegalStateException(e); }
     }
     public static void report(String key,Throwable error) { if(REPORTED.add(key))LOG.error("Adaptive factory native integration unavailable: {}",key,error); }

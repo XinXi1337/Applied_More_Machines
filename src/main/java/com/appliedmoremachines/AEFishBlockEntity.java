@@ -137,18 +137,12 @@ public final class AEFishBlockEntity extends BaseContainerBlockEntity implements
             double demand = getAEMaxPower() - getAECurrentPower();
             if (demand > 0) mainNode.ifPresent(grid -> injectAEPower(grid.getEnergyService().extractAEPower(
                     demand, Actionable.MODULATE, PowerMultiplier.ONE), Actionable.MODULATE));
+            if (acceptsRod(getItem(ROD_SLOT))) fish(server);
         }
-        int speed = 0, overload = 0;
-        for (int slot = UPGRADE_START; slot < INVENTORY_SIZE; slot++) {
-            if (InfusionUpgradeCards.isOverload(getItem(slot))) overload++;
-            else if (InfusionUpgradeCards.accepts(getItem(slot))) speed++;
-        }
-        int selection = mode | (blockUnstackable ? FishingLoot.BLOCK_UNSTACKABLE : 0);
-        processing.tick(this, energy, mainNode.isActive(), acceptsRod(getItem(ROD_SLOT)), speed, overload, selection,
-                selected -> FishingLoot.roll(server, worldPosition, selected), this::setChanged, level);
-        if (autoExport && outputSides != 0) {
+        if (autoExport && outputSides != 0 && hasOutput()) {
             var front = getBlockState().getValue(AEFishBlock.FACING);
             for (var side : InfusionOutputSide.values()) {
+                if (!hasOutput()) break;
                 if ((outputSides & side.mask()) == 0) continue;
                 var direction = side.worldDirection(front);
                 var pos = worldPosition.relative(direction);
@@ -162,6 +156,22 @@ public final class AEFishBlockEntity extends BaseContainerBlockEntity implements
                 }
             }
         }
+    }
+
+    private void fish(ServerLevel server) {
+        int speed = 0, overload = 0;
+        if (!processing.hasBatch()) for (int slot = UPGRADE_START; slot < INVENTORY_SIZE; slot++) {
+            if (InfusionUpgradeCards.isOverload(getItem(slot))) overload++;
+            else if (InfusionUpgradeCards.accepts(getItem(slot))) speed++;
+        }
+        int selection = mode | (blockUnstackable ? FishingLoot.BLOCK_UNSTACKABLE : 0);
+        processing.tick(this, energy, true, true, speed, overload, selection,
+                selected -> FishingLoot.roll(server, worldPosition, selected), this::setChanged, server);
+    }
+
+    private boolean hasOutput() {
+        for (int slot = 0; slot < OUTPUT_COUNT; slot++) if (!getItem(slot).isEmpty()) return true;
+        return false;
     }
 
     public int installUpgradeCards(ItemStack held) {
