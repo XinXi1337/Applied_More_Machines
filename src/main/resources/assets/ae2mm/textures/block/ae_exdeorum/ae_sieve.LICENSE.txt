@@ -1,0 +1,15 @@
+AE Sieve asset notice
+
+Derived from Applied Energistics 2 (AE2 19.2.20).
+- assets/ae2/textures/block/inscriber.png: outer frame and back/side pixels.
+- assets/ae2/textures/part/annihilation_plane.png: glass colors and reflections, with new transparency.
+- assets/ae2/models/block/inscriber.json: design and UV reference, credited to Sea_Kerman.
+- The model references AE2's inscriber_inside and generics/side at runtime without bundling those sprites.
+
+Original AE2 art: Ridanisaurus Rid and AlgorithmX2 et al.
+Source: https://github.com/AppliedEnergistics/Applied-Energistics-2
+The AE2-derived outer texture, ae_sieve.png, is provided under CC BY-NC-SA 3.0.
+https://creativecommons.org/licenses/by-nc-sa/3.0/
+
+The new sieve mesh is drawn separately. The GUI uses the project's ae_gui.png template
+and slot and progress glyph pixels from its ae_bee_nest_gui.png.

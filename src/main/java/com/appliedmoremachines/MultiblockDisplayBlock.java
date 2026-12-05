@@ -73,6 +73,7 @@ public final class MultiblockDisplayBlock extends HorizontalDirectionalBlock imp
     @Override protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
         if (!level.isClientSide && !state.is(newState.getBlock())
                 && level.getBlockEntity(pos) instanceof MultiblockDisplayBlockEntity display) {
+            ImmersiveTowerOperations.remove(display);
             EnergyHubOperations.remove(display);
             display.dropContents();
         }

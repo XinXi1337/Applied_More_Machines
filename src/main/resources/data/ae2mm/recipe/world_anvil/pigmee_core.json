@@ -5,8 +5,8 @@
       "modid": "ae2lt"
     }
   ],
-  "type": "ae2mm:world_anvil",
-  "ingredients": [
+  "type": "ae2mm:anvil",
+  "input": [
     {
       "item": "minecraft:porkchop"
     },
@@ -14,7 +14,7 @@
       "item": "ae2lt:overload_crystal_block"
     }
   ],
-  "result": {
+  "output": {
     "id": "ae2lt:pigmee_core"
   }
 }

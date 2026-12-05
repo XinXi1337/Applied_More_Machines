@@ -1,17 +1,22 @@
 package com.appliedmoremachines.fusion;
 
 import com.appliedmoremachines.processing.MachineTime;
+import com.appliedmoremachines.AdaptiveCompactFactoryBlockEntity;
 
 import appeng.api.config.Actionable;
 import appeng.api.config.PowerMultiplier;
 import appeng.api.config.PowerUnit;
+import appeng.api.networking.energy.IAEPowerStorage;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
@@ -24,7 +29,7 @@ public final class CoreProcessor {
     private List<CoreRecipe> matchedGeneration;
     private NonNullList<ItemStack> matchedInputs;
     private CoreRecipe matched;
-    private int ticks, duration;
+    private int ticks, duration, copies;
     private double paidAE, costAE;
     public int ticks() { return ticks; }
     public int duration() { return duration; }
@@ -34,29 +39,44 @@ public final class CoreProcessor {
     public void tick(Container inventory, CoreEnergyStorage energy, List<CoreRecipe> recipes,
             Function<CoreRecipe, CoreRecipe.Plan> prepare, int requiredTicks,
             Consumer<CoreRecipe.Plan> complete, Runnable dirty) {
+        tickBatch(inventory, energy, recipes, (recipe, limit) -> {
+            var plan = prepare.apply(recipe);
+            return plan == null ? null : new CoreRecipe.Batch(List.of(plan.result()), plan.materialsAfter(), plan.centerAfter());
+        }, requiredTicks, 1, batch -> complete.accept(new CoreRecipe.Plan(batch.results().getFirst(),
+                batch.materialsAfter(), batch.centerAfter())), dirty);
+    }
+
+    public void tickBatch(Container inventory, IAEPowerStorage energy, List<CoreRecipe> recipes,
+            BiFunction<CoreRecipe, Integer, CoreRecipe.Batch> prepare, int requiredTicks, int limit,
+            Consumer<CoreRecipe.Batch> complete, Runnable dirty) {
         int oldTicks = ticks, oldDuration = duration;
         double oldPaid = paidAE;
         ResourceLocation oldId = recipeId;
-        advance(inventory, energy, recipes, prepare, requiredTicks, complete);
+        advance(inventory, energy, recipes, prepare, requiredTicks, limit, complete);
         if (oldTicks != ticks || oldDuration != duration || oldPaid != paidAE || !Objects.equals(oldId, recipeId)) dirty.run();
     }
 
-    private void advance(Container inventory, CoreEnergyStorage energy, List<CoreRecipe> recipes,
-            Function<CoreRecipe, CoreRecipe.Plan> prepare, int requiredTicks, Consumer<CoreRecipe.Plan> complete) {
-        if (matchedGeneration != recipes || !same(matchedInputs, inventory)) {
+    private int matchedLimit;
+
+    private void advance(Container inventory, IAEPowerStorage energy, List<CoreRecipe> recipes,
+            BiFunction<CoreRecipe, Integer, CoreRecipe.Batch> prepare, int requiredTicks, int limit,
+            Consumer<CoreRecipe.Batch> complete) {
+        if (matchedGeneration != recipes || matchedLimit != limit || !same(matchedInputs, inventory)) {
             matchedGeneration = recipes;
+            matchedLimit = limit;
             matchedInputs = copy(inventory);
-            matched = recipes.stream().filter(recipe -> prepare.apply(recipe) != null).findFirst().orElse(null);
+            matched = recipes.stream().filter(recipe -> prepare.apply(recipe, limit) != null).findFirst().orElse(null);
         }
         if (matched == null) { reset(); return; }
-        double requiredAE = PowerUnit.FE.convertTo(PowerUnit.AE, matched.energyFE());
-        if (!Double.isFinite(requiredAE) || requiredAE < 0) { reset(); return; }
-        if (!matched.id().equals(recipeId) || !same(snapshot, inventory)) {
-            reset(); recipeId = matched.id(); snapshot = copy(inventory); costAE = requiredAE;
+        boolean sameWork = matched.id().equals(recipeId) && same(snapshot, inventory) && copies <= limit;
+        var plan = prepare.apply(matched, sameWork ? copies : limit);
+        if (plan == null) { reset(); matchedInputs = null; return; }
+        if (!sameWork || plan.copies() != copies) {
+            double requiredAE = PowerUnit.FE.convertTo(PowerUnit.AE, matched.energyFE()) * plan.copies();
+            if (!Double.isFinite(requiredAE) || requiredAE < 0) { reset(); return; }
+            reset(); recipeId = matched.id(); snapshot = copy(inventory); costAE = requiredAE; copies = plan.copies();
         }
         if (duration != requiredTicks) { duration = requiredTicks; ticks = 0; }
-        CoreRecipe.Plan plan = prepare.apply(matched);
-        if (plan == null) { reset(); matchedInputs = null; return; }
         int nextTick = MachineTime.advance(matched.id(), ticks, duration);
         double target = nextTick >= duration ? costAE : costAE * nextTick / duration;
         double due = Math.max(0, target - paidAE);
@@ -70,8 +90,8 @@ public final class CoreProcessor {
         if (ticks >= duration) {
             // Revalidated plan + exact full payment: commit once, preserving a100% frame.
             complete.accept(plan);
-            MachineTime.completed(1);
-            recipeId = null; snapshot = null; paidAE = 0; costAE = 0; matchedInputs = null;
+            MachineTime.completed(copies);
+            recipeId = null; snapshot = null; paidAE = 0; costAE = 0; copies = 0; matchedInputs = null;
         }
     }
 
@@ -79,7 +99,7 @@ public final class CoreProcessor {
     public void idle(Runnable dirty) {
         if (recipeId != null || ticks != 0 || duration != 0) { reset(); dirty.run(); }
     }
-    private void reset() { recipeId = null; snapshot = null; ticks = 0; duration = 0; paidAE = 0; costAE = 0; }
+    private void reset() { recipeId = null; snapshot = null; ticks = 0; duration = 0; copies = 0; paidAE = 0; costAE = 0; }
     private static boolean same(List<ItemStack> items, Container inventory) {
         if (items == null || items.size() != 18) return false;
         for (int i = 0; i < 18; i++) if (!ItemStack.matches(items.get(i), inventory.getItem(i))) return false;
@@ -95,7 +115,12 @@ public final class CoreProcessor {
         if (recipeId != null) {
             tag.putString("Recipe", recipeId.toString()); tag.putInt("Ticks", ticks); tag.putInt("Duration", duration);
             tag.putDouble("PaidAE", paidAE); tag.putDouble("CostAE", costAE);
-            ContainerHelper.saveAllItems(tag, snapshot, registries);
+            tag.putInt("Copies", copies);
+            if (snapshot.stream().anyMatch(stack -> stack.getCount() > stack.getMaxStackSize())) {
+                var list = new ListTag();
+                for (var stack : snapshot) list.add(AdaptiveCompactFactoryBlockEntity.saveStack(stack, registries));
+                tag.put("ExpandedInputs", list);
+            } else ContainerHelper.saveAllItems(tag, snapshot, registries);
         }
         return tag;
     }
@@ -104,12 +129,17 @@ public final class CoreProcessor {
         recipeId = ResourceLocation.tryParse(tag.getString("Recipe"));
         if (recipeId == null) return;
         duration = Math.clamp(tag.getInt("Duration"), 1, 160);
+        copies = Math.clamp(tag.getInt("Copies"), 1, 8);
         ticks = Math.clamp(tag.getInt("Ticks"), 0, duration - 1);
         costAE = tag.getDouble("CostAE"); paidAE = tag.getDouble("PaidAE");
         if (!Double.isFinite(costAE) || !Double.isFinite(paidAE) || costAE < 0 || paidAE < 0 || paidAE > costAE) {
             reset(); return;
         }
         snapshot = NonNullList.withSize(18, ItemStack.EMPTY);
-        ContainerHelper.loadAllItems(tag, snapshot, registries);
+        if (tag.contains("ExpandedInputs", Tag.TAG_LIST)) {
+            var list = tag.getList("ExpandedInputs", Tag.TAG_COMPOUND);
+            if (list.size() != snapshot.size()) { reset(); return; }
+            for (int i = 0; i < list.size(); i++) snapshot.set(i, AdaptiveCompactFactoryBlockEntity.loadStack(list.getCompound(i), registries));
+        } else ContainerHelper.loadAllItems(tag, snapshot, registries);
     }
 }

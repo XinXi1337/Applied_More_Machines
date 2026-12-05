@@ -102,6 +102,10 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
                 case 3 -> duration;
                 case 4 -> fireToolSlot + 1;
                 case WorldInteractionMenu.EFFECTS_DISABLED_DATA -> effectsDisabled ? 1 : 0;
+                case 6 -> customLimit(false) & 65535;
+                case 7 -> customLimit(false) >>> 16;
+                case 8 -> customLimit(true) & 65535;
+                case 9 -> customLimit(true) >>> 16;
                 default -> 0;
             };
         }
@@ -145,6 +149,20 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
         syncDisplay();
     }
 
+    private int customLimit(boolean output) {
+        var catalog = com.appliedmoremachines.processing.MachineProcessingRecipes.forMachine(level, "world");
+        int limit = output ? catalog.outputLimit() : catalog.inputLimit();
+        if (output && kind == Kind.CUSTOM) for (var stack : pending)
+            if (stack.getCount() > stack.getMaxStackSize()) limit = Math.max(limit, (int) ((stack.getCount() + 63L) / 64 * 64));
+        return limit;
+    }
+
+    public int slotLimit(int slot, ItemStack stack) {
+        if (slot >= UPGRADE) return 1;
+        int custom = customLimit(slot >= OUTPUT);
+        return custom == 0 ? Math.min(64, stack.getMaxStackSize()) : custom;
+    }
+
     @Override public boolean canPlaceItem(int slot, ItemStack stack) {
         return slot >= 0 && slot < OUTPUT ? slot != fireToolSlot && !stack.isEmpty()
                 : slot >= UPGRADE && slot < SIZE && speedSteps(stack) != 0;
@@ -152,9 +170,18 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
 
     @Override public boolean canTakeItem(Container target, int slot, ItemStack stack) { return slot >= OUTPUT && slot < UPGRADE; }
 
-    public void dropPending() {
-        if (level != null) for (var stack : reserved)
-            net.minecraft.world.Containers.dropItemStack(level,worldPosition.getX(),worldPosition.getY(),worldPosition.getZ(),stack.copy());
+    public void dropContents() {
+        if (level == null) return;
+        for (var stack : items) dropSplit(stack);
+        for (var stack : reserved) dropSplit(stack);
+        items.clear();
+        reserved.clear();
+    }
+
+    private void dropSplit(ItemStack original) {
+        var stack = original.copy();
+        while (!stack.isEmpty()) net.minecraft.world.Containers.dropItemStack(level, worldPosition.getX(),
+                worldPosition.getY(), worldPosition.getZ(), stack.split(Math.min(stack.getCount(), stack.getMaxStackSize())));
     }
 
     public int installUpgradeCards(ItemStack offered) {
@@ -181,7 +208,7 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
     @Override public int[] getSlotsForFace(Direction side) { return java.util.stream.IntStream.range(0,UPGRADE).toArray(); }
 
     @Override public boolean canPlaceItemThroughFace(int slot, ItemStack stack, Direction side) {
-        return slot >= 0 && slot < OUTPUT && canPlaceItem(slot, stack) && stack.getCount() <= stack.getMaxStackSize();
+        return slot >= 0 && slot < OUTPUT && canPlaceItem(slot, stack) && stack.getCount() <= slotLimit(slot, stack);
     }
 
     @Override public boolean canTakeItemThroughFace(int slot, ItemStack stack, Direction side) {
@@ -197,14 +224,14 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
             }
 
             @Override public ItemStack getStackInSlot(int slot) { check(slot); return getItem(slot).copy(); }
-            @Override public int getSlotLimit(int slot) { check(slot); return getMaxStackSize(); }
+            @Override public int getSlotLimit(int slot) { check(slot); return slotLimit(slot, ItemStack.EMPTY); }
             @Override public boolean isItemValid(int slot, ItemStack stack) { check(slot); return slot < OUTPUT && canPlaceItem(slot, stack); }
 
             @Override public ItemStack insertItem(int slot, ItemStack offered, boolean simulate) {
                 if (!isItemValid(slot, offered)) return offered;
                 var present = getItem(slot);
                 if (!present.isEmpty() && !ItemStack.isSameItemSameComponents(present, offered)) return offered;
-                int limit = Math.min(getSlotLimit(slot), offered.getMaxStackSize());
+                int limit = slotLimit(slot, offered);
                 int count = Math.max(0, Math.min(offered.getCount(), limit - present.getCount()));
                 if (!simulate && count > 0) setItem(slot, offered.copyWithCount(present.getCount() + count));
                 return offered.copyWithCount(offered.getCount() - count);
@@ -214,7 +241,7 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
                 check(slot);
                 if (slot < OUTPUT || !outputAllowed(side) || amount <= 0) return ItemStack.EMPTY;
                 var present = getItem(slot);
-                int count = Math.min(amount, present.getCount());
+                int count = Math.min(Math.min(amount, present.getCount()), present.getMaxStackSize());
                 return simulate ? present.copyWithCount(count) : removeItem(slot, count);
             }
         };
@@ -281,14 +308,15 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
                 }
             }
         }
-        boolean changedAnimation = animating != running;
-        animating = running;
+        boolean play = running && kind != Kind.CUSTOM;
+        boolean changedAnimation = animating != play;
+        animating = play;
         var state=getBlockState();var lamp=!online?WorldInteractionBlock.Lamp.BLACK:blocked || residue?WorldInteractionBlock.Lamp.YELLOW:
                 shortPower || getAECurrentPower()==0 && kind==null?WorldInteractionBlock.Lamp.RED:WorldInteractionBlock.Lamp.GREEN;
         boolean finishing = lastEffect == Kind.FLUX && effectAge(0) < (kind == null ? 80 : 20)
                 || lastEffect == Kind.EXPLOSION && effectAge(0) < 10;
         var next=state.setValue(WorldInteractionBlock.LAMP,lamp).setValue(WorldInteractionBlock.WINDOW,
-                !effectsDisabled && (running || finishing || kind == Kind.FIRE || kind == Kind.BEE)
+                !effectsDisabled && kind != Kind.CUSTOM && (play || finishing || kind == Kind.FIRE || kind == Kind.BEE)
                         ? WorldInteractionBlock.Window.GHOST : WorldInteractionBlock.Window.PANEL);
         if (state != next) level.setBlock(worldPosition,next,Block.UPDATE_ALL);
         if (state != next || changedAnimation) syncDisplay();
@@ -337,6 +365,7 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
         }
         if (!fits(result) || entry.kind() == Kind.LIGHTNING && !struck && !takeLightning()) return false;
         kind=entry.kind();fireToolSlot=toolSlot;reserved=held;pending=result;
+        if (kind == Kind.CUSTOM) { lastEffect = null; completedAt = 0; animating = false; }
         int[] sourceSlots=usedSlots.stream().mapToInt(Integer::intValue).toArray();
         for(int j=0;j<sourceSlots.length;j++)removeItem(sourceSlots[j],reserved.get(j).getCount());
         beeEgg=kind==Kind.BEE?entry.needs().getFirst().exact().copy():ItemStack.EMPTY;
@@ -348,7 +377,7 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
         var slots=new ArrayList<ItemStack>();for(int i=OUTPUT;i<UPGRADE;i++)slots.add(getItem(i).copy());
         for(var stack:products){int left=stack.getCount();for(int pass=0;pass<2;pass++)for(int i=0;i<slots.size() && left>0;i++){
             var old=slots.get(i);if(pass==0?(old.isEmpty()||!ItemStack.isSameItemSameComponents(old,stack)):!old.isEmpty())continue;
-            int accepted=Math.min(left,stack.getMaxStackSize()-old.getCount());if(accepted>0){slots.set(i,stack.copyWithCount(old.getCount()+accepted));left-=accepted;}}
+            int accepted=Math.min(left,slotLimit(OUTPUT+i,stack)-old.getCount());if(accepted>0){slots.set(i,stack.copyWithCount(old.getCount()+accepted));left-=accepted;}}
             if(left>0)return null;}
         return slots;
     }
@@ -386,7 +415,7 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
         }
         for (int i = 0; i < after.size(); i++) items.set(OUTPUT + i, after.get(i));
         long now = level.getGameTime();
-        if (!effectsDisabled && (kind != Kind.FLUX || now >= fluxReadyAt)) {
+        if (!effectsDisabled && kind != Kind.CUSTOM && (kind != Kind.FLUX || now >= fluxReadyAt)) {
             completedAt = now;
             lastEffect = kind;
             if (kind == Kind.FLUX) fluxReadyAt = now + FLUX_EFFECT_COOLDOWN_TICKS;
@@ -403,7 +432,7 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
             case FIRE -> SoundEvents.FIREWORK_ROCKET_LARGE_BLAST;
             case EXPLOSION -> SoundEvents.GENERIC_EXPLODE.value();
             case FLUX -> SoundEvents.DRAGON_FIREBALL_EXPLODE;
-            case BEE, LIGHTNING, TIME -> null;
+            case BEE, LIGHTNING, TIME, CUSTOM -> null;
         };
         float pitch = lastEffect == Kind.FIRE ? 0.8f + 0.4f * level.random.nextFloat() : 1f;
         if (sound != null) level.playSound(null, worldPosition, sound, SoundSource.BLOCKS,
@@ -411,12 +440,27 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
     }
     private static void saveList(CompoundTag tag,String key,List<ItemStack> stacks,HolderLookup.Provider lookup){var list=new net.minecraft.nbt.ListTag();for(var stack:stacks)if(!stack.isEmpty())list.add(stack.save(lookup));tag.put(key,list);}
     private static List<ItemStack> readList(CompoundTag tag,String key,HolderLookup.Provider lookup){var result=new ArrayList<ItemStack>();for(var el:tag.getList(key,10))ItemStack.parse(lookup,el).ifPresent(result::add);return result;}
+    private static void saveWorkStacks(CompoundTag tag, String key, List<ItemStack> stacks, HolderLookup.Provider lookup) {
+        var stored = new net.minecraft.nbt.ListTag();
+        for (var stack : stacks) stored.add(AdaptiveCompactFactoryBlockEntity.saveStack(stack, lookup));
+        tag.put(key, stored);
+    }
+    private static List<ItemStack> loadWorkStacks(CompoundTag tag, String key, HolderLookup.Provider lookup) {
+        if (!tag.contains(key + "Stacks")) return readList(tag, key, lookup);
+        var result = new ArrayList<ItemStack>();
+        var stored = tag.getList(key + "Stacks", 10);
+        for (int i = 0; i < stored.size(); i++) {
+            var stack = AdaptiveCompactFactoryBlockEntity.loadStack(stored.getCompound(i), lookup);
+            if (!stack.isEmpty()) result.add(stack);
+        }
+        return result;
+    }
     private static Kind readKind(CompoundTag tag){try{return Kind.valueOf(tag.getString("Operation"));}catch(IllegalArgumentException ex){return null;}}
     public CompoundTag getUpdateTag(HolderLookup.Provider lookup) {
         var tag = new CompoundTag();
         var shown = new ArrayList<ItemStack>();
         for (var s : items.subList(0, OUTPUT)) if (!s.isEmpty()) shown.add(s.copyWithCount(1));
-        if (kind != null) {
+        if (kind != null && kind != Kind.CUSTOM) {
             var active = reserved.stream().map(s -> s.copyWithCount(1)).toList();
             for (var s : active) if (shown.stream().noneMatch(x -> ItemStack.isSameItemSameComponents(x,s))) shown.add(s);
             saveList(tag, "ActiveDisplay", active, lookup);
@@ -450,7 +494,14 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
     @Override public net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket getUpdatePacket(){return net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(this);}
     @Override public void onDataPacket(net.minecraft.network.Connection connection,net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket packet,HolderLookup.Provider lookup){handleUpdateTag(packet.getTag(),lookup);}
     private void syncDisplay(){if(level!=null && !level.isClientSide)level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),Block.UPDATE_CLIENTS);}
-    @Override public void setItem(int i,ItemStack stack){super.setItem(i,stack);if(i<OUTPUT)syncDisplay();}
+    @Override public void setItem(int i, ItemStack stack) {
+        int limit = slotLimit(i, stack);
+        var previous = items.get(i);
+        if (ItemStack.isSameItemSameComponents(previous, stack)) limit = Math.max(limit, previous.getCount());
+        items.set(i, stack.getCount() > limit ? stack.copyWithCount(limit) : stack);
+        setChanged();
+        if (i < OUTPUT) syncDisplay();
+    }
     @Override public ItemStack removeItem(int i,int n){var result=super.removeItem(i,n);if(i<OUTPUT && !result.isEmpty())syncDisplay();return result;}
     @Override public IManagedGridNode getMainNode() { return mainNode; }
     @Override public void saveChanges() { setChanged(); }
@@ -478,8 +529,11 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
 
     @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider lookup) {
         super.saveAdditional(tag, lookup);
-        ContainerHelper.saveAllItems(tag, items, lookup);
-        saveList(tag,"Reserved",reserved,lookup); saveList(tag,"Pending",pending,lookup);
+        var stored = new net.minecraft.nbt.ListTag();
+        for (var stack : items) stored.add(AdaptiveCompactFactoryBlockEntity.saveStack(stack, lookup));
+        tag.put("WorldItems", stored);
+        saveWorkStacks(tag, "ReservedStacks", reserved, lookup);
+        saveWorkStacks(tag, "PendingStacks", pending, lookup);
         if (fireToolSlot >= 0) tag.putInt("FireToolSlot", fireToolSlot);
         tag.putLong("FluxReadyAt", fluxReadyAt);
         if (lastEffect != null) {
@@ -499,8 +553,12 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
     @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider lookup) {
         super.loadAdditional(tag, lookup);
         items = NonNullList.withSize(SIZE, ItemStack.EMPTY);
-        ContainerHelper.loadAllItems(tag, items, lookup);
-        pending=readList(tag,"Pending",lookup); reserved=readList(tag,"Reserved",lookup);
+        if (tag.contains("WorldItems")) {
+            var stored = tag.getList("WorldItems", 10);
+            for (int i = 0; i < Math.min(stored.size(), items.size()); i++)
+                items.set(i, AdaptiveCompactFactoryBlockEntity.loadStack(stored.getCompound(i), lookup));
+        } else ContainerHelper.loadAllItems(tag, items, lookup);
+        pending=loadWorkStacks(tag, "Pending", lookup); reserved=loadWorkStacks(tag, "Reserved", lookup);
         kind=readKind(tag); beeEgg=ItemStack.parseOptional(lookup,tag.getCompound("Bee"));
         fireToolSlot = kind == Kind.FIRE && tag.contains("FireToolSlot") ? Math.clamp(tag.getInt("FireToolSlot"), -1, OUTPUT - 1) : -1;
         fluxReadyAt = tag.getLong("FluxReadyAt");

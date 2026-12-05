@@ -6,18 +6,18 @@ import net.neoforged.neoforge.items.IItemHandler;
 
 /** Center first, then16 material slots. Equipment/upgrades never exposed to pipes. */
 public final class CoreItemHandler implements IItemHandler {
-    private final CraftingCoreBlockEntity core;
-    public CoreItemHandler(CraftingCoreBlockEntity core) { this.core = core; }
+    private final CoreInventory core;
+    public CoreItemHandler(CoreInventory core) { this.core = core; }
     private int storage(int slot) {
         if (slot < 0 || slot >= 17) throw new IndexOutOfBoundsException(slot);
         return slot == 0 ? CraftingCoreBlockEntity.CENTER_SLOT : slot - 1;
     }
     @Override public int getSlots() { return 17; }
     @Override public ItemStack getStackInSlot(int slot) { return core.getItem(storage(slot)); }
-    @Override public int getSlotLimit(int slot) { storage(slot); return 64; }
+    @Override public int getSlotLimit(int slot) { storage(slot); return 64 * core.parallelLimit(); }
     @Override public boolean isItemValid(int slot, ItemStack stack) {
         int target = storage(slot);
-        if (stack.isEmpty()) return false;
+        if (stack.isEmpty() || core.parallelLimit() == 0) return false;
         if (slot == 0) return !core.isResult() && CoreRecipes.catalystLimit(core.getLevel(), stack) > 0;
         if (core.getItem(CraftingCoreBlockEntity.CENTER_SLOT).isEmpty()
                 && CoreRecipes.catalystLimit(core.getLevel(), stack) > 0) return false;

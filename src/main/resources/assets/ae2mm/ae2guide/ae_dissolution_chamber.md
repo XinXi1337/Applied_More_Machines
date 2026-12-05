@@ -22,9 +22,9 @@ Ingredients stay in the inventory until completion. Removing required materials 
 
 ## Upgrades
 
-Five shared slots accept one slot per category: up to four Speed Cards, four Meteorite Overclocking Cards, and one each of Industrial Foregoing Extras Speed, Efficiency and Processing addons at Tier 3–6. Shift-click or sneak-use held cards to install them.
+Five shared slots accept one slot per category: up to four Speed Cards, four Meteorite Overclocking Cards, and one each of Speed, Efficiency and Processing addons. Tiers 1–2 come from Industrial Foregoing and Tiers 3–6 come from either expansion. Shift-click or sneak-use held cards to install them.
 
-Each Speed Card removes 0.5 seconds; each Overclocking Card removes 1 second. Fixed reductions apply first, then multiply by Speed factors 80/70/60/50% and Efficiency factors 70/60/50/40%, rounding up to at least one tick. Processing tiers give total parallel counts 4/5/6/7. Materials and outputs scale; energy stays at 4,000 AE per batch. Smaller batches are allowed when supplies or output space are limited. Full upgrades take 0.4 seconds. Upgrade effects are captured at batch start and changes apply next batch.
+Each Speed Card removes 0.5 seconds; each Overclocking Card removes 1 second. Fixed reductions apply first, then multiply by Speed factors 95/90/80/70/60/50% and Efficiency factors 90/80/70/60/50/40% for Tiers 1–6, rounding up to at least one tick. Processing tiers give total parallel counts of 2/3/4/5/6/7. Materials and outputs scale; energy stays at 4,000 AE per batch. Smaller batches are allowed when supplies or output space are limited. Full upgrades take 0.4 seconds. Upgrade effects are captured at batch start and changes apply next batch.
 
 ## Output and power
 

@@ -139,6 +139,7 @@ public final class CraftingCoreScreen extends AbstractContainerScreen<CraftingCo
             var slot = menu.getSlot(i);
             MachineGuiFrame.slot(graphics, leftPos + slot.x, topPos + slot.y);
         }
+        if (menu.hasMachineSlot()) MachineGuiFrame.slot(graphics, leftPos + CraftingCoreMenu.MACHINE_X, topPos + CraftingCoreMenu.MACHINE_Y);
         drawCube(graphics, 0xff9da4b3);
         drawFusionState(graphics);
         MachineGuiFrame.panel(graphics, leftPos - TOOLBAR_WIDTH, topPos, TOOLBAR_WIDTH, toolbarHeight());

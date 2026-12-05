@@ -57,7 +57,7 @@ public final class AdaptiveCompactFactoryBlock extends HorizontalDirectionalBloc
     @Override protected net.minecraft.world.InteractionResult useWithoutItem(BlockState state, Level level,
             BlockPos pos, Player player, net.minecraft.world.phys.BlockHitResult hit) {
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof AdaptiveCompactFactoryBlockEntity machine)
-            player.openMenu(machine, pos);
+            machine.openMachineMenu(player);
         return net.minecraft.world.InteractionResult.sidedSuccess(level.isClientSide);
     }
     @Override protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState next, boolean moving) {

@@ -60,6 +60,8 @@ public final class ClientModEvents {
             event.registerBlockEntityRenderer(ModBlockEntities.AE_ATOMIC_RECONSTRUCTOR.get(), ReconstructorRenderer::new);
         if (ModBlockEntities.AE_EMPOWERER != null)
             event.registerBlockEntityRenderer(ModBlockEntities.AE_EMPOWERER.get(), EmpowererRenderer::new);
+        if (ModBlockEntities.AE_SIEVE != null)
+            event.registerBlockEntityRenderer(ModBlockEntities.AE_SIEVE.get(), SieveRenderer::new);
         if (ModBlockEntities.AE_BEE_GENE_BANK != null)
             event.registerBlockEntityRenderer(ModBlockEntities.AE_BEE_GENE_BANK.get(), BeeGeneBankRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.INSCRIBER_X8.get(), appeng.client.render.tesr.InscriberTESR::new);
@@ -70,6 +72,7 @@ public final class ClientModEvents {
 
     @SubscribeEvent
     public static void registerScreens(RegisterMenuScreensEvent event) {
+        event.register(ModMenus.AE_IMMERSIVE_TOWER.get(), ImmersiveTowerScreen::new);
         event.register(ModMenus.AE_MULTIBLOCK_DISPLAY.get(), MultiblockDisplayScreen::new);
         event.register(ModMenus.AE_ENERGY_HUB_CONTROLLER.get(), EnergyHubScreen::new);
         event.register(ModMenus.AE_ENERGY_HUB_UPGRADE.get(), EnergyHubScreen::new);
@@ -83,6 +86,8 @@ public final class ClientModEvents {
             event.register(ModMenus.AE_INFUSION_PEDESTA.get(), InfusionPedestaScreen::new);
         if (ModMenus.AE_CRAFTING_CORE != null)
             event.register(ModMenus.AE_CRAFTING_CORE.get(), CraftingCoreScreen::new);
+        if (ModMenus.AE_ADAPTIVE_FUSION != null)
+            event.register(ModMenus.AE_ADAPTIVE_FUSION.get(), CraftingCoreScreen::new);
         event.register(ModMenus.AE_ENCHANTING_TABLE.get(), AEEnchantingTableScreen::new);
         event.register(ModMenus.AE_FISH.get(), AEFishScreen::new);
         event.register(ModMenus.AE_BREWING.get(), AEBrewingScreen::new);
@@ -96,6 +101,10 @@ public final class ClientModEvents {
             event.register(ModMenus.AE_TIME_CRYSTAL_GROWER.get(), TimeCrystalGrowerScreen::new);
         if (ModMenus.AE_ATOMIC_RECONSTRUCTOR != null)
             event.register(ModMenus.AE_ATOMIC_RECONSTRUCTOR.get(), ReconstructorScreen::new);
+        if (ModMenus.AE_HAMMER != null)
+            event.register(ModMenus.AE_HAMMER.get(), SieveScreen::new);
+        if (ModMenus.AE_SIEVE != null)
+            event.register(ModMenus.AE_SIEVE.get(), SieveScreen::new);
         if (ModMenus.AE_BEE_NEST != null)
             event.register(ModMenus.AE_BEE_NEST.get(), BeeNestScreen::new);
         if (ModMenus.AE_BEE_GENE_BANK != null)

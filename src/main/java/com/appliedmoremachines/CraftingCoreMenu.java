@@ -13,10 +13,15 @@ import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import com.appliedmoremachines.fusion.CoreInjectors;
+import com.appliedmoremachines.fusion.CoreInventory;
 import com.appliedmoremachines.fusion.CoreRecipes;
+import com.appliedmoremachines.adaptive.AdaptiveKind;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Supplier;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.inventory.MenuType;
 
 public final class CraftingCoreMenu extends AbstractContainerMenu {
     public static final int IMAGE_WIDTH = 176;
@@ -30,6 +35,8 @@ public final class CraftingCoreMenu extends AbstractContainerMenu {
     public static final int UPGRADE_PANEL_WIDTH = 24;
     public static final int UPGRADE_PANEL_HEIGHT = 80;
     public static final int SETTINGS_COUNT = 6;
+    public static final int MACHINE_X = 151;
+    public static final int MACHINE_Y = 7;
     public static final int TOGGLE_AUTO_EXPORT = 0;
     public static final int MAIN_PAGE = 100;
     public static final int CONFIGURATION_PAGE = 102;
@@ -42,6 +49,8 @@ public final class CraftingCoreMenu extends AbstractContainerMenu {
     private final Container core;
     private final ContainerData outputSettings;
     private final Inventory playerInventory;
+    private final AdaptiveCompactFactoryBlockEntity factory;
+    private final Slot machineSlot;
     private boolean configurationOpen;
     private boolean changingInventory;
 
@@ -50,12 +59,28 @@ public final class CraftingCoreMenu extends AbstractContainerMenu {
     }
 
     public CraftingCoreMenu(int containerId, Inventory inventory, Container core) {
-        super(ModMenus.AE_CRAFTING_CORE.get(), containerId);
+        this(ModMenus.AE_CRAFTING_CORE.get(), containerId, inventory, core, null, null);
+    }
+
+    public CraftingCoreMenu(int containerId, Inventory inventory, AdaptiveCompactFactoryBlockEntity factory) {
+        this(ModMenus.AE_ADAPTIVE_FUSION.get(), containerId, inventory, factory.fusion(), factory, factory);
+    }
+
+    public static CraftingCoreMenu adaptiveClient(int containerId, Inventory inventory) {
+        return new CraftingCoreMenu(ModMenus.AE_ADAPTIVE_FUSION.get(), containerId, inventory,
+                new SimpleContainer(CraftingCoreBlockEntity.INVENTORY_SIZE) {
+                    @Override public int getMaxStackSize(ItemStack stack) { return 512; }
+                }, null, new SimpleContainer(1));
+    }
+
+    private CraftingCoreMenu(MenuType<CraftingCoreMenu> type, int containerId, Inventory inventory, Container core,
+            AdaptiveCompactFactoryBlockEntity factory, Container installation) {
+        super(type, containerId);
         checkContainerSize(core, CraftingCoreBlockEntity.INVENTORY_SIZE);
         this.core = core;
+        this.factory = factory;
         playerInventory = inventory;
-        outputSettings = core instanceof CraftingCoreBlockEntity blockEntity
-                ? blockEntity.getOutputSettings() : new SimpleContainerData(SETTINGS_COUNT);
+        outputSettings = core instanceof CoreInventory actual ? actual.getOutputSettings() : new SimpleContainerData(SETTINGS_COUNT);
         checkContainerDataCount(outputSettings, SETTINGS_COUNT);
         addDataSlots(outputSettings);
         core.startOpen(inventory.player);
@@ -71,6 +96,7 @@ public final class CraftingCoreMenu extends AbstractContainerMenu {
                         @Override public boolean mayPlace(ItemStack stack) {
                             return isActive() && getContainerSlot() < unlockedSlots() && super.mayPlace(stack);
                         }
+                        @Override public int getMaxStackSize(ItemStack stack) { return materialsLimit(stack); }
                     });
                 }
             }
@@ -85,7 +111,7 @@ public final class CraftingCoreMenu extends AbstractContainerMenu {
         addSlot(new PageSlot(core, CraftingCoreBlockEntity.CENTER_SLOT, 80, 80) {
             @Override public boolean mayPlace(ItemStack stack) { return !isResult() && super.mayPlace(stack); }
             @Override public int getMaxStackSize(ItemStack stack) {
-                return stack.getMaxStackSize();
+                return materialsLimit(stack);
             }
         });
         for (int row = 0; row < 3; row++) {
@@ -100,16 +126,44 @@ public final class CraftingCoreMenu extends AbstractContainerMenu {
         for (int upgrade = 0; upgrade < CraftingCoreBlockEntity.UPGRADE_COUNT; upgrade++) {
             addSlot(new PageSlot(core, CraftingCoreBlockEntity.UPGRADE_START + upgrade,
                     UPGRADE_X, UPGRADE_Y + upgrade * SLOT_SPACING) {
-                @Override public boolean mayPlace(ItemStack stack) { return InfusionUpgradeCards.accepts(stack); }
+                @Override public boolean mayPlace(ItemStack stack) { return isActive() && InfusionUpgradeCards.accepts(stack); }
                 @Override public int getMaxStackSize() { return 1; }
             });
         }
-        if (MultiplicationUpgrade.enabled()) addSlot(new MultiplicationSlot(core, 180, 77, () -> !configurationOpen));
+        if (MultiplicationUpgrade.enabled()) addSlot(new MultiplicationSlot(factory == null ? core : factory, 180, 77,
+                () -> !configurationOpen && fusionInstalled()));
+        machineSlot = installation == null ? null : addSlot(new PageSlot(installation,
+                factory == null ? 0 : AdaptiveCompactFactoryBlockEntity.MACHINE, MACHINE_X, MACHINE_Y) {
+            @Override public boolean mayPlace(ItemStack stack) { return isActive() && AdaptiveKind.of(stack).isFusion(); }
+            @Override public boolean mayPickup(Player player) {
+                return isActive() && player != null && (factory == null || factory.canRemoveMachine(player));
+            }
+            @Override public int getMaxStackSize() { return 8; }
+            @Override public Optional<ItemStack> tryRemove(int amount, int maximum, Player player) {
+                if (amount <= 0 || maximum <= 0 || !hasItem() || !mayPickup(player)
+                        || factory != null && !factory.evacuateForMachineRemoval(player)) return Optional.empty();
+                return super.tryRemove(amount, maximum, player);
+            }
+        });
+    }
+
+    public boolean hasMachineSlot() { return machineSlot != null; }
+    private boolean fusionInstalled() { return machineSlot == null || AdaptiveKind.of(machineSlot.getItem()).isFusion(); }
+    private int materialsLimit(ItemStack stack) {
+        return CoreInventory.materialLimit(stack, machineSlot == null ? 1 : Math.clamp(machineSlot.getItem().getCount(), 1, 8));
     }
 
     @Override
     public boolean stillValid(Player player) {
-        return core.stillValid(player);
+        return factory == null ? core.stillValid(player) : factory.stillValid(player);
+    }
+
+    @Override public void broadcastChanges() {
+        super.broadcastChanges();
+        if (factory != null && !fusionInstalled() && getCarried().isEmpty()
+                && playerInventory.player instanceof ServerPlayer player && player.containerMenu == this && stillValid(player)) {
+            factory.openMachineMenu(player);
+        }
     }
 
     public boolean isAutoExportEnabled() {
@@ -162,11 +216,15 @@ public final class CraftingCoreMenu extends AbstractContainerMenu {
             super(inventory, index, x, y);
         }
 
-        @Override public boolean isActive() { return !isConfigurationOpen(); }
+        @Override public boolean isActive() { return !isConfigurationOpen() && (container != core || fusionInstalled()); }
         @Override public boolean mayPlace(ItemStack stack) { return isActive() && container.canPlaceItem(getContainerSlot(), stack); }
         @Override public boolean mayPickup(Player player) { return isActive(); }
         @Override public int getMaxStackSize(ItemStack stack) {
             return Math.min(getMaxStackSize(), stack.getMaxStackSize());
+        }
+        @Override public Optional<ItemStack> tryRemove(int amount, int maximum, Player player) {
+            if (container == core && hasMachineSlot() && hasItem()) maximum = Math.min(maximum, getItem().getMaxStackSize());
+            return super.tryRemove(amount, maximum, player);
         }
     }
 
@@ -183,6 +241,19 @@ public final class CraftingCoreMenu extends AbstractContainerMenu {
         if (!slot.hasItem() || !slot.mayPickup(player)) return ItemStack.EMPTY;
         ItemStack stack = slot.getItem();
         ItemStack original = stack.copy();
+        if (slot == machineSlot) {
+            if (factory != null && (!factory.canFitFusionMachineAfterEvacuation(player)
+                    || !factory.evacuateForMachineRemoval(player))) return ItemStack.EMPTY;
+            if (!moveItemStackTo(stack, PLAYER_START, PLAYER_END, true)) return ItemStack.EMPTY;
+            slot.setByPlayer(stack.isEmpty() ? ItemStack.EMPTY : stack);
+            slot.onTake(player, stack);
+            return original;
+        }
+        if (machineSlot != null && slot.container == playerInventory && AdaptiveKind.of(stack).isFusion()) {
+            if (!moveItemStackTo(stack, machineSlot.index, machineSlot.index + 1, false)) return ItemStack.EMPTY;
+            slot.setByPlayer(stack.isEmpty() ? ItemStack.EMPTY : stack);
+            return original;
+        }
         if (slotIndex < PLAYER_START || slotIndex >= UPGRADE_MENU_START) {
             if (!moveItemStackTo(stack, PLAYER_START, PLAYER_END, true)) return ItemStack.EMPTY;
         } else if (InfusionUpgradeCards.accepts(stack)) {
@@ -196,7 +267,7 @@ public final class CraftingCoreMenu extends AbstractContainerMenu {
             }
             if (!stack.isEmpty()) moveItemStackTo(stack, 0, CraftingCoreBlockEntity.INPUT_COUNT, false);
             if (stack.getCount() != original.getCount()) {
-                if (core instanceof CraftingCoreBlockEntity blockEntity) blockEntity.arrangeAutomaticInputs();
+                if (core instanceof CoreInventory actual) actual.arrangeAutomaticInputs();
                 if (stack.isEmpty()) slot.setByPlayer(ItemStack.EMPTY); else slot.setChanged();
                 slot.onTake(player, stack);
                 return original;
@@ -217,6 +288,16 @@ public final class CraftingCoreMenu extends AbstractContainerMenu {
     @Override
     public void clicked(int index, int button, ClickType type, Player player) {
         if (isConfigurationOpen()) return;
+        if (index >= 0 && index < slots.size()) {
+            var slot = slots.get(index);
+            if (!slot.isActive()) return;
+            if (slot == machineSlot && (type == ClickType.SWAP || type == ClickType.THROW || type == ClickType.CLONE
+                    || type == ClickType.PICKUP && !getCarried().isEmpty()
+                    && !ItemStack.isSameItemSameComponents(slot.getItem(), getCarried()) && slot.hasItem())) return;
+            if (machineSlot != null && slot.container == core && slot.hasItem() && slot.getItem().getCount() > slot.getItem().getMaxStackSize()
+                    && (type == ClickType.SWAP || type == ClickType.CLONE || type == ClickType.PICKUP && !getCarried().isEmpty()
+                    && !ItemStack.isSameItemSameComponents(slot.getItem(), getCarried()))) return;
+        }
         // Vanilla can drop displaced SWAP stacks before a transaction can be rolled back.
         if (index == CraftingCoreBlockEntity.INJECTOR_SLOT) {
             if (type == ClickType.THROW) return;
@@ -225,6 +306,7 @@ public final class CraftingCoreMenu extends AbstractContainerMenu {
         }
         inventoryChange(player, () -> { super.clicked(index, button, type, player); return true; }, false);
     }
+
 
     /** All Shift merges must respect filters too; vanilla skips mayPlace on occupied slots. */
     @Override
@@ -262,8 +344,8 @@ public final class CraftingCoreMenu extends AbstractContainerMenu {
                     if (remaining.isEmpty()) continue;
                     returnToInventory(player.getInventory(), remaining);
                     if (!remaining.isEmpty()) {
-                        if (core instanceof CraftingCoreBlockEntity blockEntity) blockEntity.restoreResultFlag(wasResult);
                         restore(core, machine); restore(player.getInventory(), inventory); setCarried(cursor);
+                        if (core instanceof CoreInventory actual) actual.restoreResultFlag(wasResult);
                         return rejected;
                     }
                     core.setItem(slot, ItemStack.EMPTY);
@@ -306,7 +388,8 @@ public final class CraftingCoreMenu extends AbstractContainerMenu {
 
     @Override
     public boolean canTakeItemForPickAll(ItemStack stack, Slot slot) {
-        return slot.isActive() && !(slot.index == CraftingCoreBlockEntity.INJECTOR_SLOT && isWorking()) && super.canTakeItemForPickAll(stack, slot);
+        return slot != machineSlot && slot.isActive() && !(slot.index == CraftingCoreBlockEntity.INJECTOR_SLOT && isWorking())
+                && super.canTakeItemForPickAll(stack, slot);
     }
 
     @Override

@@ -36,6 +36,14 @@ The native machine can be removed manually while contents remain. Before removal
 
 The front uses Simplified Chinese only for zh_cn and English for every other locale. Long text scrolls. Status priority is offline, blockage, energy shortage, running, residue, installed machine/standby. The lower pattern breathes only with an active network channel.
 
+## Fusion mode
+
+Install up to eight [AE Crafting Cores](ae_crafting_core.md) in the upper-right slot. The standalone core's interface, recipes, duration, and upgrades are reused, and the energy buffer remains 256,000,000 AE.
+
+Each installed core allows one parallel operation. Smaller batches are allowed when materials run short, and each copy pays the full recipe energy cost. The center and side slots multiply native stack limits by the number of cores, but non-stackable items still occupy separate slots. The injector slot still holds at most 16 injectors.
+
+When removing the installed cores, injectors go to the player's inventory first. Any excess injectors and the other materials go to ME. If ME cannot accept them, the machine cannot be removed and any unaccepted items stay in the factory.
+
 ## Counterfeiting and real cores
 
 The upper-right slot also accepts the following cores, switching to the Reaction Chamber layout. Install up to eight cores of the same tier. Different tiers cannot be mixed.

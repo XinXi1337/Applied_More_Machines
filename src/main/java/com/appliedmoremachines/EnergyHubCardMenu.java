@@ -2,7 +2,6 @@ package com.appliedmoremachines;
 
 import appeng.api.networking.security.IActionSource;
 import appeng.api.stacks.AEItemKey;
-import com.appliedmoremachines.factory.FactoryUpgradeOrders;
 import com.appliedmoremachines.factory.FactoryUpgrades;
 import com.appliedmoremachines.power.EnergyHubCardFeedback;
 import com.appliedmoremachines.power.EnergyHubUpgrades;
@@ -32,7 +31,6 @@ public final class EnergyHubCardMenu extends AbstractContainerMenu {
     private final Player viewer;
     private final int[] data = new int[3 + 4 * FAMILIES];
     private final java.util.ArrayDeque<Integer> selectionHistory = new java.util.ArrayDeque<>();
-    private FactoryUpgradeOrders.Attempt attempt;
     private List<Component> feedback = List.of();
     private long successUntil;
 
@@ -106,18 +104,6 @@ public final class EnergyHubCardMenu extends AbstractContainerMenu {
 
     @Override public void broadcastChanges() {
         syncState();
-        if (attempt != null) {
-            if (attempt.submitted()) {
-                send(viewer, List.of(Component.translatable("gui.ae2mm.energy_hub.cards.success")), true);
-                attempt = null;
-            } else if (attempt.done()) {
-                if (attempt.missingAmounts().isEmpty()) status(viewer, "failed");
-                else send(viewer, attempt.missingAmounts().entrySet().stream().limit(128)
-                        .map(e -> (Component)Component.translatable("gui.ae2mm.energy_hub.cards.missing",
-                                e.getKey().getDisplayName(), e.getValue())).toList(), false);
-                attempt = null;
-            }
-        }
         super.broadcastChanges();
     }
 
@@ -169,7 +155,7 @@ public final class EnergyHubCardMenu extends AbstractContainerMenu {
             if (!player.getAbilities().mayBuild) return false;
             install(player, EnergyHubUpgrades.ALL.get(action - INSTALL));
         } else return false;
-        broadcastChanges();
+        if (player.containerMenu == this) broadcastChanges();
         return true;
     }
 
@@ -237,10 +223,9 @@ public final class EnergyHubCardMenu extends AbstractContainerMenu {
         var hub = controller();
         var grid = hub == null ? null : hub.energyOrderGrid();
         if (hub == null || grid == null) { status(player, "inactive"); return; }
-        if (hub.energyOrders().busy()) { status(player, "busy"); return; }
         if (data[1] == 0 || !player.getAbilities().mayBuild) return;
         var storage = grid.getStorageService().getInventory();
-        var source = IActionSource.ofPlayer(player, hub.energyOrders());
+        var source = IActionSource.ofPlayer(player);
         var sources = new FactoryUpgrades.MaterialSources(storage, player.getInventory(), source);
         var required = new LinkedHashMap<AEItemKey, Long>();
         var missing = new ArrayList<AEItemKey>();
@@ -275,11 +260,8 @@ public final class EnergyHubCardMenu extends AbstractContainerMenu {
             return;
         }
         if (required.isEmpty()) { status(player, "enough"); return; }
-        var next = new FactoryUpgradeOrders.Attempt(true);
-        if (hub.energyOrders().start(grid, required, source, next)) {
-            attempt = next;
-            status(player, "planning");
-        } else status(player, "failed");
+        if (!(player instanceof ServerPlayer serverPlayer) || !EnergyHubCrafting.open(display, serverPlayer, required, true))
+            status(player, "failed");
     }
 
     @Override public ItemStack quickMoveStack(Player player, int index) {

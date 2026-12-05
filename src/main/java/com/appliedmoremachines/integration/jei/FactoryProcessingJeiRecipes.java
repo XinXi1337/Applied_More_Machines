@@ -37,45 +37,44 @@ public final class FactoryProcessingJeiRecipes {
         var catalog = MachineProcessingRecipes.forMachine(level, MachineProcessingRecipe.FACTORY);
         for (var holder : catalog.additions()) {
             var recipe = holder.value();
-            if (!MekanismFactoryRecipes.customAvailable(recipe, machines)) continue;
+            if (!MekanismFactoryRecipes.customAvailable(recipe)) continue;
             var display = new FactoryProcessingJeiRecipe(holder.id(), recipe.inputs().stream().map(FactoryProcessingJeiRecipes::customCell).toList(),
                     recipe.outputs().stream().map(FactoryProcessingJeiRecipes::customCell).toList(), recipe.energy());
             if (display.fits()) result.add(display);
         }
         for (var recipe : MekanismFactoryRecipes.reactorRecipes(machines)) {
-            if (!catalog.allows(recipe.id())) continue;
             var display = new FactoryProcessingJeiRecipe(recipe.id(),
                     recipe.inputs().stream().map(x -> cell(List.of(x))).toList(),
-                    recipe.outputs().stream().map(x -> cell(List.of(x))).toList(), catalog.energy(recipe.id(), recipe.energyAE()));
+                    recipe.outputs().stream().map(x -> cell(List.of(x))).toList(), recipe.energyAE());
             if (display.fits()) result.add(display);
         }
         for (var type : MekanismFactoryRecipes.recipeTypes(machines)) {
-            for (var holder : type.getRecipeType().getRecipes(level)) if (catalog.allows(holder.id()))
-                display(holder.id(), holder.value()).stream().filter(entry -> catalog.allows(entry.id()))
-                        .map(entry -> priced(catalog, entry, holder.id())).forEach(result::add);
+            for (var holder : type.getRecipeType().getRecipes(level)) result.addAll(display(holder.id(), holder.value()));
         }
         if (machines.contains(ResourceLocation.parse("mekanism:nutritional_liquifier"))) {
             for (var item : BuiltInRegistries.ITEM) {
                 var recipe = TileEntityNutritionalLiquifier.getRecipe(new ItemStack(item));
                 var itemId = BuiltInRegistries.ITEM.getKey(item);
                 var id = MekanismFactoryRecipes.nutritionalId(itemId);
-                if (recipe != null && catalog.allows(id)) display(id, recipe).stream().map(entry -> priced(catalog, entry, id)).forEach(result::add);
+                if (recipe != null) result.addAll(display(id, recipe));
             }
         }
         var registry = MekanismAPI.CHEMICAL_REGISTRY;
-        if (catalog.allows(MekanismFactoryRecipes.SODIUM_HEATING) && registry.containsKey(MekanismFactoryRecipes.SODIUM)
+        if (catalog.allowsPrimary(MekanismFactoryRecipes.SUPERHEATED_SODIUM) && registry.containsKey(MekanismFactoryRecipes.SODIUM)
                 && registry.containsKey(MekanismFactoryRecipes.SUPERHEATED_SODIUM)) {
             add(result, MekanismFactoryRecipes.SODIUM_HEATING,
                     List.of(cell(List.of(new ChemicalStack(registry.wrapAsHolder(registry.get(MekanismFactoryRecipes.SODIUM)), MekanismFactoryRecipes.SODIUM_AMOUNT)))),
                     List.of(cell(List.of(new ChemicalStack(registry.wrapAsHolder(registry.get(MekanismFactoryRecipes.SUPERHEATED_SODIUM)), MekanismFactoryRecipes.SODIUM_AMOUNT)))));
         }
-        return List.copyOf(result.stream().map(entry -> entry.id().equals(MekanismFactoryRecipes.SODIUM_HEATING)
-                ? priced(catalog, entry, entry.id()) : entry).toList());
+        return result.stream().filter(entry -> entry.outputs().isEmpty() || entry.outputs().getFirst().alternatives().stream()
+                .noneMatch(output -> !catalog.allowsPrimary(productId(output)))).toList();
     }
 
-    private static FactoryProcessingJeiRecipe priced(MachineProcessingRecipes.Catalog catalog, FactoryProcessingJeiRecipe entry, ResourceLocation source) {
-        return new FactoryProcessingJeiRecipe(entry.id(), entry.inputs(), entry.outputs(),
-                catalog.energy(entry.id(), catalog.energy(source, entry.nativeEnergyAE())));
+    private static ResourceLocation productId(Object stack) {
+        if (stack instanceof ItemStack item && !item.isEmpty()) return BuiltInRegistries.ITEM.getKey(item.getItem());
+        if (stack instanceof FluidStack fluid && !fluid.isEmpty()) return BuiltInRegistries.FLUID.getKey(fluid.getFluid());
+        if (stack instanceof ChemicalStack chemical && !chemical.isEmpty()) return MekanismAPI.CHEMICAL_REGISTRY.getKey(chemical.getChemical());
+        return null;
     }
 
     private static Cell customCell(appeng.api.stacks.GenericStack entry) {

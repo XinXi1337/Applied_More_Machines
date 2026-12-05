@@ -1,0 +1,11 @@
+AE Hammer texture notice
+
+The north face was redrawn using AE2 spatial_io_port_front_off.png as a visual reference.
+The east and west faces copy generics/side.png, with generics/back.png,
+generics/top.png and generics/bottom.png on the remaining faces from AE2 19.2.20.
+The pixels are arranged in a 64x64 six-face atlas.
+
+Original AE2 textures: Ridanisaurus Rid and AlgorithmX2 et al.
+Source: https://github.com/AppliedEnergistics/Applied-Energistics-2
+The AE2-derived atlas is provided under CC BY-NC-SA 3.0.
+https://creativecommons.org/licenses/by-nc-sa/3.0/

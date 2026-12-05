@@ -1,0 +1,23 @@
+{
+  "keys": [
+    {
+      "name": "page",
+      "type": "string",
+      "role": "other"
+    },
+    {
+      "name": "items",
+      "type": {
+        "type": "list",
+        "min": 1,
+        "max": 64,
+        "component": "string",
+        "can_write_self": true
+      },
+      "role": "input"
+    }
+  ],
+  "unique": [
+    "page"
+  ]
+}

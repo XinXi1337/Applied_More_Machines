@@ -4,6 +4,8 @@ import com.appliedmoremachines.adaptive.*;
 import com.appliedmoremachines.production.*;
 import com.appliedmoremachines.processing.AltarTransfers;
 import java.util.*;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.*;
 import net.minecraft.world.inventory.*;
 import net.minecraft.world.item.ItemStack;
@@ -13,8 +15,10 @@ import net.neoforged.neoforge.fluids.*;
 public final class AdaptiveCompactFactoryMenu extends AbstractContainerMenu {
     public static final int MAIN_PAGE=100,CONFIG_PAGE=101,DECRYPT=140,TESLA_AUTO_PULL=141;
     public static final int CATALYZER_MODE=142,CATALYZER_OPEN=143,CATALYZER_CLOSE=144,CATALYZER_DIRECT=145,CATALYZER_CHOICE=256;
+    private static final ResourceLocation OH_SO_COMPACT = ResourceLocation.parse("ae2mm:oh_so_compact");
     private static final int LONG_WORDS=4, TESLA_HIGH_VOLTAGE=0, TESLA_EXTREME_HIGH_VOLTAGE=4, TESLA_STORED_FE=8;
     public final AdaptiveCompactFactoryBlockEntity machine;
+    private final Player viewer;
     private final ContainerData data;
     private final ContainerData teslaData=new SimpleContainerData(3*LONG_WORDS);
     private final ContainerData catalyzerData=new SimpleContainerData(2);
@@ -26,6 +30,7 @@ public final class AdaptiveCompactFactoryMenu extends AbstractContainerMenu {
     public final int playerStart,playerEnd,hotbarStart,upgradeStart;
     public AdaptiveCompactFactoryMenu(int id,Inventory inventory,AdaptiveCompactFactoryBlockEntity machine){
         super(ModMenus.AE_ADAPTIVE_COMPACT_FACTORY.get(),id);this.machine=machine;
+        viewer = inventory.player;
         clientSide=inventory.player.level().isClientSide;
         data=clientSide?new SimpleContainerData(machine.getSettings().getCount()):machine.getSettings();
         refreshTeslaTelemetry();
@@ -41,7 +46,7 @@ public final class AdaptiveCompactFactoryMenu extends AbstractContainerMenu {
             }
         });
         // Fixed vanilla coordinates, with only the current machine's slots active.
-        for(var kind:AdaptiveKind.values())if(kind!=AdaptiveKind.NONE&&kind!=AdaptiveKind.TESLA&&kind!=AdaptiveKind.SIMULATION&&!kind.isCatalyzer()&&kind.layout()==kind){
+        for(var kind:AdaptiveKind.values())if(kind!=AdaptiveKind.NONE&&kind!=AdaptiveKind.TESLA&&kind!=AdaptiveKind.SIMULATION&&!kind.isCatalyzer()&&!kind.isSelf()&&kind.layout()==kind){
             for(int i=0;i<kind.inputs;i++)addSlot(new FactorySlot(machine,i,kind.inputX(i),kind.inputY(i),kind));
             if(kind!=AdaptiveKind.TESLA)addSlot(new FactorySlot(machine,AdaptiveCompactFactoryBlockEntity.OUTPUT,kind.outputX+1,49,kind){
                 @Override public boolean mayPlace(ItemStack stack){
@@ -95,7 +100,7 @@ public final class AdaptiveCompactFactoryMenu extends AbstractContainerMenu {
     private class FactorySlot extends Slot{
         private final AdaptiveKind variant;
         FactorySlot(Container container,int index,int x,int y,AdaptiveKind variant){super(container,index,x,y);this.variant=variant;}
-        @Override public boolean isActive(){return !configurationOpen&&!catalyzerSelectorOpen()&&(variant==null||kind().layout()==variant);}
+        @Override public boolean isActive(){return !configurationOpen&&!catalyzerSelectorOpen()&&(variant==null||!kind().isFusion()&&kind().layout()==variant);}
         @Override public boolean mayPickup(Player player){return isActive();}
         @Override public boolean mayPlace(ItemStack stack){return isActive()&&super.mayPlace(stack);}
         @Override public int getMaxStackSize(){return container==machine?131072:64;}
@@ -121,7 +126,7 @@ public final class AdaptiveCompactFactoryMenu extends AbstractContainerMenu {
     public List<ItemStack> researchMaterials(){return machine.research().revealed(researchTicks());}
     public boolean machineLocked(){return data.get(4)!=0;}
     public boolean matrixLocked(){return kind()==AdaptiveKind.OVERLOAD&&data.get(10)!=0;}
-    public boolean supportsOutputConfiguration(){return kind()!=AdaptiveKind.TESLA;}
+    public boolean supportsOutputConfiguration(){return kind()!=AdaptiveKind.TESLA&&!kind().isSelf();}
     public boolean autoExport(){return data.get(0)!=0;}
     public boolean teslaAutoPull(){return data.get(9)!=0;}
     public boolean catalyzerDust() { return (catalyzerData.get(0) & 1) != 0; }
@@ -183,7 +188,13 @@ public final class AdaptiveCompactFactoryMenu extends AbstractContainerMenu {
                 && slot.getContainerSlot() == AdaptiveCompactFactoryBlockEntity.OUTPUT
                 && slot.isActive()).findFirst().orElse(null);
     }
-    @Override public void broadcastChanges(){if(!autoExport()||!supportsOutputConfiguration())configurationOpen=false;refreshTeslaTelemetry();refreshCatalyzerSettings();super.broadcastChanges();}
+    @Override public void broadcastChanges() {
+        if (!autoExport() || !supportsOutputConfiguration()) configurationOpen = false;
+        refreshTeslaTelemetry(); refreshCatalyzerSettings(); super.broadcastChanges();
+        if (!clientSide && kind().isFusion() && getCarried().isEmpty()
+                && viewer instanceof net.minecraft.server.level.ServerPlayer player
+                && player.containerMenu == this && stillValid(player)) machine.openMachineMenu(player);
+    }
     @Override public boolean clickMenuButton(Player player,int id){
         if(player.level().isClientSide||player.isSpectator()||player.containerMenu!=this||!stillValid(player))return false;
         if (selectorOpen) {
@@ -232,7 +243,8 @@ public final class AdaptiveCompactFactoryMenu extends AbstractContainerMenu {
         ItemStack multiplication=MultiplicationMenus.quickMove(this,player,index);if(multiplication!=null)return multiplication;
         if(index<0||index>=slots.size())return ItemStack.EMPTY;
         Slot slot=slots.get(index);if(!slot.isActive()||!slot.hasItem()||!slot.mayPickup(player))return ItemStack.EMPTY;
-        if(index==0&&!machine.evacuateForMachineRemoval(player))return ItemStack.EMPTY;
+        if(index==0&&(kind().isFusion()&&!machine.canFitFusionMachineAfterEvacuation(player)
+                ||!machine.evacuateForMachineRemoval(player)))return ItemStack.EMPTY;
         var stack=slot.getItem();var before=stack.copy();
         if(index<playerStart||index>=playerEnd)AltarTransfers.move(stack,slots.subList(playerStart,playerEnd).reversed());
         else if(AdaptiveCompactFactoryBlockEntity.acceptsMachine(stack))AltarTransfers.move(stack,List.of(slots.getFirst()));
@@ -263,8 +275,9 @@ public final class AdaptiveCompactFactoryMenu extends AbstractContainerMenu {
     @Override public void clicked(int index,int button,ClickType type,Player player){
         if(configurationOpen||catalyzerSelectorOpen()||index>=0&&index<slots.size()&&!slots.get(index).isActive())return;
         // Vanilla SWAP assumes a native-sized stack. Never put an expanded stack in a hotbar/offhand slot.
-        if(type==ClickType.SWAP&&index>=0&&index<slots.size()){
+        if((type==ClickType.SWAP||type==ClickType.CLONE)&&index>=0&&index<slots.size()){
             Slot slot=slots.get(index);var stack=slot.getItem();
+            if(type==ClickType.CLONE&&stack.getCount()>stack.getMaxStackSize())return;
             if(stack.getCount()>stack.getMaxStackSize()){
                 if((button>=0&&button<9||button==Inventory.SLOT_OFFHAND)&&slot.mayPickup(player)&&player.getInventory().getItem(button).isEmpty()){
                     var taken=slot.remove(stack.getMaxStackSize());player.getInventory().setItem(button,taken);slot.onTake(player,taken);
@@ -272,7 +285,17 @@ public final class AdaptiveCompactFactoryMenu extends AbstractContainerMenu {
             }
             if(index==0&&!machine.evacuateForMachineRemoval(player))return;
         }
+        boolean watchAdvancement = player instanceof ServerPlayer && player.containerMenu == this && !player.isSpectator()
+                && !hasFullSelfStack(machine.getItem(AdaptiveCompactFactoryBlockEntity.MACHINE));
         super.clicked(index,button,type,player);
+        if (watchAdvancement && player instanceof ServerPlayer actor
+                && hasFullSelfStack(machine.getItem(AdaptiveCompactFactoryBlockEntity.MACHINE))) {
+            var advancement = actor.server.getAdvancements().get(OH_SO_COMPACT);
+            if (advancement != null) actor.getAdvancements().award(advancement, "fill_factory");
+        }
+    }
+    static boolean hasFullSelfStack(ItemStack stack) {
+        return stack.getCount() == 8 && stack.is(ModBlocks.AE_ADAPTIVE_COMPACT_FACTORY_ITEM.get());
     }
     @Override public boolean canDragTo(Slot slot){return slot.isActive()&&super.canDragTo(slot);}
     @Override public boolean canTakeItemForPickAll(ItemStack stack,Slot slot){return slot.isActive()&&slot.mayPickup(null)&&super.canTakeItemForPickAll(stack,slot);}

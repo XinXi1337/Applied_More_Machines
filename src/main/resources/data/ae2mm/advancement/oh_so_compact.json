@@ -1,0 +1,29 @@
+{
+  "parent": "ae2:main/root",
+  "display": {
+    "icon": {
+      "id": "ae2mm:ae_adaptive_compact_factory"
+    },
+    "title": {
+      "translate": "advancement.ae2mm.oh_so_compact.title"
+    },
+    "description": {
+      "translate": "advancement.ae2mm.oh_so_compact.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "fill_factory": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "fill_factory"
+    ]
+  ],
+  "sends_telemetry_event": false
+}

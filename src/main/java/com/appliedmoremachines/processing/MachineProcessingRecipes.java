@@ -1,5 +1,7 @@
 package com.appliedmoremachines.processing;
 
+import appeng.api.stacks.AEItemKey;
+import appeng.api.stacks.GenericStack;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -7,6 +9,7 @@ import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.stream.Collectors;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.Level;
 
@@ -14,16 +17,19 @@ public final class MachineProcessingRecipes {
     private MachineProcessingRecipes() {}
 
     private record Snapshot(Object loaded, Map<String, Catalog> catalogs) {}
-    private static final Catalog EMPTY = new Catalog(Set.of(), List.of(), Map.of());
+    private static final Catalog EMPTY = new Catalog(Set.of(), List.of(), 0, 0);
     private static final Map<net.minecraft.world.item.crafting.RecipeManager, Snapshot> CACHE = new WeakHashMap<>();
 
-    public record Catalog(Set<ResourceLocation> excluded, List<RecipeHolder<MachineProcessingRecipe>> additions,
-            Map<ResourceLocation, Double> fees) {
-        public boolean allows(ResourceLocation id) { return !excluded.contains(id); }
-        public double energy(ResourceLocation id, double fallback) { return fees.getOrDefault(id, fallback); }
-        public long fe(ResourceLocation id, long fallback) {
-            return fees.containsKey(id) ? MachineProcessingRecipes.fe(energy(id, 0)) : fallback;
-        }
+    public record Catalog(Set<ResourceLocation> disabled, List<RecipeHolder<MachineProcessingRecipe>> additions,
+            int inputLimit, int outputLimit) {
+        public boolean allowsPrimary(ResourceLocation product) { return product == null || !disabled.contains(product); }
+        public boolean allowsPrimary(ItemStack stack) { return stack.isEmpty() || allowsPrimary(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem())); }
+        // Unrelated machines have no KubeJS rules.
+        public Set<ResourceLocation> excluded() { return Set.of(); }
+        public Map<ResourceLocation, Double> fees() { return Map.of(); }
+        public boolean allows(ResourceLocation id) { return true; }
+        public double energy(ResourceLocation id, double fallback) { return fallback; }
+        public long fe(ResourceLocation id, long fallback) { return fallback; }
     }
 
     public static long fe(double energy) {
@@ -46,13 +52,17 @@ public final class MachineProcessingRecipes {
     }
 
     private static Catalog build(List<RecipeHolder<MachineProcessingRecipe>> rules) {
-        var fees = new java.util.HashMap<ResourceLocation, Double>();
-        for (var holder : rules) if (holder.value().energyOnly())
-            fees.put(holder.value().replaces().orElseThrow(), holder.value().energy());
-        var excluded = rules.stream().filter(h -> !h.value().energyOnly()).flatMap(h -> h.value().replaces().stream())
-                .collect(Collectors.toUnmodifiableSet());
-        var additions = rules.stream().filter(h -> !h.value().exclusionOnly() && !excluded.contains(h.id())).map(h ->
-                fees.containsKey(h.id()) ? new RecipeHolder<>(h.id(), h.value().withEnergy(fees.get(h.id()))) : h).toList();
-        return new Catalog(excluded, additions, Map.copyOf(fees));
+        var disabled = rules.stream().flatMap(h -> h.value().disabledProduct().stream()).collect(Collectors.toUnmodifiableSet());
+        var additions = rules.stream().filter(h -> h.value().disabledProduct().isEmpty()
+                && !disabled.contains(h.value().outputs().getFirst().what().getId())).toList();
+        int inputLimit = limit(additions.stream().flatMap(h -> h.value().inputs().stream()));
+        int outputLimit = limit(additions.stream().flatMap(h -> h.value().outputs().stream()));
+        return new Catalog(disabled, additions, inputLimit, outputLimit);
+    }
+
+    private static int limit(java.util.stream.Stream<GenericStack> stacks) {
+        long amount = stacks.filter(s -> s.what() instanceof AEItemKey item && s.amount() > item.toStack().getMaxStackSize())
+                .mapToLong(GenericStack::amount).max().orElse(0);
+        return amount == 0 ? 0 : (int) Math.min(MachineProcessingRecipe.MAX_ITEM_CAPACITY, (amount + 63) / 64 * 64);
     }
 }

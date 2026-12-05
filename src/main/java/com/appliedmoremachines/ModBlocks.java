@@ -8,7 +8,11 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.neoforged.bus.api.IEventBus;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.function.Supplier;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredItem;
@@ -19,6 +23,8 @@ public final class ModBlocks {
             DeferredRegister.createBlocks(AppliedMoreMachines.MOD_ID);
     public static final DeferredRegister.Items ITEMS =
             DeferredRegister.createItems(AppliedMoreMachines.MOD_ID);
+
+    private static final Set<ResourceLocation> MACHINE_IDS = new HashSet<>();
 
     // The registry ID intentionally follows the requested spelling: pedesta.
     public static final DeferredBlock<InfusionPedestaBlock> AE_INFUSION_PEDESTA = registerMachine(
@@ -93,6 +99,18 @@ public final class ModBlocks {
             ReconstructorBlockEntity.ID,
             () -> new ReconstructorBlock(BlockBehaviour.Properties.of().strength(3.5F).sound(SoundType.METAL).noOcclusion()));
     public static final DeferredItem<BlockItem> AE_ATOMIC_RECONSTRUCTOR_ITEM = registerMachineItem(AE_ATOMIC_RECONSTRUCTOR);
+    public static final DeferredBlock<HammerBlock> AE_HAMMER = registerMachine(HammerBlockEntity.ID,
+            () -> new HammerBlock(BlockBehaviour.Properties.of().strength(3.5F).sound(SoundType.METAL).requiresCorrectToolForDrops()));
+    public static final DeferredItem<BlockItem> AE_HAMMER_ITEM = registerMachineItem(AE_HAMMER);
+
+    public static final DeferredBlock<SieveBlock> AE_SIEVE = registerMachine(SieveBlockEntity.ID,
+            () -> new SieveBlock(BlockBehaviour.Properties.of().strength(3.5F).sound(SoundType.METAL).noOcclusion().requiresCorrectToolForDrops()));
+    public static final DeferredItem<BlockItem> AE_SIEVE_ITEM = registerMachineItem(AE_SIEVE);
+
+    public static final DeferredBlock<QuestDetectorBlock> AE_QUESTS_DETECTOR = registerMachine(QuestDetectorBlock.ID,
+            () -> new QuestDetectorBlock(BlockBehaviour.Properties.of().strength(3.5F).sound(SoundType.METAL).requiresCorrectToolForDrops()));
+    public static final DeferredItem<BlockItem> AE_QUESTS_DETECTOR_ITEM = registerMachineItem(AE_QUESTS_DETECTOR);
+
     public static final DeferredBlock<BeeNestBlock> AE_BEE_NEST = registerMachine(BeeNestBlockEntity.ID,
             () -> new BeeNestBlock(BlockBehaviour.Properties.of().strength(3.5F).sound(SoundType.METAL).requiresCorrectToolForDrops()));
     public static final DeferredItem<BlockItem> AE_BEE_NEST_ITEM = registerMachineItem(AE_BEE_NEST);
@@ -190,7 +208,14 @@ public final class ModBlocks {
     private ModBlocks() {}
 
     private static <T extends Block> DeferredBlock<T> registerMachine(String id, Supplier<T> factory) {
-        return MachineAvailability.enabled(id) ? BLOCKS.register(id, factory) : null;
+        if (!MachineAvailability.enabled(id)) return null;
+        var block = BLOCKS.register(id, factory);
+        MACHINE_IDS.add(block.getId());
+        return block;
+    }
+
+    static boolean isMachine(Block block) {
+        return MACHINE_IDS.contains(BuiltInRegistries.BLOCK.getKey(block));
     }
 
     private static DeferredItem<BlockItem> registerMachineItem(DeferredBlock<?> block) {
@@ -231,6 +256,9 @@ public final class ModBlocks {
             event.accept(AE_WORLD_INTERACTION_MACHINE_ITEM.get());
             if (AE_TIME_CRYSTAL_GROWER_ITEM != null) event.accept(AE_TIME_CRYSTAL_GROWER_ITEM.get());
             if (AE_ATOMIC_RECONSTRUCTOR_ITEM != null) event.accept(AE_ATOMIC_RECONSTRUCTOR_ITEM.get());
+            if (AE_HAMMER_ITEM != null) event.accept(AE_HAMMER_ITEM.get());
+            if (AE_SIEVE_ITEM != null) event.accept(AE_SIEVE_ITEM.get());
+            if (AE_QUESTS_DETECTOR_ITEM != null) event.accept(AE_QUESTS_DETECTOR_ITEM.get());
             if (AE_BEE_NEST_ITEM != null) event.accept(AE_BEE_NEST_ITEM.get());
             if (AE_BEE_GENE_BANK_ITEM != null) event.accept(AE_BEE_GENE_BANK_ITEM.get());
             if (AE_EMPOWERER_ITEM != null) event.accept(AE_EMPOWERER_ITEM.get());

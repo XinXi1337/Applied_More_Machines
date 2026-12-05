@@ -30,7 +30,7 @@ public final class WorldInteractionRenderer implements BlockEntityRenderer<World
 
     @Override
     public void render(WorldInteractionBlockEntity be, float partial, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
-        if (be.getLevel() == null || be.effectsDisabled()) return;
+        if (be.getLevel() == null || be.effectsDisabled() || be.displayKind() == Kind.CUSTOM) return;
         var mc = Minecraft.getInstance();
         float time = be.getLevel().getGameTime() % 36000 + partial;
         Kind active = be.animating() ? be.displayKind() : null;

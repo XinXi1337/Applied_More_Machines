@@ -5,6 +5,8 @@ import appeng.api.config.Actionable;
 import appeng.api.stacks.AEItemKey;
 import appeng.core.definitions.AEBlocks;
 import com.appliedmoremachines.factory.FactoryUpgrades;
+import com.appliedmoremachines.structure.StructureUnlocks;
+import com.appliedmoremachines.structure.StructureUnlocks.Structure;
 import com.appliedmoremachines.structure.MysticProjectionFormation;
 import com.appliedmoremachines.structure.MysticProjectionStructure;
 import java.util.ArrayList;
@@ -52,7 +54,7 @@ public final class MysticProjectionOperations {
         if (!(display.getLevel() instanceof ServerLevel level) || !display.formed() || display.formation() == null) return false;
         var formation = display.formation();
         if (!display.getBlockPos().equals(formation.screen(MysticProjectionFormation.BUILD_ANCHOR))) return false;
-        boolean formed = MysticProjectionStructure.definition().matches(level, formation.origin(), formation.rotation());
+        boolean formed = meetsUnlock(level, formation) && MysticProjectionStructure.definition().matches(level, formation.origin(), formation.rotation());
         if (!formed) {
             long now = level.getGameTime();
             CHECKS.computeIfAbsent(level, unused -> new Checks()).results.put(formation, new Check(now, false));
@@ -96,11 +98,17 @@ public final class MysticProjectionOperations {
                 return false;
             }
         }
-        boolean formed = unclaimedByEnergyHub(level, formation)
+        boolean formed = meetsUnlock(level, formation) && unclaimedByEnergyHub(level, formation)
                 && MysticProjectionStructure.definition().matches(level, formation.origin(), formation.rotation());
         checks.results.put(formation, new Check(now, formed));
         if (formed || watched) publish(level, formation, formed, now);
         return formed;
+    }
+
+    private static boolean meetsUnlock(ServerLevel level, MysticProjectionFormation formation) {
+        var pos = formation.screen(MysticProjectionFormation.BUILD_ANCHOR);
+        return level.hasChunkAt(pos) && level.getBlockEntity(pos) instanceof MultiblockDisplayBlockEntity anchor
+                && StructureUnlocks.allowed(level, anchor.formationOwner(), Structure.MYSTIC);
     }
 
     private static boolean unclaimedByEnergyHub(ServerLevel level, MysticProjectionFormation formation) {
@@ -108,7 +116,8 @@ public final class MysticProjectionOperations {
             var pos = formation.screen(i);
             if (level.hasChunkAt(pos) && level.getBlockEntity(pos) instanceof MultiblockDisplayBlockEntity screen
                     && (screen.energyHub() != null || screen.role() == MultiblockDisplayBlockEntity.Role.ENERGY_HUB_CONTROLLER
-                    || screen.role() == MultiblockDisplayBlockEntity.Role.ENERGY_HUB_UPGRADE)) return false;
+                    || screen.role() == MultiblockDisplayBlockEntity.Role.ENERGY_HUB_UPGRADE
+                    || screen.isImmersiveTowerMember())) return false;
         }
         return true;
     }
@@ -127,7 +136,7 @@ public final class MysticProjectionOperations {
 
     static void leftClick(PlayerInteractEvent.LeftClickBlock event) {
         if (event.getAction() != PlayerInteractEvent.LeftClickBlock.Action.START) return;
-        if (assign(event.getEntity(), event.getPos(), event.getItemStack())) {
+        if (assign(event.getEntity(), event.getPos(), event.getItemStack(), false)) {
             event.setUseBlock(TriState.FALSE);
             event.setUseItem(TriState.FALSE);
             event.setCanceled(true);
@@ -136,7 +145,7 @@ public final class MysticProjectionOperations {
 
     static void rightClick(PlayerInteractEvent.RightClickBlock event) {
         if (event.getUseBlock().isFalse() || event.getUseItem().isFalse()) return;
-        if (assign(event.getEntity(), event.getPos(), event.getItemStack()) || clickMaterialScreen(event.getEntity(), event.getPos())) {
+        if (assign(event.getEntity(), event.getPos(), event.getItemStack(), true) || clickMaterialScreen(event.getEntity(), event.getPos())) {
             event.setCancellationResult(InteractionResult.sidedSuccess(event.getLevel().isClientSide));
             event.setCanceled(true);
         }
@@ -165,9 +174,9 @@ public final class MysticProjectionOperations {
         return true;
     }
 
-    private static boolean assign(Player player, BlockPos pos, ItemStack tool) {
+    private static boolean assign(Player player, BlockPos pos, ItemStack tool, boolean allowTower) {
         var level = player.level();
-        if (!(level.getBlockEntity(pos) instanceof MultiblockDisplayBlockEntity display) || !display.canBecomePattern()
+        if (!(level.getBlockEntity(pos) instanceof MultiblockDisplayBlockEntity display) || !(allowTower ? display.canBecomePattern() : display.canBecomeMysticPattern())
                 || !isAssignmentTool(tool) || player.isSpectator() || !player.getAbilities().mayBuild
                 || !player.canInteractWithBlock(pos, 1) || !level.mayInteract(player, pos)
                 || !player.mayUseItemAt(pos, display.getBlockState().getValue(MultiblockDisplayBlock.FACING), tool)) return false;
@@ -181,10 +190,12 @@ public final class MysticProjectionOperations {
 
     static void place(MultiblockDisplayBlockEntity display, Player player) {
         if (!(display.getLevel() instanceof ServerLevel level) || !(display.canOpenSetup() || display.role() == MultiblockDisplayBlockEntity.Role.CONTROLLER && !display.formed())
-                || display.role() == MultiblockDisplayBlockEntity.Role.ENERGY_HUB_CONTROLLER) return;
+                || display.role() == MultiblockDisplayBlockEntity.Role.ENERGY_HUB_CONTROLLER
+                || !display.mayUseStructure(player, Structure.MYSTIC)) return;
         var formation = placement(display);
         placeBlueprint(display, player, MysticProjectionStructure.definition(), formation.origin(), formation.rotation(),
                 "mystic_projection", () -> unclaimedByEnergyHub(level, formation), () -> {
+                    if (display.formationOwner() == null) display.setOwner(player);
                     long now = level.getGameTime();
                     CHECKS.computeIfAbsent(level, key -> new Checks()).results.put(formation, new Check(now, true));
                     publish(level, formation, true, now);
@@ -193,6 +204,12 @@ public final class MysticProjectionOperations {
 
     static void placeBlueprint(MultiblockDisplayBlockEntity display, Player player, MysticProjectionStructure structure,
             BlockPos origin, Rotation rotation, String messages, java.util.function.BooleanSupplier validate,
+            Runnable onPlaced) {
+        placeBlueprint(display, player, structure, origin, rotation, messages, false, validate, onPlaced);
+    }
+
+    static void placeBlueprint(MultiblockDisplayBlockEntity display, Player player, MysticProjectionStructure structure,
+            BlockPos origin, Rotation rotation, String messages, boolean strict, java.util.function.BooleanSupplier validate,
             Runnable onPlaced) {
         if (!(display.getLevel() instanceof ServerLevel level) || !player.getAbilities().mayBuild
                 || !level.mayInteract(player, display.getBlockPos())) return;
@@ -206,7 +223,7 @@ public final class MysticProjectionOperations {
                 continue;
             }
             var actual = level.getBlockState(pos);
-            if (actual.is(cell.state().getBlock())) continue;
+            if (strict ? actual == cell.placementState(rotation) : cell.matches(actual)) continue;
             if (!actual.isAir() || !level.mayInteract(player, pos) || cell.state().getBlock().asItem() == Items.AIR) {
                 conflicts++;
                 continue;
@@ -221,7 +238,7 @@ public final class MysticProjectionOperations {
 
         boolean placed;
         if (player.getAbilities().instabuild || missing.isEmpty()) {
-            placed = placeMissing(level, player, structure, origin, rotation, missing, validate);
+            placed = placeMissing(level, player, structure, origin, rotation, missing, strict, validate);
         } else {
             var grid = display.getMainNode().getGrid();
             var storage = grid == null || !display.getMainNode().isActive() ? null : grid.getStorageService().getInventory();
@@ -238,7 +255,7 @@ public final class MysticProjectionOperations {
                 return;
             }
             placed = FactoryOperations.placeFunded(player, storage, source, funding,
-                    () -> placeMissing(level, player, structure, origin, rotation, missing, validate));
+                    () -> placeMissing(level, player, structure, origin, rotation, missing, strict, validate));
         }
         if (!placed) {
             buildFeedback(player, messages, "failed", ChatFormatting.RED);
@@ -279,7 +296,7 @@ public final class MysticProjectionOperations {
             }
             var drops = FactoryOperations.preciseDrops(level, pos, level.getBlockState(pos), entity, player, tool);
             positions.add(pos); byBlock.put(pos, drops); planned.addAll(drops);
-            if (entity instanceof MultiblockDisplayBlockEntity screen && screen.role() == MultiblockDisplayBlockEntity.Role.PATTERN)
+            if (entity instanceof MultiblockDisplayBlockEntity screen && screen.isPatternAssembly())
                 for (var pattern : screen.getTerminalPatternInventory()) if (!pattern.isEmpty()) planned.add(pattern.copy());
         }
         var grid = controller.getMainNode().isActive() ? controller.getMainNode().getGrid() : null;
@@ -322,7 +339,7 @@ public final class MysticProjectionOperations {
     private record Placement(BlockPos pos, BlockState before, BlockState state) {}
 
     private static boolean placeMissing(ServerLevel level, Player player, MysticProjectionStructure structure,
-            BlockPos origin, Rotation rotation, List<Placement> missing, java.util.function.BooleanSupplier validate) {
+            BlockPos origin, Rotation rotation, List<Placement> missing, boolean strict, java.util.function.BooleanSupplier validate) {
         var placed = new ArrayList<Placement>();
         int flags = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
         boolean committed = false;
@@ -338,7 +355,13 @@ public final class MysticProjectionOperations {
                 if (!actual.is(cell.state().getBlock())) return false;
                 if (actual != cell.state() && !level.setBlock(cell.pos(), cell.state(), flags)) return false;
             }
-            if (!structure.matches(level, origin, rotation) || !validate.getAsBoolean()) return false;
+            if (strict) {
+                for (var cell : structure.cells()) {
+                    var pos = cell.position(origin, rotation);
+                    if (!level.hasChunkAt(pos) || level.getBlockState(pos) != cell.placementState(rotation)) return false;
+                }
+            } else if (!structure.matches(level, origin, rotation)) return false;
+            if (!validate.getAsBoolean()) return false;
             for (var cell : missing) {
                 if (level.getBlockState(cell.pos()) != cell.state()) return false;
                 if (cell.state().is(ModBlocks.AE_MULTIBLOCK_DISPLAY.get())

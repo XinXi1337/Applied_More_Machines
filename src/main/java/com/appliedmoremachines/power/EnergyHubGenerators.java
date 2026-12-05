@@ -60,6 +60,10 @@ public enum EnergyHubGenerators {
         if (this == DYSON_RECEIVER) return EnergyHubDyson.RECEIVERS;
         return assembled() || !stacked ? 1 : LIMIT;
     }
+    public static int installedStackCapacity(ItemStack stack) {
+        return ALL.stream().filter(family -> !family.assembled() && family.match(stack) != null)
+                .findFirst().map(family -> family.limit(true)).orElseGet(stack::getMaxStackSize);
+    }
     public boolean dyson() { return this == DYSON_EJECTOR || this == DYSON_RECEIVER; }
     public int fuelCopies(int installedCount, int limit) {
         return assembled() || dyson() ? 1 : Math.min(limit, installedCount);

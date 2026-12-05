@@ -35,7 +35,7 @@ import com.appliedmoremachines.automation.BulkItemExport;
 
 /** Fusion inventory with equipment-gated inputs and an in-place catalyst/product slot. */
 public final class CraftingCoreBlockEntity extends BaseContainerBlockEntity
-        implements IGridConnectedBlockEntity, IAEPowerStorage, MultiplicationHost, MachineTime.Target {
+        implements IGridConnectedBlockEntity, IAEPowerStorage, MultiplicationHost, MachineTime.Target, CoreInventory {
     private final MachineTime.State machineTime = new MachineTime.State();
     @Override public MachineTime.State machineTime() { return machineTime; }
     private final MultiplicationUpgrade multiplicationUpgrade = new MultiplicationUpgrade(this);
@@ -141,19 +141,6 @@ public final class CraftingCoreBlockEntity extends BaseContainerBlockEntity
     public void restoreResultFlag(boolean value) { result = value; setChanged(); }
 
     public IItemHandler getAutomationInventory() { return automation; }
-    public void arrangeAutomaticInputs() {
-        if (level == null || result || processing.working()) return;
-        var recipes = CoreRecipes.get(level);
-        // Keep an already correct layout, including the player's chosen material positions.
-        for (var recipe : recipes) if (recipe.prepare(level, level.registryAccess(), this) != null) return;
-        for (var recipe : recipes) {
-            var layout = recipe.automaticLayout(level, level.registryAccess(), this);
-            if (layout == null) continue;
-            for (int slot = 0; slot < INPUT_COUNT; slot++) setItem(slot, layout.get(slot).copy());
-            setItem(CENTER_SLOT, layout.get(CENTER_SLOT).copy());
-            return;
-        }
-    }
     public IEnergyStorage getForgeEnergyStorage() { return forgeEnergy; }
     @Override public IManagedGridNode getMainNode() { return mainNode; }
     @Override public void saveChanges() { setChanged(); }

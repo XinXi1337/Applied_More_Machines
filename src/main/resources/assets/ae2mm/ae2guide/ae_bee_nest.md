@@ -22,6 +22,6 @@ For egg-to-egg pollen conversion, put the source egg first, the pollen bee egg s
 
 The machine needs one active ME channel and can store 256,000 AE. It accepts FE, connects to ME, and takes ingredients on any face. Use the left toolbar to enable automatic output and select output faces. Each recipe takes 160 ticks (8 seconds at 20 TPS) and costs 64,000 AE. The four upgrade slots accept Speed Cards (10% less time per card) and Overclock Cards (25% less time per card). The reductions add up, with a minimum of one tick. External acceleration can process more copies in a new batch, limited by ingredients, energy and output space.
 
-Data packs and KubeJS can add, replace, disable or reprice `ae2mm:machine_processing` recipes using `machine: "bee_nest"`. Custom recipe inputs use the top, middle, and bottom slot order. The ordinary bee recipe is `ae2mm:bee_nest/vanilla_bee`. Imported nest recipe IDs use `ae2mm:bee_nest/<source namespace>/<source path>/nest/<nest namespace>/<nest path>/bee/<bee namespace>/<bee path>`. Imported crossbreeding and pollen conversion IDs start with `ae2mm:bee_nest/breeding/` and `ae2mm:bee_nest/pollination/` respectively.
+The ordinary bee recipe is `ae2mm:bee_nest/vanilla_bee`.
 
 <RecipeFor id="ae2mm:ae_bee_nest" />

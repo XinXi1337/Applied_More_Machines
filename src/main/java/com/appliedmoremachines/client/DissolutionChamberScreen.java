@@ -193,7 +193,7 @@ public final class DissolutionChamberScreen extends AbstractContainerScreen<Diss
             if (ModList.get().isLoaded("ae2cs")) {
                 addUpgradeLine(lines, Component.translatable("gui.ae2mm.overload_card"), 4);
             }
-            if (IndustrialForegoingAddons.isLoaded()) {
+            if (IndustrialForegoingAddons.machineAddonsLoaded()) {
                 addUpgradeLine(lines, text("upgrade_speed"), 1);
                 addUpgradeLine(lines, text("upgrade_efficiency"), 1);
                 addUpgradeLine(lines, text("upgrade_processing"), 1);

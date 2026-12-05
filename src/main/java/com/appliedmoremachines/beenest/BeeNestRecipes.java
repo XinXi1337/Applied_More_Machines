@@ -16,6 +16,7 @@ import java.util.WeakHashMap;
 import java.util.function.IntFunction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -82,7 +83,10 @@ public final class BeeNestRecipes {
                     rule.energy() < 0 ? FEE : rule.energy()));
         }
         var defaults = new ArrayList<Entry>();
-        if (BuiltInRegistries.ITEM.containsKey(HONEY_TREAT)) defaults.add(vanillaBee());
+        if (BuiltInRegistries.ITEM.containsKey(HONEY_TREAT)) {
+            defaults.add(vanillaBee());
+            defaults.addAll(eggConversions());
+        }
         if (ModRecipeTypes.BEE_SPAWNING_TYPE.isBound())
             defaults.addAll(nativeEntries(manager.getAllRecipesFor(ModRecipeTypes.BEE_SPAWNING_TYPE.get())));
         if (ModRecipeTypes.BEE_BREEDING_TYPE.isBound())
@@ -100,6 +104,44 @@ public final class BeeNestRecipes {
         return new Entry(ResourceLocation.parse("ae2mm:bee_nest/vanilla_bee"),
                 List.of(Ingredient.of(Items.BEE_NEST), Ingredient.of(BuiltInRegistries.ITEM.get(HONEY_TREAT)),
                         Ingredient.of(Items.ROSE_BUSH)), List.of(1, 1, 1), new ItemStack(Items.BEE_SPAWN_EGG), FEE);
+    }
+
+    private static List<Entry> eggConversions() {
+        var recipes = new ArrayList<Entry>();
+        var egg = Ingredient.of(Items.BEE_SPAWN_EGG);
+        var treat = Ingredient.of(BuiltInRegistries.ITEM.get(HONEY_TREAT));
+        addConfigurableEgg(recipes, "skeletal", egg, Ingredient.of(Items.BONE), treat);
+        addConfigurableEgg(recipes, "zombie", egg, Ingredient.of(Items.ROTTEN_FLESH), treat);
+        addConfigurableEgg(recipes, "sugarbag", egg, Ingredient.of(Items.SUGAR), treat);
+        addConfigurableEgg(recipes, "ribbeet", egg,
+                Ingredient.of(Items.OCHRE_FROGLIGHT, Items.VERDANT_FROGLIGHT, Items.PEARLESCENT_FROGLIGHT), treat);
+        addConfigurableEgg(recipes, "amber", egg, Ingredient.of(Items.HONEY_BLOCK), treat);
+        addCuckooEgg(recipes, "blue_banded", "neon_cuckoo", treat);
+        addCuckooEgg(recipes, "ashy_mining", "nomad", treat);
+        return recipes;
+    }
+
+    private static void addConfigurableEgg(List<Entry> recipes, String species, Ingredient egg, Ingredient material, Ingredient treat) {
+        var output = BeeCreator.getSpawnEgg(ResourceLocation.fromNamespaceAndPath("productivebees", species));
+        if (output.isEmpty() || !BuiltInRegistries.ITEM.getKey(output.getItem())
+                .equals(ResourceLocation.parse("productivebees:spawn_egg_configurable_bee"))) return;
+        addEggConversion(recipes, species, List.of(egg, material, treat), output);
+    }
+
+    private static void addCuckooEgg(List<Entry> recipes, String host, String species, Ingredient treat) {
+        var input = dedicatedEgg(host);
+        var output = dedicatedEgg(species);
+        if (!input.isEmpty() && !output.isEmpty()) addEggConversion(recipes, species,
+                List.of(Ingredient.of(input), treat, Ingredient.of(ItemTags.FLOWERS)), output);
+    }
+
+    private static ItemStack dedicatedEgg(String species) {
+        return new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("productivebees", "spawn_egg_" + species + "_bee")));
+    }
+
+    private static void addEggConversion(List<Entry> recipes, String species, List<Ingredient> inputs, ItemStack output) {
+        recipes.add(new Entry(ResourceLocation.fromNamespaceAndPath("ae2mm", "bee_nest/egg_conversion/" + species),
+                inputs, List.of(1, 1, 1), output, FEE));
     }
 
     public static List<Entry> nativeEntries(List<RecipeHolder<BeeSpawningRecipe>> recipes) {

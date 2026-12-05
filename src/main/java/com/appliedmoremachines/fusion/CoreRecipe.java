@@ -8,6 +8,7 @@ import java.util.List;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.Container;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.Level;
@@ -18,6 +19,11 @@ public record CoreRecipe(ResourceLocation id, Ingredient catalyst, int catalystC
     public CoreRecipe { parts = List.copyOf(parts); }
     public record Part(Ingredient ingredient, int count, boolean consume) {}
     public record Plan(ItemStack result, List<ItemStack> materialsAfter, ItemStack centerAfter) {}
+    public record Batch(List<ItemStack> results, List<ItemStack> materialsAfter, ItemStack centerAfter) {
+        public int copies() { return results.size(); }
+    }
+    private record Step(ItemStack result, List<ItemStack> materialsAfter, ItemStack centerAfter,
+            List<ItemStack> returns) {}
     @FunctionalInterface public interface ResultFactory {
         ItemStack assemble(Level level, HolderLookup.Provider registries, ItemStack center, List<ItemStack> materials, int tier);
     }
@@ -66,6 +72,49 @@ public record CoreRecipe(ResourceLocation id, Ingredient catalyst, int catalystC
     }
 
     public Plan prepare(Level level, HolderLookup.Provider registries, Container inventory) {
+        var step = prepareStep(level, registries, inventory);
+        if (step == null) return null;
+        int unlocked = CoreInjectors.unlocked(inventory.getItem(CraftingCoreBlockEntity.INJECTOR_SLOT));
+        int machines = inventory instanceof CoreInventory core ? core.parallelLimit() : 1;
+        for (var stack : step.returns()) if (!returnRemainder(step.materialsAfter(), stack, unlocked, machines)) return null;
+        return new Plan(step.result(), List.copyOf(step.materialsAfter()), step.centerAfter());
+    }
+
+    public Batch prepareBatch(Level level, HolderLookup.Provider registries, Container inventory, int limit, int machines) {
+        if (limit == 1) {
+            var plan = prepare(level, registries, inventory);
+            return plan == null ? null : new Batch(List.of(plan.result()), plan.materialsAfter(), plan.centerAfter());
+        }
+        var view = workingInventory(inventory);
+        int unlocked = CoreInjectors.unlocked(view.getItem(CraftingCoreBlockEntity.INJECTOR_SLOT));
+        var results = new ArrayList<ItemStack>();
+        var returns = new ArrayList<ItemStack>();
+        Batch batch = null;
+        for (int copy = 0; copy < limit; copy++) {
+            var step = prepareStep(level, registries, view);
+            if (step == null) break;
+            // Containers returned by a fusion are not inputs to another copy of the same batch.
+            var after = new ArrayList<>(step.materialsAfter().stream().map(ItemStack::copy).toList());
+            returns.addAll(step.returns());
+            results.add(step.result());
+            boolean fits = true;
+            for (var stack : returns) if (!returnRemainder(after, stack, unlocked, machines)) { fits = false; break; }
+            if (fits) batch = new Batch(List.copyOf(results), List.copyOf(after), step.centerAfter());
+            for (int slot = 0; slot < CraftingCoreBlockEntity.INPUT_COUNT; slot++) view.setItem(slot, step.materialsAfter().get(slot));
+            view.setItem(CraftingCoreBlockEntity.CENTER_SLOT, step.centerAfter());
+        }
+        return batch;
+    }
+
+    private static SimpleContainer workingInventory(Container inventory) {
+        var view = new SimpleContainer(CraftingCoreBlockEntity.INVENTORY_SIZE) {
+            @Override public int getMaxStackSize(ItemStack stack) { return Integer.MAX_VALUE; }
+        };
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) view.setItem(slot, inventory.getItem(slot).copy());
+        return view;
+    }
+
+    private Step prepareStep(Level level, HolderLookup.Provider registries, Container inventory) {
         ItemStack equipment = inventory.getItem(CraftingCoreBlockEntity.INJECTOR_SLOT);
         int unlocked = CoreInjectors.unlocked(equipment);
         int installedTier = CoreInjectors.tier(equipment);
@@ -100,25 +149,27 @@ public record CoreRecipe(ResourceLocation id, Ingredient catalyst, int catalystC
         }
         ItemStack result = factory.assemble(level, registries, center.copyWithCount(catalystCount), selected, installedTier);
         if (result.isEmpty() || result.getCount() > result.getMaxStackSize()) return null;
+        var returns = new ArrayList<ItemStack>();
         for (int part = 0; part < parts.size(); part++) {
             ItemStack used = selected.get(part);
             if (parts.get(part).consume && used.hasCraftingRemainingItem()) {
                 for (int unit = 0; unit < used.getCount(); unit++) {
-                    if (!returnRemainder(after, used.copyWithCount(1).getCraftingRemainingItem(), unlocked)) return null;
+                    returns.add(used.copyWithCount(1).getCraftingRemainingItem());
                 }
             }
         }
         if (center.hasCraftingRemainingItem()) {
             for (int unit = 0; unit < catalystCount; unit++) {
-                if (!returnRemainder(after, center.copyWithCount(1).getCraftingRemainingItem(), unlocked)) return null;
+                returns.add(center.copyWithCount(1).getCraftingRemainingItem());
             }
         }
         ItemStack centerAfter = center.copyWithCount(center.getCount() - catalystCount);
-        return new Plan(result.copy(), List.copyOf(after), centerAfter);
+        return new Step(result.copy(), after, centerAfter, returns);
     }
 
     /** Resolve an automatic batch, not the first globally known catalyst (which may be another recipe's material). */
     public List<ItemStack> automaticLayout(Level level, HolderLookup.Provider registries, Container inventory) {
+        int machines = inventory instanceof CoreInventory core ? core.parallelLimit() : 1;
         int unlocked = CoreInjectors.unlocked(inventory.getItem(CraftingCoreBlockEntity.INJECTOR_SLOT));
         if (CoreInjectors.tier(inventory.getItem(CraftingCoreBlockEntity.INJECTOR_SLOT)) < tier) return null;
         List<ItemStack> supplied = new ArrayList<>();
@@ -126,40 +177,50 @@ public record CoreRecipe(ResourceLocation id, Ingredient catalyst, int catalystC
         supplied.add(inventory.getItem(CraftingCoreBlockEntity.CENTER_SLOT).copy());
         for (ItemStack candidate : supplied) {
             if (!accepts(catalyst, catalystCount, candidate) || catalystCount > candidate.getMaxStackSize()) continue;
-            List<ItemStack> remaining = supplied.stream().map(ItemStack::copy).toList();
-            int needed = catalystCount;
-            for (ItemStack stack : remaining) {
-                if (needed > 0 && ItemStack.isSameItemSameComponents(candidate, stack)) {
-                    int take = Math.min(needed, stack.getCount()); stack.shrink(take); needed -= take;
-                }
+            int matching = supplied.stream().filter(stack -> ItemStack.isSameItemSameComponents(candidate, stack))
+                    .mapToInt(ItemStack::getCount).sum();
+            int maximum = Math.min(machines, Math.min(matching, CoreInventory.materialLimit(candidate, machines)) / catalystCount);
+            for (int copies = maximum; copies > 0; copies--) {
+                var layout = automaticLayout(level, registries, inventory, candidate, supplied, unlocked, machines, copies * catalystCount);
+                if (layout != null) return layout;
             }
-            if (needed != 0) continue;
-            List<ItemStack> packed = new ArrayList<>();
-            for (int slot = 0; slot < unlocked; slot++) packed.add(ItemStack.EMPTY);
-            boolean fits = true;
-            for (ItemStack stack : remaining) if (!returnRemainder(packed, stack, unlocked)) { fits = false; break; }
-            if (!fits) continue;
-            var view = new net.minecraft.world.SimpleContainer(CraftingCoreBlockEntity.INVENTORY_SIZE);
-            for (int slot = 0; slot < inventory.getContainerSize(); slot++) view.setItem(slot, inventory.getItem(slot).copy());
-            for (int slot = 0; slot < unlocked; slot++) view.setItem(slot, packed.get(slot).copy());
-            view.setItem(CraftingCoreBlockEntity.CENTER_SLOT, candidate.copyWithCount(catalystCount));
-            if (prepare(level, registries, view) == null) continue;
-            List<ItemStack> layout = new ArrayList<>();
-            for (int slot = 0; slot < 18; slot++) layout.add(view.getItem(slot).copy());
-            return List.copyOf(layout);
         }
         return null;
     }
 
-    private static boolean returnRemainder(List<ItemStack> after, ItemStack offered, int unlocked) {
+    private List<ItemStack> automaticLayout(Level level, HolderLookup.Provider registries, Container inventory,
+            ItemStack candidate, List<ItemStack> supplied, int unlocked, int machines, int count) {
+        List<ItemStack> remaining = supplied.stream().map(ItemStack::copy).toList();
+        int needed = count;
+        for (ItemStack stack : remaining) {
+            if (needed > 0 && ItemStack.isSameItemSameComponents(candidate, stack)) {
+                int take = Math.min(needed, stack.getCount()); stack.shrink(take); needed -= take;
+            }
+        }
+        if (needed != 0) return null;
+        List<ItemStack> packed = new ArrayList<>();
+        for (int slot = 0; slot < unlocked; slot++) packed.add(ItemStack.EMPTY);
+        for (ItemStack stack : remaining) if (!returnRemainder(packed, stack, unlocked, machines)) return null;
+        var view = workingInventory(inventory);
+        for (int slot = 0; slot < unlocked; slot++) view.setItem(slot, packed.get(slot).copy());
+        view.setItem(CraftingCoreBlockEntity.CENTER_SLOT, candidate.copyWithCount(count));
+        var step = prepareStep(level, registries, view);
+        if (step == null) return null;
+        for (var stack : step.returns()) if (!returnRemainder(step.materialsAfter(), stack, unlocked, machines)) return null;
+        List<ItemStack> layout = new ArrayList<>();
+        for (int slot = 0; slot <= CraftingCoreBlockEntity.CENTER_SLOT; slot++) layout.add(view.getItem(slot).copy());
+        return List.copyOf(layout);
+    }
+
+    private static boolean returnRemainder(List<ItemStack> after, ItemStack offered, int unlocked, int machines) {
         ItemStack remaining = offered.copy();
         for (int pass = 0; pass < 2; pass++) for (int slot = 0; slot < unlocked && !remaining.isEmpty(); slot++) {
             ItemStack existing = after.get(slot);
             if (pass == 0 && !existing.isEmpty() && ItemStack.isSameItemSameComponents(existing, remaining)) {
-                int move = Math.max(0, Math.min(remaining.getCount(), existing.getMaxStackSize() - existing.getCount()));
+                int move = Math.max(0, Math.min(remaining.getCount(), CoreInventory.materialLimit(existing, machines) - existing.getCount()));
                 existing.grow(move); remaining.shrink(move);
             } else if (pass == 1 && existing.isEmpty()) {
-                int move = Math.min(remaining.getCount(), remaining.getMaxStackSize());
+                int move = Math.min(remaining.getCount(), CoreInventory.materialLimit(remaining, machines));
                 after.set(slot, remaining.copyWithCount(move)); remaining.shrink(move);
             }
         }

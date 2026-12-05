@@ -2,6 +2,8 @@ package com.appliedmoremachines;
 
 import com.appliedmoremachines.power.EnergyHubData;
 import com.appliedmoremachines.structure.EnergyHubFormation;
+import com.appliedmoremachines.structure.StructureUnlocks;
+import com.appliedmoremachines.structure.StructureUnlocks.Structure;
 import com.appliedmoremachines.structure.MultiblockChunks;
 import java.util.Set;
 import java.util.UUID;
@@ -37,7 +39,7 @@ public final class EnergyHubOperations {
     static boolean mayForm(MultiblockDisplayBlockEntity display) {
         if (!(display.getLevel() instanceof ServerLevel level)) return false;
         UUID owner = display.energyOwner();
-        if (owner == null) return false;
+        if (owner == null || !StructureUnlocks.allowed(level, owner, Structure.ENERGY)) return false;
         var data = EnergyHubData.get(level, owner);
         data.migrateLegacy(level, display.getBlockPos());
         return data.vacant() || data.owns(level, display.getBlockPos());
@@ -94,7 +96,7 @@ public final class EnergyHubOperations {
     }
 
     static void place(MultiblockDisplayBlockEntity display, Player player) {
-        if (!(display.getLevel() instanceof ServerLevel level) || display.formed()
+        if (!(display.getLevel() instanceof ServerLevel level) || display.formed() || !display.mayUseStructure(player, Structure.ENERGY)
                 || !(display.canOpenSetup() && maySelect(display, player.getUUID())
                 || display.role() == MultiblockDisplayBlockEntity.Role.ENERGY_HUB_CONTROLLER && display.mayManageEnergy(player) && mayForm(display))) return;
         var owner = player.getUUID();

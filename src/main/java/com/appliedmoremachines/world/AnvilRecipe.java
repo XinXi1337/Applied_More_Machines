@@ -1,5 +1,6 @@
 package com.appliedmoremachines.world;
 
+import com.appliedmoremachines.processing.RecipeMaterials;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.HolderLookup;
@@ -19,8 +20,8 @@ import java.util.function.Supplier;
 public record AnvilRecipe(List<Ingredient> ingredients, List<Ingredient> catalysts, ItemStack result) implements Recipe<RecipeInput> {
     private static final DeferredRegister<RecipeType<?>> TYPES = DeferredRegister.create(Registries.RECIPE_TYPE, "ae2mm");
     private static final DeferredRegister<RecipeSerializer<?>> SERIALIZERS = DeferredRegister.create(Registries.RECIPE_SERIALIZER, "ae2mm");
-    private static final Supplier<RecipeType<AnvilRecipe>> TYPE = TYPES.register("world_anvil", () -> new RecipeType<AnvilRecipe>() {});
-    private static final Supplier<RecipeSerializer<AnvilRecipe>> SERIALIZER = SERIALIZERS.register("world_anvil", Serializer::new);
+    private static final Supplier<RecipeType<AnvilRecipe>> TYPE = TYPES.register("anvil", () -> new RecipeType<AnvilRecipe>() {});
+    private static final Supplier<RecipeSerializer<AnvilRecipe>> SERIALIZER = SERIALIZERS.register("anvil", Serializer::new);
     public static void register(IEventBus bus) { TYPES.register(bus); SERIALIZERS.register(bus); }
     public boolean matches(RecipeInput in, Level level) { return WorldRecipes.matchAnvil(this, in); }
     public ItemStack assemble(RecipeInput in, HolderLookup.Provider lookup) { return result.copy(); }
@@ -31,9 +32,9 @@ public record AnvilRecipe(List<Ingredient> ingredients, List<Ingredient> catalys
     public RecipeSerializer<?> getSerializer() { return SERIALIZER.get(); }
     static final class Serializer implements RecipeSerializer<AnvilRecipe> {
         static final MapCodec<AnvilRecipe> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
-                Ingredient.CODEC_NONEMPTY.listOf(1,9).fieldOf("ingredients").forGetter(AnvilRecipe::ingredients),
-                Ingredient.CODEC_NONEMPTY.listOf(0,9).optionalFieldOf("catalysts", List.of()).forGetter(AnvilRecipe::catalysts),
-                ItemStack.CODEC.fieldOf("result").forGetter(AnvilRecipe::result)).apply(i, AnvilRecipe::new));
+                RecipeMaterials.listOrSingle(Ingredient.CODEC_NONEMPTY, 9).fieldOf("input").forGetter(AnvilRecipe::ingredients),
+                Ingredient.CODEC_NONEMPTY.listOf(0, 9).optionalFieldOf("keep", List.of()).forGetter(AnvilRecipe::catalysts),
+                ItemStack.CODEC.fieldOf("output").forGetter(AnvilRecipe::result)).apply(i, AnvilRecipe::new));
         public MapCodec<AnvilRecipe> codec() { return CODEC; }
         public StreamCodec<RegistryFriendlyByteBuf, AnvilRecipe> streamCodec() { return ByteBufCodecs.fromCodecWithRegistries(CODEC.codec()); }
     }

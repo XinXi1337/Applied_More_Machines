@@ -34,6 +34,12 @@ public final class FactoryChemicalKeys {
         return available() && key.getPrimaryKey() instanceof Chemical;
     }
 
+    public static AEKey key(net.minecraft.resources.ResourceLocation id) {
+        if (!available()) return null;
+        var registry = mekanism.api.MekanismAPI.CHEMICAL_REGISTRY;
+        return registry.getOptional(id).map(chemical -> key(new ChemicalStack(registry.wrapAsHolder(chemical), 1))).orElse(null);
+    }
+
     public static AEKey key(ChemicalStack stack) {
         if (stack.isEmpty() || !available()) return null;
         try {

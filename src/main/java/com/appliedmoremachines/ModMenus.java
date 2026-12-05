@@ -18,6 +18,9 @@ public final class ModMenus {
     public static final DeferredHolder<MenuType<?>, MenuType<CraftingCoreMenu>> AE_CRAFTING_CORE =
             ModBlocks.AE_CRAFTING_CORE == null ? null : MENUS.register("ae_crafting_core", () ->
                     new MenuType<>(CraftingCoreMenu::new, FeatureFlags.DEFAULT_FLAGS));
+    public static final DeferredHolder<MenuType<?>, MenuType<CraftingCoreMenu>> AE_ADAPTIVE_FUSION =
+            AE_CRAFTING_CORE == null ? null : MENUS.register("ae_adaptive_fusion", () ->
+                    new MenuType<>(CraftingCoreMenu::adaptiveClient, FeatureFlags.DEFAULT_FLAGS));
 
     public static final DeferredHolder<MenuType<?>, MenuType<AEEnchantingTableMenu>> AE_ENCHANTING_TABLE =
             MENUS.register("ae_enchanting_table", () ->
@@ -61,6 +64,12 @@ public final class ModMenus {
     public static final DeferredHolder<MenuType<?>, MenuType<ReconstructorMenu>> AE_ATOMIC_RECONSTRUCTOR =
             ModBlocks.AE_ATOMIC_RECONSTRUCTOR == null ? null : MENUS.register(ReconstructorBlockEntity.ID,
                     () -> new MenuType<>(ReconstructorMenu::new, FeatureFlags.DEFAULT_FLAGS));
+    public static final DeferredHolder<MenuType<?>, MenuType<SieveMenu>> AE_HAMMER =
+            ModBlocks.AE_HAMMER == null ? null : MENUS.register(HammerBlockEntity.ID,
+                    () -> new MenuType<>(SieveMenu::hammerMenu, FeatureFlags.DEFAULT_FLAGS));
+    public static final DeferredHolder<MenuType<?>, MenuType<SieveMenu>> AE_SIEVE =
+            ModBlocks.AE_SIEVE == null ? null : MENUS.register(SieveBlockEntity.ID,
+                    () -> new MenuType<>(SieveMenu::new, FeatureFlags.DEFAULT_FLAGS));
     public static final DeferredHolder<MenuType<?>, MenuType<BeeNestMenu>> AE_BEE_NEST =
             ModBlocks.AE_BEE_NEST == null ? null : MENUS.register(BeeNestBlockEntity.ID,
                     () -> new MenuType<>(BeeNestMenu::new, FeatureFlags.DEFAULT_FLAGS));
@@ -97,6 +106,9 @@ public final class ModMenus {
 
     public static final DeferredHolder<MenuType<?>, MenuType<MultiblockDisplayMenu>> AE_MULTIBLOCK_DISPLAY =
             MENUS.register(MultiblockDisplayBlock.ID, () -> new MenuType<>(MultiblockDisplayMenu::new, FeatureFlags.DEFAULT_FLAGS));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<ImmersiveTowerMenu>> AE_IMMERSIVE_TOWER =
+            MENUS.register("ae_immersive_tower_controller", () -> new MenuType<>(ImmersiveTowerMenu::new, FeatureFlags.DEFAULT_FLAGS));
 
     public static final DeferredHolder<MenuType<?>, MenuType<FactoryPatternMenu>> AE_MYSTIC_PROJECTION_PATTERN =
             MENUS.register("ae_mystic_projection_pattern", () -> new MenuType<>((id, inventory) ->

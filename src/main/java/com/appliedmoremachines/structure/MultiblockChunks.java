@@ -1,6 +1,7 @@
 package com.appliedmoremachines.structure;
 
 import com.appliedmoremachines.AppliedMoreMachines;
+import com.appliedmoremachines.ImmersiveTowerOperations;
 import com.appliedmoremachines.EnergyHubOperations;
 import com.appliedmoremachines.FactoryControllerBlockEntity;
 import com.appliedmoremachines.MultiblockDisplayBlockEntity;
@@ -73,6 +74,14 @@ public final class MultiblockChunks {
         retain(level, formation.anchor(), formation, MultiblockChunks::energyHubFootprint);
     }
 
+    public static void immersiveTower(ServerLevel level, ImmersiveTowerFormation formation) {
+        retain(level, formation.anchor(), formation, MultiblockChunks::immersiveTowerFootprint);
+    }
+
+    public static void removeImmersiveTower(ServerLevel level, BlockPos anchor) {
+        release(level, anchor);
+    }
+
     public static void removeEnergyHub(ServerLevel level, BlockPos anchor) {
         release(level, anchor);
     }
@@ -112,6 +121,11 @@ public final class MultiblockChunks {
 
     static Set<ChunkPos> energyHubFootprint(EnergyHubFormation formation) {
         return footprint(EnergyHubFormation.definition().cells().stream().map(MysticProjectionStructure.Cell::offset),
+                formation::position);
+    }
+
+    static Set<ChunkPos> immersiveTowerFootprint(ImmersiveTowerFormation formation) {
+        return footprint(ImmersiveTowerFormation.definition().cells().stream().map(MysticProjectionStructure.Cell::offset),
                 formation::position);
     }
 
@@ -178,6 +192,9 @@ public final class MultiblockChunks {
             else if (controller instanceof MultiblockDisplayBlockEntity display
                     && display.role() == MultiblockDisplayBlockEntity.Role.ENERGY_HUB_CONTROLLER)
                 EnergyHubOperations.refresh(level, display);
+            else if (controller instanceof MultiblockDisplayBlockEntity display
+                    && display.role() == MultiblockDisplayBlockEntity.Role.IMMERSIVE_TOWER_CONTROLLER)
+                ImmersiveTowerOperations.refresh(level, display);
             if (coverage.restoring.contains(owner)) release(level, owner);
         }
     }

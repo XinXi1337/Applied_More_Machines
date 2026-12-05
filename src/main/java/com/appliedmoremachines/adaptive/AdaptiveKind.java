@@ -18,7 +18,9 @@ public enum AdaptiveKind {
     REAL("ae2mm:ae_real", "reaction_chamber", 9, 1000000, 16000, 94, 126),
     TESLA("ae2lt:tesla_coil", "tesla_coil", 1, 0, 0, 0, 0),
     SIMULATION("ae2lt:lightning_simulation_room", "lightning_simulation_room", 3, 0, 0, 76, 115),
-    CATALYZER("ae2lt:crystal_catalyzer", "crystal_catalyzer", 1, 0, CrystalCatalyzerRecipes.FLUID_CAPACITY, 84, 111);
+    CATALYZER("ae2lt:crystal_catalyzer", "crystal_catalyzer", 1, 0, CrystalCatalyzerRecipes.FLUID_CAPACITY, 84, 111),
+    FUSION("ae2mm:ae_crafting_core", "ae_adaptive_compact_factory_gui", 0, com.appliedmoremachines.fusion.CoreEnergyStorage.CAPACITY, 0, 0, 0),
+    SELF("ae2mm:ae_adaptive_compact_factory", "ae_adaptive_compact_factory_gui", 0, 0, 0, 0, 0);
     public final String id, texture;
     public final int inputs, fluidCapacity, progressX, outputX;
     private final double energy;
@@ -32,6 +34,8 @@ public enum AdaptiveKind {
     public boolean isFake() { return fakeTier() != null; }
     public boolean isTesla() { return this == TESLA; }
     public boolean isCatalyzer() { return this == CATALYZER; }
+    public boolean isFusion() { return this == FUSION; }
+    public boolean isSelf() { return this == SELF; }
     public AdaptiveKind layout() { return isFake() ? REACTION : this; }
     private static final java.util.Map<ResourceLocation, AdaptiveKind> BY_ID = java.util.Arrays.stream(values())
             .filter(kind -> kind != NONE).collect(java.util.stream.Collectors.toUnmodifiableMap(kind -> ResourceLocation.parse(kind.id), kind -> kind));

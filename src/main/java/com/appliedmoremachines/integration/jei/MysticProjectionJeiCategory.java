@@ -1,6 +1,7 @@
 package com.appliedmoremachines.integration.jei;
 
 import com.appliedmoremachines.AppliedMoreMachines;
+import com.appliedmoremachines.client.ImmersiveTowerThumbnail;
 import com.appliedmoremachines.structure.MysticProjectionStructure;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
@@ -30,25 +31,31 @@ final class MysticProjectionJeiCategory implements IRecipeCategory<MysticProject
     private static final int PREVIEW_HEIGHT = 99;
 
     private final boolean energyHub;
+    private final boolean tower;
     private final IDrawable icon;
 
     MysticProjectionJeiCategory() { this(false, MysticPlatformIcon.INSTANCE); }
 
     MysticProjectionJeiCategory(boolean energyHub, IDrawable icon) {
+        this(energyHub, false, icon);
+    }
+
+    MysticProjectionJeiCategory(boolean energyHub, boolean tower, IDrawable icon) {
         this.energyHub = energyHub;
+        this.tower = tower;
         this.icon = icon;
     }
 
     @Override public RecipeType<MysticProjectionJeiRecipe> getRecipeType() {
-        return energyHub ? EnergyHubJeiPlugin.TYPE : MysticProjectionJeiPlugin.TYPE;
+        return tower ? ImmersiveTowerJei.STRUCTURE : energyHub ? EnergyHubJeiPlugin.TYPE : MysticProjectionJeiPlugin.TYPE;
     }
-    @Override public Component getTitle() { return Component.translatable(energyHub
+    @Override public Component getTitle() { return Component.translatable(tower ? "gui.ae2mm.immersive_tower.title" : energyHub
             ? "gui.ae2mm.energy_hub.title" : "gui.ae2mm.mystic_projection_jei.title"); }
     @Override public IDrawable getIcon() { return icon; }
     @Override public int getWidth() { return WIDTH; }
     @Override public int getHeight() { return HEIGHT; }
     @Override public ResourceLocation getRegistryName(MysticProjectionJeiRecipe recipe) {
-        return energyHub ? EnergyHubJeiPlugin.ID : MysticProjectionJeiPlugin.STRUCTURE_ID;
+        return tower ? ImmersiveTowerJei.STRUCTURE_ID : energyHub ? EnergyHubJeiPlugin.ID : MysticProjectionJeiPlugin.STRUCTURE_ID;
     }
 
     @Override
@@ -59,7 +66,7 @@ final class MysticProjectionJeiCategory implements IRecipeCategory<MysticProject
                     .addItemStack(recipe.materials().get(i).copy());
         }
         var book = new ItemStack(Items.WRITABLE_BOOK);
-        book.set(DataComponents.CUSTOM_NAME, Component.literal(energyHub ? "AE能源中枢" : "AE神秘投影平台"));
+        book.set(DataComponents.CUSTOM_NAME, Component.literal(tower ? "AE沉浸塔" : energyHub ? "AE能源中枢" : "AE神秘投影平台"));
         builder.addSlot(RecipeIngredientRole.OUTPUT, 7, 107).setSlotName("structure_pattern_output").addItemStack(book);
     }
 
@@ -70,6 +77,7 @@ final class MysticProjectionJeiCategory implements IRecipeCategory<MysticProject
         var scroll = new ReactorMaterialScroll(materialSlots.size());
         extras.addSlottedWidget(new ReactorMaterialGridWidget(materialSlots, scroll), materialSlots);
         extras.addGuiEventListener(new ReactorMaterialScrollHandler(scroll));
+        if (tower) return;
         var rotation = new ReactorPreviewRotation();
         var structure = recipe.structure();
         extras.addWidget(new StructurePreviewWidget<>(structure.cells(), structure.size(),
@@ -82,5 +90,6 @@ final class MysticProjectionJeiCategory implements IRecipeCategory<MysticProject
             double mouseX, double mouseY) {
         graphics.blit(BACKGROUND, 0, 0, 0, 0, WIDTH, HEIGHT, WIDTH, 133);
         graphics.blit(MATERIALS, 116, 10, 0, 0, 65, 112, 65, 112);
+        if (tower) ImmersiveTowerThumbnail.draw(graphics, PREVIEW_X, PREVIEW_Y, PREVIEW_WIDTH, PREVIEW_HEIGHT);
     }
 }

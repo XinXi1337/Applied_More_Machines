@@ -23,6 +23,11 @@ import com.appliedmoremachines.occultism.MysticProcessor;
 import com.appliedmoremachines.factory.FactoryUpgradeOrders;
 import com.appliedmoremachines.occultism.PentacleRequirements;
 import com.appliedmoremachines.structure.MysticProjectionFormation;
+import com.appliedmoremachines.tower.TowerProcessor;
+import com.appliedmoremachines.tower.TowerOrders;
+import com.appliedmoremachines.structure.StructureUnlocks;
+import com.appliedmoremachines.structure.StructureUnlocks.Structure;
+import com.appliedmoremachines.structure.ImmersiveTowerFormation;
 import com.appliedmoremachines.structure.EnergyHubFormation;
 import com.appliedmoremachines.structure.MysticProjectionStructure;
 import com.appliedmoremachines.structure.MysticRitualAnimation;
@@ -63,8 +68,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 public final class MultiblockDisplayBlockEntity extends BlockEntity
-        implements IGridConnectedBlockEntity, MenuProvider, Nameable, PatternContainer, MachineTime.Target {
-    public enum Role { NONE, CONTROLLER, PATTERN, PROJECTION_SLOT, ENERGY_HUB_CONTROLLER, ENERGY_HUB_UPGRADE }
+        implements IGridConnectedBlockEntity, MenuProvider, Nameable, PatternContainer, MachineTime.Target, appeng.api.storage.ISubMenuHost {
+    public enum Role { NONE, CONTROLLER, PATTERN, PROJECTION_SLOT, ENERGY_HUB_CONTROLLER, ENERGY_HUB_UPGRADE,
+        IMMERSIVE_TOWER_CONTROLLER, IMMERSIVE_TOWER_PATTERN }
     public static final boolean RITUAL_TECH_TEST = false;
 
     private static final int SLOTS = FactoryPatternMenu.PATTERN_SLOT_COUNT;
@@ -75,18 +81,25 @@ public final class MultiblockDisplayBlockEntity extends BlockEntity
             () -> getMainNode().getNode(), this::canOrderMaterials, true, this::insertOrderedMaterials);
     private java.util.UUID materialOrderPlayer;
     private final EnergyHubStorage energyStorage = new EnergyHubStorage(this::activeEnergyData);
+    private final ICraftingProvider displayCrafting = TowerProcessor.provider(this);
+    private SimpleContainer immersiveTowerCards;
     private IManagedGridNode mainNode = newNode();
     private Role role = Role.NONE;
     private MysticProjectionFormation formation;
     private EnergyHubFormation energyHub;
+    private ImmersiveTowerFormation immersiveTower;
+    private net.minecraft.world.level.block.Rotation towerViewRotation;
     private long energyAnimationStart;
     private java.util.UUID placedBy;
     private java.util.UUID hubOwner;
     private java.util.UUID energySelectionPlayer;
     private boolean formed;
+    private boolean towerAssignable;
     private boolean assignable;
     private boolean selected;
     private boolean energyHubSelected;
+    private boolean immersiveTowerSelected;
+    private java.util.UUID projectionPlayer;
     private boolean projection;
     private boolean effectsDisabled;
     private Direction displayWallFront;
@@ -94,6 +107,7 @@ public final class MultiblockDisplayBlockEntity extends BlockEntity
     private BlockPos ritualLight;
     private SimpleContainer projectionItems;
     private SimpleContainer energyUpgradeItems;
+    private final java.util.Set<Player> energyOrderFromCards = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
     private int energyAssemblies;
     private long lastEnergyPush = Long.MIN_VALUE;
     private boolean energyMountRefresh;
@@ -131,15 +145,15 @@ public final class MultiblockDisplayBlockEntity extends BlockEntity
             return removed;
         }
         @Override public boolean canPlaceItem(int slot, ItemStack stack) {
-            return role == Role.PATTERN && slot >= 0 && slot < SLOTS && FactoryPatternBlockEntity.acceptsPattern(stack);
+            return isPatternScreen() && slot >= 0 && slot < SLOTS && FactoryPatternBlockEntity.acceptsPattern(stack);
         }
         @Override public void setItem(int slot, ItemStack stack) {
-            if (role != Role.PATTERN || slot < 0 || slot >= SLOTS || !stack.isEmpty() && !canPlaceItem(slot, stack)) return;
+            if (!isPatternScreen() || slot < 0 || slot >= SLOTS || !stack.isEmpty() && !canPlaceItem(slot, stack)) return;
             patterns.set(slot, stack.copyWithCount(1));
             patternsChanged();
         }
         @Override public void setChanged() { patternsChanged(); }
-        @Override public boolean stillValid(Player player) { return role == Role.PATTERN && canAccess(player); }
+        @Override public boolean stillValid(Player player) { return isPatternScreen() && canAccess(player); }
         @Override public void clearContent() {
             patterns.clear();
             patternsChanged();
@@ -149,7 +163,7 @@ public final class MultiblockDisplayBlockEntity extends BlockEntity
         @Override public int size() { return SLOTS; }
         @Override public int getSlotLimit(int slot) { return 1; }
         @Override public ItemStack getStackInSlot(int slot) { return patternInventory.getItem(slot); }
-        @Override public boolean isItemValid(int slot, ItemStack stack) { return patternInventory.canPlaceItem(slot, stack); }
+        @Override public boolean isItemValid(int slot, ItemStack stack) { return isVisibleInTerminal() && patternInventory.canPlaceItem(slot, stack); }
         @Override public void setItemDirect(int slot, ItemStack stack) { patternInventory.setItem(slot, stack); }
         @Override public void sendChangeNotification(int slot) { patternsChanged(); }
     };
@@ -163,7 +177,7 @@ public final class MultiblockDisplayBlockEntity extends BlockEntity
                 .setInWorldNode(true).setExposedOnSides(EnumSet.allOf(Direction.class))
                 .setFlags(GridFlags.REQUIRE_CHANNEL).setTagName("MainNode").setIdlePowerUsage(0)
                 .setVisualRepresentation(ModBlocks.AE_MULTIBLOCK_DISPLAY_ITEM.get())
-                .addService(ICraftingProvider.class, mystic)
+                .addService(ICraftingProvider.class, displayCrafting)
                 .addService(ICraftingRequester.class, materialOrders)
                 .addService(IStorageProvider.class, mounts -> {
                     if (EnergyHubStorage.available() && activeEnergyData() != null) mounts.mount(energyStorage, Integer.MIN_VALUE);
@@ -177,11 +191,11 @@ public final class MultiblockDisplayBlockEntity extends BlockEntity
         if (role == Role.ENERGY_HUB_CONTROLLER) energyMountRefresh = true;
     }
     @Override public MachineTime.State machineTime() { return machineTime; }
-    @Override public boolean acceptsMachineTime() { return false; }
+    @Override public boolean acceptsMachineTime() { return role == Role.IMMERSIVE_TOWER_CONTROLLER; }
     @Override public IGrid getGrid() { return mainNode.getGrid(); }
-    @Override public boolean isVisibleInTerminal() { return role == Role.PATTERN && formed && mainNode.isActive(); }
+    @Override public boolean isVisibleInTerminal() { return isPatternScreen() && formed && mainNode.isActive(); }
     @Override public InternalInventory getTerminalPatternInventory() {
-        return role == Role.PATTERN ? terminalPatterns : InternalInventory.empty();
+        return isPatternScreen() ? terminalPatterns : InternalInventory.empty();
     }
     @Override public long getTerminalSortOrder() { return worldPosition.asLong(); }
     @Override public PatternContainerGroup getTerminalGroup() {
@@ -193,14 +207,90 @@ public final class MultiblockDisplayBlockEntity extends BlockEntity
     public int usedPatterns() { return usedPatterns; }
     public boolean canOpenSetup() { return !formed && role == Role.NONE; }
     public boolean hasMenu() { return role != Role.NONE || canOpenSetup(); }
+    private boolean isPatternScreen() { return role == Role.PATTERN || role == Role.IMMERSIVE_TOWER_PATTERN; }
+    boolean isImmersiveTowerMember() {
+        return immersiveTower != null || role == Role.IMMERSIVE_TOWER_CONTROLLER || role == Role.IMMERSIVE_TOWER_PATTERN;
+    }
+    public boolean canBecomeMysticPattern() { return canBecomePattern() && !towerAssignable; }
+    public boolean isPatternAssembly() { return isPatternScreen(); }
     public boolean effectsDisabled() { return effectsDisabled; }
     public Direction displayWallFront() { return displayWallFront; }
     public long ritualAnimationStart() { return ritualAnimationStart; }
     public boolean canBecomePattern() { return role == Role.NONE && formed && assignable; }
     public boolean projectionEnabled() {
-        return projection && (role == Role.CONTROLLER || role == Role.ENERGY_HUB_CONTROLLER
-                || canOpenSetup() && (!energyHubSelected || !(level instanceof ServerLevel) || EnergyHubOperations.maySelect(this, energySelectionPlayer)));
+        if (!projection) return false;
+        Structure structure = role == Role.IMMERSIVE_TOWER_CONTROLLER || immersiveTowerSelected ? Structure.TOWER
+                : role == Role.ENERGY_HUB_CONTROLLER || energyHubSelected ? Structure.ENERGY : Structure.MYSTIC;
+        if (level instanceof ServerLevel server && !StructureUnlocks.allowed(server, projectionPlayer, structure)) return false;
+        return role == Role.CONTROLLER || role == Role.ENERGY_HUB_CONTROLLER || role == Role.IMMERSIVE_TOWER_CONTROLLER
+                || canOpenSetup() && (energyHubSelected ? !(level instanceof ServerLevel) || EnergyHubOperations.maySelect(this, energySelectionPlayer)
+                        : immersiveTowerSelected || com.appliedmoremachines.occultism.OccultismRecipes.loaded());
     }
+
+    java.util.UUID formationOwner() { return energyOwner(); }
+    boolean mayUseStructure(Player player, Structure structure) {
+        return level instanceof ServerLevel server && StructureUnlocks.allowed(server, player.getUUID(), structure)
+                && (formationOwner() == null || StructureUnlocks.allowed(server, formationOwner(), structure));
+    }
+
+    public IGrid immersiveTowerGrid() {
+        if (!mainNode.isActive() || !mainNode.isOnline()) return null;
+        var grid=mainNode.getGrid();
+        if (grid!=null) for (var node:grid.getNodes()) {
+            if (!(node.getOwner() instanceof MultiblockDisplayBlockEntity screen)
+                    || immersiveTower==null && screen!=this || immersiveTower!=null && !immersiveTower.equals(screen.immersiveTower)) return grid;
+        }
+        return null;
+    }
+
+    public TowerProcessor towerProcessor() {
+        return role == Role.IMMERSIVE_TOWER_CONTROLLER && level instanceof ServerLevel server
+                ? TowerOrders.get(server.getServer()).at(server, worldPosition) : null;
+    }
+
+    public boolean confirmImmersiveTowerWork() { return ImmersiveTowerOperations.confirmWork(this); }
+    public List<MultiblockDisplayBlockEntity> immersiveTowerAssemblies() {
+        if (!formed || immersiveTower == null || role != Role.IMMERSIVE_TOWER_CONTROLLER) return List.of();
+        var assemblies = new java.util.ArrayList<MultiblockDisplayBlockEntity>();
+        for (int i = 0; i < ImmersiveTowerFormation.SCREENS.size(); i++) {
+            var pos = immersiveTower.screen(i);
+            if (level.hasChunkAt(pos) && level.getBlockEntity(pos) instanceof MultiblockDisplayBlockEntity screen
+                    && screen.role == Role.IMMERSIVE_TOWER_PATTERN && immersiveTower.equals(screen.immersiveTower)) {
+                assemblies.add(screen);
+            }
+        }
+        return assemblies;
+    }
+
+    private void invalidateTowerPatterns() {
+        if (immersiveTower != null && level instanceof ServerLevel server && level.hasChunkAt(immersiveTower.anchor())
+                && level.getBlockEntity(immersiveTower.anchor()) instanceof MultiblockDisplayBlockEntity controller) {
+            var processor = controller.towerProcessor();
+            if (processor != null) processor.invalidate();
+        }
+    }
+
+    SimpleContainer towerCards() {
+        if (immersiveTowerCards != null) return immersiveTowerCards;
+        immersiveTowerCards = new SimpleContainer(ImmersiveTowerMenu.UPGRADES) {
+            @Override public int getMaxStackSize() { return 1; }
+            @Override public boolean canPlaceItem(int slot, ItemStack stack) { return ImmersiveTowerMenu.speedType(stack) > 0; }
+            @Override public void setItem(int slot, ItemStack stack) {
+                if (stack.isEmpty() || canPlaceItem(slot, stack)) super.setItem(slot, stack.copyWithCount(1));
+            }
+            @Override public void setChanged() { super.setChanged(); MultiblockDisplayBlockEntity.this.sync(); }
+        };
+        return immersiveTowerCards;
+    }
+
+    private int towerCards(int tier) {
+        if (immersiveTowerCards == null) return 0;
+        int count = 0;
+        for (var stack : immersiveTowerCards.getItems()) if (ImmersiveTowerMenu.speedType(stack) == tier) count++;
+        return count;
+    }
+    public int towerParallel() { return 8 + 8 * towerCards(1) + 16 * towerCards(2); }
+    public int towerDuration() { return Math.max(1, 160 - 16 * towerCards(1) - 40 * towerCards(2)); }
 
     @Override public void setOwner(Player player) {
         mainNode.setOwningPlayer(player);
@@ -219,6 +309,7 @@ public final class MultiblockDisplayBlockEntity extends BlockEntity
     boolean mayManageEnergy(Player player) { return player.getUUID().equals(energyOwner()); }
     boolean hasEnergySelection(Player player) { return player.getUUID().equals(energySelectionPlayer); }
     public boolean energyHubSelected() { return energyHubSelected; }
+    public boolean immersiveTowerSelected() { return immersiveTowerSelected; }
     public MysticProjectionFormation knownFormation() { return formation; }
     public MysticProcessor mystic() { return mystic; }
     public long mysticIllegalSlots() { return mysticIllegalSlots; }
@@ -234,12 +325,15 @@ public final class MultiblockDisplayBlockEntity extends BlockEntity
     boolean selected() { return selected; }
     MysticProjectionFormation formation() { return formation; }
     EnergyHubFormation energyHub() { return energyHub; }
+    ImmersiveTowerFormation immersiveTower() { return immersiveTower; }
+    net.minecraft.world.level.block.Rotation towerViewRotation() { return towerViewRotation; }
     public long energyAnimationStart() { return energyAnimationStart; }
     boolean checkDue(long now) { return check.due(now); }
     void checked(long now) { check.checked(now); }
 
     void updateFormation(MysticProjectionFormation next, int index, boolean active, long now) {
-        if (energyHub != null || role == Role.ENERGY_HUB_CONTROLLER || role == Role.ENERGY_HUB_UPGRADE) return;
+        if (energyHub != null || role == Role.ENERGY_HUB_CONTROLLER || role == Role.ENERGY_HUB_UPGRADE
+                || isImmersiveTowerMember()) return;
         formation = next;
         check.checked(now);
         Role before = role;
@@ -266,7 +360,7 @@ public final class MultiblockDisplayBlockEntity extends BlockEntity
         if (active) {
             if (formedNow || before != role) projection = false;
             selected = false;
-            energyHubSelected = false;
+            energyHubSelected = immersiveTowerSelected = false;
         }
         if (!active && role == Role.PATTERN) setMysticIllegalSlots(0);
         if (changed) { mystic.invalidate(); sync(); }
@@ -274,10 +368,51 @@ public final class MultiblockDisplayBlockEntity extends BlockEntity
 
     boolean assignPattern() {
         if (!canBecomePattern()) return false;
-        role = Role.PATTERN;
-        invalidateMystic();
+        role = towerAssignable ? Role.IMMERSIVE_TOWER_PATTERN : Role.PATTERN;
+        if (towerAssignable) invalidateTowerPatterns(); else invalidateMystic();
+        assignable = towerAssignable = false;
         sync();
         return true;
+    }
+
+    boolean canJoinImmersiveTower(ImmersiveTowerFormation candidate, int index) {
+        if (formed && !candidate.equals(immersiveTower)) return false;
+        return switch (role) {
+            case NONE -> true;
+            case IMMERSIVE_TOWER_CONTROLLER -> index == ImmersiveTowerFormation.CONTROLLER;
+            case IMMERSIVE_TOWER_PATTERN -> ImmersiveTowerFormation.defaultPattern(index) || ImmersiveTowerFormation.optionalPattern(index);
+            default -> false;
+        };
+    }
+
+    void updateImmersiveTower(ImmersiveTowerFormation next, int index, boolean active, long now) {
+        var before = role;
+        if (active) {
+            if (index == ImmersiveTowerFormation.CONTROLLER) role = Role.IMMERSIVE_TOWER_CONTROLLER;
+            else if (ImmersiveTowerFormation.defaultPattern(index)) role = Role.IMMERSIVE_TOWER_PATTERN;
+            formation = null;
+        }
+        boolean eligible = active && role == Role.NONE && ImmersiveTowerFormation.optionalPattern(index);
+        boolean changed = formed != active || role != before || assignable != eligible || active && selected;
+        immersiveTower = active ? next : null;
+        towerViewRotation = active && index == ImmersiveTowerFormation.CONTROLLER ? next.rotation() : null;
+        if (!active && role == Role.IMMERSIVE_TOWER_PATTERN && mysticIllegalSlots != 0) {
+            mysticIllegalSlots = 0;
+            changed = true;
+        }
+        check.checked(now);
+        formed = active;
+        assignable = towerAssignable = eligible;
+        if (active) {
+            if (changed) projection = false;
+            selected = energyHubSelected = immersiveTowerSelected = false;
+            energySelectionPlayer = null;
+        }
+        if (changed) {
+            var processor = towerProcessor();
+            if (processor != null) processor.invalidate();
+            sync();
+        }
     }
 
     boolean canJoinEnergyHub(EnergyHubFormation candidate, BlockPos offset) {
@@ -296,7 +431,7 @@ public final class MultiblockDisplayBlockEntity extends BlockEntity
             if (anchor) role = Role.ENERGY_HUB_CONTROLLER;
             else if (offset.equals(EnergyHubFormation.UPGRADE)) role = Role.ENERGY_HUB_UPGRADE;
             formation = null;
-            selected = energyHubSelected = false;
+            selected = energyHubSelected = immersiveTowerSelected = false;
             if (changed || previousRole != role) projection = false;
         }
         check.checked(now);
@@ -315,19 +450,32 @@ public final class MultiblockDisplayBlockEntity extends BlockEntity
     boolean toggleSelected(boolean energyHub) { return toggleSelected(energyHub, null); }
 
     boolean toggleSelected(boolean energyHub, java.util.UUID player) {
+        if (!energyHub && !com.appliedmoremachines.occultism.OccultismRecipes.loaded()) return false;
         if (energyHub && !EnergyHubOperations.maySelect(this, player)) return false;
-        if (!selected || energyHubSelected != energyHub || energyHub && !java.util.Objects.equals(player, energySelectionPlayer)) {
+        if (!selected || immersiveTowerSelected || energyHubSelected != energyHub
+                || energyHub && !java.util.Objects.equals(player, energySelectionPlayer)) {
             selected = true;
             energyHubSelected = energyHub;
             energySelectionPlayer = energyHub ? player : null;
         } else selected = energyHubSelected = false;
+        immersiveTowerSelected = false;
         projection = false;
         sync();
         return true;
     }
 
-    void toggleProjection() {
+    void toggleImmersiveTowerSelected() {
+        selected = immersiveTowerSelected = !selected || !immersiveTowerSelected;
+        energyHubSelected = projection = false;
+        energySelectionPlayer = null;
+        sync();
+    }
+
+    void toggleProjection() { toggleProjection(formationOwner()); }
+
+    void toggleProjection(java.util.UUID player) {
         projection = !projection;
+        projectionPlayer = projection ? player : null;
         sync();
     }
 
@@ -470,6 +618,14 @@ public final class MultiblockDisplayBlockEntity extends BlockEntity
         }
     }
 
+    void recordTowerDismantle(Player player) {
+        if (!(level instanceof ServerLevel server) || !formed) return;
+        long now = server.getGameTime();
+        if (!player.getUUID().equals(dismantlePlayer) || now - dismantleAt > 20) dismantleClicks = 0;
+        dismantlePlayer = player.getUUID(); dismantleAt = now;
+        if (++dismantleClicks >= 8) { dismantleClicks = 0; ImmersiveTowerOperations.dismantle(this, player); }
+    }
+
     public long energyBalance() { return energyBalance; }
     public long energyGeneration() { return energyGeneration; }
     public boolean energyConnected() { return energyConnected; }
@@ -488,6 +644,32 @@ public final class MultiblockDisplayBlockEntity extends BlockEntity
     java.util.List<ItemStack> installedEnergyCards() { return java.util.Collections.unmodifiableList(installedEnergyCards); }
     IGrid energyOrderGrid() { return role == Role.ENERGY_HUB_CONTROLLER ? materialOrderGrid() : null; }
     FactoryUpgradeOrders energyOrders() { return materialOrders; }
+
+    @Override public appeng.api.networking.IGridNode getActionableNode() {
+        if (role != Role.ENERGY_HUB_UPGRADE) return IGridConnectedBlockEntity.super.getActionableNode();
+        var controller = energyController();
+        return controller == null || controller.energyOrderGrid() == null ? null : controller.getMainNode().getNode();
+    }
+
+    public boolean canConfirmEnergyOrder(Player player) {
+        return role == Role.ENERGY_HUB_UPGRADE && canAccess(player) && player.getAbilities().mayBuild
+                && level.mayInteract(player, worldPosition) && getActionableNode() != null;
+    }
+
+    void rememberEnergyOrderPage(Player player, boolean fromCards) {
+        if (fromCards) energyOrderFromCards.add(player);
+        else energyOrderFromCards.remove(player);
+    }
+
+    @Override public void returnToMainMenu(Player player, appeng.menu.ISubMenu menu) {
+        boolean cards = energyOrderFromCards.remove(player);
+        if (!canConfirmEnergyOrder(player)) return;
+        if (cards) player.openMenu(new net.minecraft.world.SimpleMenuProvider(
+                (id, inventory, ignored) -> new EnergyHubCardMenu(id, inventory, this), getDisplayName()));
+        else player.openMenu(this);
+    }
+
+    @Override public ItemStack getMainMenuIcon() { return new ItemStack(getBlockState().getBlock()); }
     EnergyHubGeneration generator() { return generation; }
     EnergyHubData energyWallet() { return ownedEnergyData(); }
 
@@ -589,13 +771,18 @@ public final class MultiblockDisplayBlockEntity extends BlockEntity
     }
 
     SimpleContainer energyUpgradeItems() {
-        if (energyUpgradeItems == null) energyUpgradeItems = new SimpleContainer(MysticProjectionMenu.MATERIAL_SLOTS) {
+        if (energyUpgradeItems == null) energyUpgradeItems = generatorInventory(this::setChanged);
+        return energyUpgradeItems;
+    }
+
+    static SimpleContainer generatorInventory(Runnable dirty) {
+        return new SimpleContainer(MysticProjectionMenu.MATERIAL_SLOTS) {
+            @Override public int getMaxStackSize(ItemStack stack) { return EnergyHubGenerators.installedStackCapacity(stack); }
             @Override public void setChanged() {
                 super.setChanged();
-                MultiblockDisplayBlockEntity.this.setChanged();
+                dirty.run();
             }
         };
-        return energyUpgradeItems;
     }
 
     record ProjectionMetrics(int parallel, int durationTicks) {}
@@ -661,10 +848,14 @@ public final class MultiblockDisplayBlockEntity extends BlockEntity
                 sync();
             }
             if (checkDue(now)) {
-                if (role == Role.ENERGY_HUB_CONTROLLER || energyHub != null) {
+                if (isImmersiveTowerMember()) {
+                    checked(now);
+                    if (role == Role.IMMERSIVE_TOWER_CONTROLLER) ImmersiveTowerOperations.refresh(server, this);
+                } else if (role == Role.ENERGY_HUB_CONTROLLER || energyHub != null) {
                     checked(now);
                     if (role == Role.ENERGY_HUB_CONTROLLER) EnergyHubOperations.refresh(server, this);
-                } else if (role != Role.NONE || formed || !EnergyHubOperations.refresh(server, this)) {
+                } else if (role != Role.NONE || formed || !(ImmersiveTowerOperations.refresh(server, this)
+                        || EnergyHubOperations.refresh(server, this))) {
                     MysticProjectionOperations.refresh(server, this);
                 }
             }
@@ -682,6 +873,15 @@ public final class MultiblockDisplayBlockEntity extends BlockEntity
                     refreshMaterialPatternMissing();
                 }
             }
+            if (role == Role.IMMERSIVE_TOWER_CONTROLLER) {
+                if (dismantleClicks > 0 && now - dismantleAt > 20) dismantleClicks = 0;
+                towerProcessor().tick(this, server);
+                if (now % 10 == 0) {
+                    boolean connected = immersiveTowerGrid() != null;
+                    if (clientConnected != connected) { clientConnected = connected; sync(); }
+                }
+            }
+            if (projection && !projectionEnabled()) { projection = false; sync(); }
             tickRitualLight(server);
         }
     }
@@ -717,7 +917,11 @@ public final class MultiblockDisplayBlockEntity extends BlockEntity
             installedEnergyCards.clear();
         }
         if (mystic.hasWork()) mystic.drainOnBreak(server);
-        if (role == Role.PATTERN) {
+        if (role == Role.IMMERSIVE_TOWER_CONTROLLER && immersiveTowerCards != null) {
+            Containers.dropContents(level, worldPosition, immersiveTowerCards);
+            immersiveTowerCards.clearContent();
+        }
+        if (isPatternScreen()) {
             Containers.dropContents(level, worldPosition, patterns);
             patterns.clear();
             usedPatterns = 0;
@@ -725,13 +929,17 @@ public final class MultiblockDisplayBlockEntity extends BlockEntity
             Containers.dropContents(level, worldPosition, projectionItems.getItems());
             projectionItems.clearContent();
         } else if (role == Role.ENERGY_HUB_UPGRADE && energyUpgradeItems != null) {
-            Containers.dropContents(level, worldPosition, energyUpgradeItems.getItems());
+            for (var slot : energyUpgradeItems.getItems()) {
+                var stack = slot.copy();
+                while (!stack.isEmpty()) Containers.dropItemStack(level, worldPosition.getX(), worldPosition.getY(), worldPosition.getZ(),
+                        stack.split(stack.getMaxStackSize()));
+            }
             energyUpgradeItems.clearContent();
         }
     }
 
     private void patternsChanged() {
-        invalidateMystic();
+        if (role == Role.IMMERSIVE_TOWER_PATTERN) invalidateTowerPatterns(); else invalidateMystic();
         int before = usedPatterns;
         recountPatterns();
         if (before != usedPatterns) sync();
@@ -790,9 +998,11 @@ public final class MultiblockDisplayBlockEntity extends BlockEntity
         tag.putString("DisplayRole", role.name());
         tag.putBoolean("PlatformSelected", selected);
         if (energyHubSelected) tag.putBoolean("EnergyHubSelected", true);
+        if (immersiveTowerSelected) tag.putBoolean("ImmersiveTowerSelected", true);
         if (placedBy != null) tag.putUUID("PlacedBy", placedBy);
         if (hubOwner != null) tag.putUUID("EnergyHubOwner", hubOwner);
         if (energySelectionPlayer != null && energyHubSelected) tag.putUUID("EnergySelectionPlayer", energySelectionPlayer);
+        if (projection && projectionPlayer != null) tag.putUUID("ProjectionPlayer", projectionPlayer);
         tag.putBoolean("PlatformProjection", projection);
         if (effectsDisabled) tag.putBoolean("PlatformEffectsDisabled", true);
         if (mystic.hasWork()) tag.put("MysticWork", mystic.save());
@@ -808,7 +1018,12 @@ public final class MultiblockDisplayBlockEntity extends BlockEntity
             tag.put("EnergyHubInstalledCards", cards);
         }
         if (role == Role.ENERGY_HUB_CONTROLLER) tag.put("EnergyHubGeneration", generation.save(registries));
-        if (role == Role.PATTERN) ContainerHelper.saveAllItems(tag, patterns, registries);
+        if (role == Role.IMMERSIVE_TOWER_CONTROLLER && immersiveTowerCards != null) {
+            var cards = new CompoundTag();
+            ContainerHelper.saveAllItems(cards, immersiveTowerCards.getItems(), registries);
+            tag.put("ImmersiveTowerCards", cards);
+        }
+        if (isPatternScreen()) ContainerHelper.saveAllItems(tag, patterns, registries);
         if (role == Role.PROJECTION_SLOT && projectionItems != null) {
             var contents = new CompoundTag();
             ContainerHelper.saveAllItems(contents, projectionItems.getItems(), registries);
@@ -828,10 +1043,16 @@ public final class MultiblockDisplayBlockEntity extends BlockEntity
         role = readRole(tag);
         selected = role == Role.NONE && tag.getBoolean("PlatformSelected");
         energyHubSelected = selected && tag.getBoolean("EnergyHubSelected");
+        immersiveTowerSelected = selected && !energyHubSelected && tag.getBoolean("ImmersiveTowerSelected");
         placedBy = tag.hasUUID("PlacedBy") ? tag.getUUID("PlacedBy") : null;
         hubOwner = tag.hasUUID("EnergyHubOwner") ? tag.getUUID("EnergyHubOwner") : null;
         energySelectionPlayer = tag.hasUUID("EnergySelectionPlayer") ? tag.getUUID("EnergySelectionPlayer") : null;
-        projection = (selected || role == Role.CONTROLLER || role == Role.ENERGY_HUB_CONTROLLER) && tag.getBoolean("PlatformProjection");
+        projection = (selected || role == Role.CONTROLLER || role == Role.ENERGY_HUB_CONTROLLER || role == Role.IMMERSIVE_TOWER_CONTROLLER)
+                && tag.getBoolean("PlatformProjection");
+        projectionPlayer = tag.hasUUID("ProjectionPlayer") ? tag.getUUID("ProjectionPlayer") : null;
+        immersiveTowerCards = null;
+        if (role == Role.IMMERSIVE_TOWER_CONTROLLER && tag.contains("ImmersiveTowerCards"))
+            ContainerHelper.loadAllItems(tag.getCompound("ImmersiveTowerCards"), towerCards().getItems(), registries);
         mystic.load(tag.getList("MysticWork", Tag.TAG_COMPOUND));
         if (level == null || !level.isClientSide) {
             var orders = tag.getCompound("MysticMaterialOrders");
@@ -844,6 +1065,8 @@ public final class MultiblockDisplayBlockEntity extends BlockEntity
         assignable = false;
         formation = null;
         energyHub = null;
+        immersiveTower = null;
+        towerAssignable = false;
         check.reset();
         installedEnergyCards.clear();
         if (role == Role.ENERGY_HUB_CONTROLLER) for (var card : tag.getList("EnergyHubInstalledCards", Tag.TAG_COMPOUND))
@@ -851,7 +1074,7 @@ public final class MultiblockDisplayBlockEntity extends BlockEntity
         energyStats = EnergyHubUpgrades.stats(installedEnergyCards);
         generation.load(tag.getCompound("EnergyHubGeneration"), registries);
         patterns.clear();
-        if (role == Role.PATTERN) ContainerHelper.loadAllItems(tag, patterns, registries);
+        if (isPatternScreen()) ContainerHelper.loadAllItems(tag, patterns, registries);
         projectionItems = null;
         if (role == Role.PROJECTION_SLOT && tag.contains("ProjectionInventory")) {
             ContainerHelper.loadAllItems(tag.getCompound("ProjectionInventory"), projectionItems().getItems(), registries);
@@ -870,6 +1093,8 @@ public final class MultiblockDisplayBlockEntity extends BlockEntity
             case "PROJECTION_SLOT" -> Role.PROJECTION_SLOT;
             case "ENERGY_HUB_CONTROLLER" -> Role.ENERGY_HUB_CONTROLLER;
             case "ENERGY_HUB_UPGRADE" -> Role.ENERGY_HUB_UPGRADE;
+            case "IMMERSIVE_TOWER_CONTROLLER" -> Role.IMMERSIVE_TOWER_CONTROLLER;
+            case "IMMERSIVE_TOWER_PATTERN" -> Role.IMMERSIVE_TOWER_PATTERN;
             default -> Role.NONE;
         };
     }
@@ -879,8 +1104,16 @@ public final class MultiblockDisplayBlockEntity extends BlockEntity
         tag.putString("DisplayRole", role.name());
         tag.putBoolean("PlatformFormed", formed);
         tag.putBoolean("PlatformAssignable", assignable);
+        if (towerAssignable) tag.putBoolean("ImmersiveTowerAssignable", true);
+        if (role == Role.IMMERSIVE_TOWER_CONTROLLER) {
+            tag.putBoolean("ImmersiveTowerConnected", clientConnected);
+            tag.putInt("ImmersiveTowerParallel", towerParallel());
+            tag.putInt("ImmersiveTowerDuration", towerDuration());
+            if (towerViewRotation != null) tag.putString("ImmersiveTowerRotation", towerViewRotation.name());
+        }
         tag.putBoolean("PlatformProjection", projectionEnabled());
         if (energyHubSelected) tag.putBoolean("EnergyHubSelected", true);
+        if (immersiveTowerSelected) tag.putBoolean("ImmersiveTowerSelected", true);
         if (role == Role.ENERGY_HUB_CONTROLLER) {
             tag.putLong("EnergyHubBalance", energyBalance);
             tag.putLong("EnergyHubGenerationRate", energyGeneration);
@@ -923,6 +1156,11 @@ public final class MultiblockDisplayBlockEntity extends BlockEntity
         effectsDisabled = tag.getBoolean("PlatformEffectsDisabled");
         assignable = tag.getBoolean("PlatformAssignable");
         projection = tag.getBoolean("PlatformProjection");
+        immersiveTowerSelected = tag.getBoolean("ImmersiveTowerSelected");
+        towerAssignable = tag.getBoolean("ImmersiveTowerAssignable");
+        towerViewRotation = null;
+        var rotationName = tag.getString("ImmersiveTowerRotation");
+        for (var rotation : net.minecraft.world.level.block.Rotation.values()) if (rotation.name().equals(rotationName)) towerViewRotation = rotation;
         energyHubSelected = tag.getBoolean("EnergyHubSelected");
         energyBalance = Math.clamp(tag.getLong("EnergyHubBalance"), 0, EnergyHubUpgrades.MAX_CAPACITY);
         energyGeneration = Math.max(0, tag.getLong("EnergyHubGenerationRate"));
@@ -933,9 +1171,9 @@ public final class MultiblockDisplayBlockEntity extends BlockEntity
         clientRitual = tag.contains("MysticRitual") ? ResourceLocation.tryParse(tag.getString("MysticRitual")) : null;
         clientRitualStart = tag.getLong("MysticVisualStart");
         clientRitualEnd = tag.getLong("MysticVisualEnd");
-        clientParallel = Math.max(1, tag.getInt("MysticParallel"));
-        clientDuration = Math.max(1, tag.getInt("MysticDuration"));
-        clientConnected = tag.getBoolean("MysticConnected");
+        clientParallel = Math.max(1, tag.getInt(role == Role.IMMERSIVE_TOWER_CONTROLLER ? "ImmersiveTowerParallel" : "MysticParallel"));
+        clientDuration = Math.max(1, tag.getInt(role == Role.IMMERSIVE_TOWER_CONTROLLER ? "ImmersiveTowerDuration" : "MysticDuration"));
+        clientConnected = tag.getBoolean(role == Role.IMMERSIVE_TOWER_CONTROLLER ? "ImmersiveTowerConnected" : "MysticConnected");
         clientMissing = loadIcons(tag.getList("MysticMissing", Tag.TAG_COMPOUND));
         materialPatternMissing = loadIcons(tag.getList("MysticPatternMissing", Tag.TAG_COMPOUND));
     }
@@ -977,6 +1215,8 @@ public final class MultiblockDisplayBlockEntity extends BlockEntity
             case PROJECTION_SLOT -> Component.translatable("gui.ae2mm.mystic_projection.screen_slot");
             case ENERGY_HUB_CONTROLLER -> Component.translatable("gui.ae2mm.energy_hub.title");
             case ENERGY_HUB_UPGRADE -> Component.translatable("gui.ae2mm.energy_hub.upgrade");
+            case IMMERSIVE_TOWER_CONTROLLER -> Component.translatable("block.ae2mm.immersive_tower_controller");
+            case IMMERSIVE_TOWER_PATTERN -> Component.translatable("block.ae2mm.immersive_tower_pattern");
             case NONE -> null;
         };
     }
@@ -992,7 +1232,8 @@ public final class MultiblockDisplayBlockEntity extends BlockEntity
         if (!canAccess(player)) return null;
         if (role == Role.ENERGY_HUB_CONTROLLER || role == Role.ENERGY_HUB_UPGRADE)
             return new EnergyHubMenu(id, inventory, role == Role.ENERGY_HUB_UPGRADE, this);
-        if (role == Role.PATTERN) return new FactoryPatternMenu(ModMenus.AE_MYSTIC_PROJECTION_PATTERN.get(), id, inventory, patternInventory, this::mysticIllegalSlots);
+        if (role == Role.IMMERSIVE_TOWER_CONTROLLER) return new ImmersiveTowerMenu(id, inventory, this);
+        if (isPatternScreen()) return new FactoryPatternMenu(ModMenus.AE_MYSTIC_PROJECTION_PATTERN.get(), id, inventory, patternInventory, this::mysticIllegalSlots);
         if (role == Role.CONTROLLER || role == Role.PROJECTION_SLOT) {
             return new MysticProjectionMenu(id, inventory, role == Role.PROJECTION_SLOT, this);
         }

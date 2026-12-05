@@ -22,7 +22,7 @@ public final class WorldRecipes {
 
     public enum Kind {
         WATER(1000, 20), LAVA(8000, 40), ANVIL(32000, 80), EXPLOSION(64000, 120),
-        LIGHTNING(128000, 80), BEE(256000, 160), FIRE(1000, 80), FLUX(32000, 80), TIME(0, 4800);
+        LIGHTNING(128000, 80), BEE(256000, 160), FIRE(1000, 80), FLUX(32000, 80), TIME(0, 4800), CUSTOM(32000, 80);
         public final int cost;
         public final int baseTicks;
         Kind(int cost, int baseTicks) { this.cost = cost; this.baseTicks = baseTicks; }
@@ -46,7 +46,7 @@ public final class WorldRecipes {
             this(id, kind, needs, results, transform, priority, cost, 0);
         }
         public int duration(int speedSteps) { return fixedTicks > 0 ? fixedTicks : kind.duration(speedSteps); }
-        public int weight() {return needs.stream().mapToInt(Need::count).sum();}
+        public long weight() { return needs.stream().mapToLong(Need::count).sum(); }
         public int researchNoteWeight() {
             return WorldResearchExplosion.ID.equals(id) && lightningTechLoaded() ? WorldResearchExplosion.researchWeight() : -1;
         }
@@ -142,23 +142,19 @@ public final class WorldRecipes {
         if (lightningTechLoaded()) WorldResearchExplosion.collect(entries);
         if (ModList.get() != null && ModList.get().isLoaded("ae2cs")) WorldWaterSeeds.collect(entries);
         var catalog = MachineProcessingRecipes.forMachine(level, MachineProcessingRecipe.WORLD);
-        entries.removeIf(e -> !catalog.allows(ResourceLocation.parse(e.id())));
-        entries.replaceAll(e -> {
-            int fee = (int)catalog.energy(ResourceLocation.parse(e.id()), e.cost());
-            return fee == e.cost() ? e : new Entry(e.id(), e.kind(), e.needs(), e.results(), e.transform(), e.priority(), fee, e.fixedTicks());
-        });
+        entries.removeIf(e -> !e.results().isEmpty() && !catalog.allowsPrimary(e.results().getFirst()));
         for (var holder : catalog.additions()) {
             // The native secret recipe ID is reserved for the native seeded outcome.
             if (WorldResearchExplosion.ID.equals(holder.id().toString())) continue;
             var custom = holder.value();
-            var kind = Kind.valueOf(custom.operation().toUpperCase(Locale.ROOT));
+            var kind = Kind.CUSTOM;
             entries.add(new Entry(holder.id().toString(), kind, custom.inputs().stream().map(input -> {
                 var stack = ((AEItemKey) input.what()).toStack(1);
                 return new Need(Ingredient.of(stack), (int) input.amount(), true, stack);
             }).toList(), custom.outputs().stream().map(output -> ((AEItemKey) output.what()).toStack((int) output.amount())).toList(),
-                    null, 1, custom.energy() < 0 ? kind.cost : (int) custom.energy(), custom.ticks()));
+                    null, 1, custom.energy() < 0 ? kind.cost : (int) custom.energy()));
         }
         entries.removeIf(e->e.needs.isEmpty()||e.needs.stream().anyMatch(n->n.ingredient.hasNoItems())||e.results.stream().anyMatch(ItemStack::isEmpty));
-        entries.sort(Comparator.comparingInt(Entry::weight).reversed().thenComparing(Comparator.comparingInt(Entry::priority).reversed()).thenComparing(Entry::id));return List.copyOf(entries);
+        entries.sort(Comparator.comparingLong(Entry::weight).reversed().thenComparing(Comparator.comparingInt(Entry::priority).reversed()).thenComparing(Entry::id));return List.copyOf(entries);
     }
 }

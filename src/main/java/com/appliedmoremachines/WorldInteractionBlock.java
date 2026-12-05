@@ -32,15 +32,11 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
 import net.neoforged.neoforge.event.level.PistonEvent;
-import net.neoforged.neoforge.common.ItemAbility;
 import net.neoforged.bus.api.EventPriority;
-import net.minecraft.server.level.ServerPlayer;
 
 @EventBusSubscriber(modid = AppliedMoreMachines.MOD_ID)
 public final class WorldInteractionBlock extends HorizontalDirectionalBlock implements EntityBlock {
     public static final BooleanProperty ROD = BooleanProperty.create("rod");
-    private static final ItemAbility WRENCH = ItemAbility.get("wrench");
-    private static final ItemAbility WRENCH_DISMANTLE = ItemAbility.get("wrench_dismantle");
     public static boolean itemHasRod(ItemStack stack) {
         return !Boolean.FALSE.equals(stack.getOrDefault(DataComponents.BLOCK_STATE, BlockItemStateProperties.EMPTY).get(ROD));
     }
@@ -125,7 +121,7 @@ public final class WorldInteractionBlock extends HorizontalDirectionalBlock impl
             level.removeBlock(pos.above(), false);
         }
         if (!replacement.is(this) && !level.isClientSide && level.getBlockEntity(pos) instanceof WorldInteractionBlockEntity be) {
-            Containers.dropContents(level,pos,be); be.dropPending();
+            be.dropContents();
         }
         super.onRemove(state, level, pos, replacement, moved);
     }
@@ -157,15 +153,6 @@ public final class WorldInteractionBlock extends HorizontalDirectionalBlock impl
         if (!(state.getBlock() instanceof WorldInteractionBlock) || player.isSpectator() || !player.getAbilities().mayBuild) return;
         var top=pos.above();
         if (!level.mayInteract(player,pos) || !player.mayUseItemAt(hit,event.getFace(),held)) return;
-        boolean wrench = appeng.util.InteractionUtil.canWrenchDisassemble(held)
-                || held.canPerformAction(WRENCH) || held.canPerformAction(WRENCH_DISMANTLE);
-        if (player.isShiftKeyDown() && wrench) {
-            if (state.getValue(ROD) && attached(level, top) && !level.mayInteract(player, top)) return;
-            if (player instanceof ServerPlayer serverPlayer) serverPlayer.gameMode.destroyBlock(pos);
-            event.setCanceled(true);
-            event.setCancellationResult(InteractionResult.sidedSuccess(level.isClientSide));
-            return;
-        }
         if (!level.mayInteract(player,top)) return;
         boolean taking=player.isShiftKeyDown() && held.isEmpty() && state.getValue(ROD) && attached(level,top);
         boolean installing=held.is(Items.LIGHTNING_ROD) && !state.getValue(ROD) && !level.isOutsideBuildHeight(top)

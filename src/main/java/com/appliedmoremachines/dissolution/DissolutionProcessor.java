@@ -18,6 +18,7 @@ import net.neoforged.neoforge.fluids.FluidStack;
 public final class DissolutionProcessor {
     public static final int CAPACITY = 64000, COST = 4000;
     private static final int MAX_TIME_PARALLEL = 32;
+    private static final ResourceLocation NETHERITE_GEAR = ResourceLocation.parse("ifeu:precision_shaped/netherite_gear");
     private static final ResourceLocation PINK_SLIME_BALL = ResourceLocation.parse("industrialforegoing:dissolution_chamber/pink_slime_ball");
     private static final ResourceLocation PINK_SLIME_FLUID = ResourceLocation.parse("industrialforegoing:pink_slime");
     public interface Host {
@@ -144,6 +145,8 @@ public final class DissolutionProcessor {
     }
 
     private static boolean exclusiveMaterials(Host host, DissolutionRecipes.Entry recipe) {
+        if (NETHERITE_GEAR.equals(recipe.id()))
+            return host.inputs().stream().allMatch(stack -> stack.isEmpty() || stack.is(Items.NETHERITE_INGOT));
         return !PINK_SLIME_BALL.equals(recipe.id())
                 || PINK_SLIME_FLUID.equals(BuiltInRegistries.FLUID.getKey(host.inputFluid().getFluid()))
                 && host.inputs().stream().allMatch(stack -> stack.isEmpty() || stack.is(Items.GLASS_PANE));

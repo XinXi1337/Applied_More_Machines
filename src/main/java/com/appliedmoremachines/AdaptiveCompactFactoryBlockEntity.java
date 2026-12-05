@@ -47,6 +47,7 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
     public static final int CATALYZER_STORAGE=8;
     private NonNullList<ItemStack> items=NonNullList.withSize(SIZE,ItemStack.EMPTY);
     private final MultiplicationUpgrade multiplication=new MultiplicationUpgrade(this);
+    private final AdaptiveFusion fusion = new AdaptiveFusion(this);
     private final IEnergyStorage forgeEnergy=new InfusionForgeEnergyStorage(this);
     private final IManagedGridNode mainNode=GridHelper.createManagedNode(this,BlockEntityNodeListener.INSTANCE)
             .setInWorldNode(true).setFlags(GridFlags.REQUIRE_CHANNEL).setTagName("MainNode")
@@ -75,6 +76,14 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
         public int getCount() { return 11; }
     };
     public AdaptiveCompactFactoryBlockEntity(BlockPos pos,BlockState state) { super(ModBlockEntities.AE_ADAPTIVE_COMPACT_FACTORY.get(),pos,state); }
+    public appeng.api.implementations.blockentities.PatternContainerGroup installedMachineGroup() {
+        var stack = getItem(MACHINE);
+        var kind = AdaptiveKind.of(stack);
+        if (kind == AdaptiveKind.NONE || kind.isSelf() || !kind.isFake() && !(stack.getItem() instanceof net.minecraft.world.item.BlockItem)) return null;
+        var item = new ItemStack(stack.getItem());
+        return new appeng.api.implementations.blockentities.PatternContainerGroup(AEItemKey.of(item), item.getHoverName(), java.util.List.of());
+    }
+
     public AdaptiveKind kind() { return AdaptiveKind.of(getItem(MACHINE)); }
     public ResearchNoteDecoder research() { research.bind(getItem(MACHINE)); return research; }
     public static boolean acceptsMachine(ItemStack stack) { return com.appliedmoremachines.items.FakeCoreItem.isCore(stack) || AdaptiveKind.of(stack)!=AdaptiveKind.NONE || !ResearchNotes.read(stack.copyWithCount(1)).isEmpty(); }
@@ -110,7 +119,13 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
         return kind().itemLimit(stack)*machines();
     }
     public int slotLimit(int slot, ItemStack stack) {
-        if (kind().isFake() && slot == OUTPUT) return Math.min(64, stack.getMaxStackSize());
+        if (kind().isFake()) {
+            var custom = com.appliedmoremachines.processing.MachineProcessingRecipes.forMachine(level, kind().fakeTier().id);
+            if (slot == OUTPUT) return custom.outputLimit() == 0 ? Math.min(64, stack.getMaxStackSize()) : custom.outputLimit();
+            if (slot >= 0 && slot < kind().inputs && custom.inputLimit() > 0
+                    && (kind() != AdaptiveKind.REAL || !FakeDataFlow.isCarrier(stack) && FakeDataFlow.wrappedData(stack) == null))
+                return Math.max(itemLimit(stack), custom.inputLimit());
+        }
         if (kind() == AdaptiveKind.REAL && slot >= 0 && slot < kind().inputs
                 && (FakeDataFlow.isCarrier(stack) || FakeDataFlow.wrappedData(stack) != null)) return 1;
         if (!kind().isCatalyzer()) return itemLimit(stack);
@@ -157,7 +172,14 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
     @Override protected NonNullList<ItemStack> getItems() { return items; }
     @Override protected void setItems(NonNullList<ItemStack> items) { this.items=items; }
     @Override protected Component getDefaultName() { return Component.translatable("block.ae2mm.ae_adaptive_compact_factory"); }
-    @Override protected AbstractContainerMenu createMenu(int id,Inventory inventory) { return new AdaptiveCompactFactoryMenu(id,inventory,this); }
+    @Override protected AbstractContainerMenu createMenu(int id,Inventory inventory) {
+        return kind().isFusion() ? new CraftingCoreMenu(id, inventory, this) : new AdaptiveCompactFactoryMenu(id,inventory,this);
+    }
+    public AdaptiveFusion fusion() { return fusion; }
+    public void openMachineMenu(Player player) {
+        if (kind().isFusion()) player.openMenu(this);
+        else player.openMenu(this, worldPosition);
+    }
     @Override public int getMaxStackSize() { return kind().isCatalyzer()?CrystalCatalyzerRecipes.CATALYST_LIMIT:kind()==AdaptiveKind.TESLA?teslaMaterialLimit():(kind()==AdaptiveKind.SIMULATION?SimulationRoomNative.SLOT_LIMIT:kind()==AdaptiveKind.OVERLOAD?16384:kind().isFake()?512:64)*machines(); }
     @Override public int getMaxStackSize(ItemStack stack) { return ResearchNotes.isNote(stack)?1:itemLimit(stack); }
     @Override public void setItem(int slot,ItemStack stack) { items.set(slot,stack); if(slot==MACHINE)machineContentsChanged(); setChanged(); }
@@ -196,6 +218,7 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
         return used;
     }
     public boolean machineLocked() {
+        if (kind().isFusion() && fusion.hasMaterials()) return true;
         if(work!=null || unresolvedWork!=null || multiplication.hasPending() || !inputFluid.isEmpty() || !outputFluid.isEmpty() || !getItem(MATRIX).isEmpty())return true;
         for(int i=0;i<=OUTPUT;i++)if(!getItem(i).isEmpty())return true;
         return false;
@@ -203,10 +226,11 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
     private record MachineRemovalPlan(Map<AEKey,Long> network, ItemStack matrix) {}
     public boolean canRemoveMachine(Player player) {
         if (player == null || level == null) return false;
-        return level.isClientSide || machineRemovalPlan(player) != null;
+        return level.isClientSide || (kind().isFusion() ? fusionRemovalPlan(player) != null : machineRemovalPlan(player) != null);
     }
     public boolean evacuateForMachineRemoval(Player player) {
         if (player != null && level != null && level.isClientSide) return true;
+        if (kind().isFusion()) return evacuateFusion(player);
         var plan = machineRemovalPlan(player);
         if (plan == null) return false;
         var grid = mainNode.getGrid();
@@ -238,6 +262,77 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
         setChanged();
         syncDisplay();
         return true;
+    }
+
+    private Map<AEKey, Long> fusionRemovalPlan(Player player) {
+        if (level == null || player == null || multiplication.hasUnresolvedPending()) return null;
+        var network = new LinkedHashMap<AEKey, Long>(multiplication.pendingSnapshot());
+        for (int slot = 0; slot <= CraftingCoreBlockEntity.CENTER_SLOT; slot++) {
+            var stack = fusion.getItem(slot);
+            if (slot == CraftingCoreBlockEntity.INJECTOR_SLOT) stack = placeFusionInjectors(copyPlayerBag(player), stack);
+            if (!stack.isEmpty()) addNetwork(network, AEItemKey.of(stack), stack.getCount());
+        }
+        if (network.isEmpty()) return network;
+        var grid = isNetworkOnline() ? mainNode.getGrid() : null;
+        if (grid == null) return null;
+        var storage = grid.getStorageService().getInventory();
+        var source = IActionSource.ofMachine(this);
+        for (var entry : network.entrySet()) {
+            if (storage.insert(entry.getKey(), entry.getValue(), Actionable.SIMULATE, source) < entry.getValue()) return null;
+        }
+        return network;
+    }
+
+    private boolean evacuateFusion(Player player) {
+        var plan = fusionRemovalPlan(player);
+        if (plan == null) return false;
+        var storage = plan.isEmpty() ? null : mainNode.getGrid().getStorageService().getInventory();
+        var source = IActionSource.ofMachine(this);
+        if (!multiplication.tick()) return false;
+        for (int slot = 0; slot <= CraftingCoreBlockEntity.CENTER_SLOT; slot++) {
+            if (slot == CraftingCoreBlockEntity.INJECTOR_SLOT) continue;
+            var stack = fusion.getItem(slot);
+            if (stack.isEmpty()) continue;
+            int accepted = (int) Math.clamp(storage.insert(AEItemKey.of(stack), stack.getCount(), Actionable.MODULATE, source), 0, stack.getCount());
+            fusion.removeItem(slot, accepted);
+            if (!fusion.getItem(slot).isEmpty()) return false;
+        }
+        int injectorSlot = CraftingCoreBlockEntity.INJECTOR_SLOT;
+        var bag = player.getInventory();
+        var remainder = placeFusionInjectors(bag.items, fusion.getItem(injectorSlot));
+        bag.setChanged();
+        if (!remainder.isEmpty() && storage != null) {
+            int accepted = (int) Math.clamp(storage.insert(AEItemKey.of(remainder), remainder.getCount(), Actionable.MODULATE, source), 0, remainder.getCount());
+            remainder.shrink(accepted);
+        }
+        fusion.setItem(injectorSlot, remainder);
+        if (remainder.isEmpty()) fusion.resetWork();
+        return remainder.isEmpty();
+    }
+
+    public boolean canFitFusionMachineAfterEvacuation(Player player) {
+        var bag = copyPlayerBag(player);
+        placeFusionInjectors(bag, fusion.getItem(CraftingCoreBlockEntity.INJECTOR_SLOT));
+        var machine = getItem(MACHINE);
+        return bag.stream().anyMatch(slot -> slot.isEmpty() || ItemStack.isSameItemSameComponents(slot, machine)
+                && slot.getCount() < slot.getMaxStackSize());
+    }
+
+    private static List<ItemStack> copyPlayerBag(Player player) {
+        return new ArrayList<>(player.getInventory().items.stream().map(ItemStack::copy).toList());
+    }
+
+    private static ItemStack placeFusionInjectors(List<ItemStack> bag, ItemStack stack) {
+        var remaining = stack.copy();
+        for (int pass = 0; pass < 2; pass++) for (int slot = 0; slot < bag.size() && !remaining.isEmpty(); slot++) {
+            var existing = bag.get(slot);
+            if (pass == 0 ? existing.isEmpty() || !ItemStack.isSameItemSameComponents(existing, remaining) : !existing.isEmpty()) continue;
+            int moved = Math.max(0, Math.min(remaining.getCount(), remaining.getMaxStackSize() - existing.getCount()));
+            if (moved == 0) continue;
+            bag.set(slot, remaining.copyWithCount(existing.getCount() + moved));
+            remaining.shrink(moved);
+        }
+        return remaining;
     }
     private MachineRemovalPlan machineRemovalPlan(Player player) {
         if (level == null || level.isClientSide || player == null || unresolvedWork != null) return null;
@@ -315,6 +410,7 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
         for(var side:InfusionOutputSide.values())if(side.worldDirection(front)==dir)return (outputSides&side.mask())!=0; return false;
     }
     @Override public int[] getSlotsForFace(Direction side) {
+        if (kind().isFusion() || kind().isSelf()) return new int[0];
         return kind()==AdaptiveKind.TESLA ? java.util.stream.IntStream.range(0,kind().inputs).toArray()
                 : java.util.stream.IntStream.concat(java.util.stream.IntStream.range(0,kind().inputs),java.util.stream.IntStream.of(OUTPUT)).toArray();
     }
@@ -322,12 +418,14 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
         return slot>=0&&slot<kind().inputs&&canPlaceItem(slot,stack)&&
                 (getItem(slot).isEmpty()?stack.getCount()<=slotLimit(slot,stack):getItem(slot).getCount()<slotLimit(slot,stack));
     }
-    @Override public boolean canTakeItemThroughFace(int slot,ItemStack stack,Direction side) { return kind()!=AdaptiveKind.TESLA&&slot==OUTPUT&&outputEnabled(side); }
-    public IItemHandler getAutomationInventory(Direction side) { return new IItemHandler() {
-        public int getSlots(){return kind()==AdaptiveKind.TESLA?1:10;}
+    @Override public boolean canTakeItemThroughFace(int slot,ItemStack stack,Direction side) { return kind()!=AdaptiveKind.TESLA&&!kind().isSelf()&&slot==OUTPUT&&outputEnabled(side); }
+    public IItemHandler getAutomationInventory(Direction side) {
+        if (kind().isFusion()) return fusion.automation();
+        return new IItemHandler() {
+        public int getSlots(){return kind().isSelf()?0:kind()==AdaptiveKind.TESLA?1:10;}
         private void check(int slot){if(slot<0||slot>=getSlots())throw new IndexOutOfBoundsException(slot);}
         public ItemStack getStackInSlot(int slot){check(slot);return getItem(slot).copy();}
-        public int getSlotLimit(int slot){check(slot);return kind().isCatalyzer()?slotLimit(slot,getItem(slot)):getMaxStackSize();}
+        public int getSlotLimit(int slot){check(slot);return kind().isCatalyzer()||kind().isFake()?slotLimit(slot,getItem(slot)):getMaxStackSize();}
         public boolean isItemValid(int slot,ItemStack stack){check(slot);return slot<kind().inputs&&canPlaceItem(slot,stack);}
         public ItemStack insertItem(int slot,ItemStack stack,boolean simulate){
             check(slot);if(stack.isEmpty()||!isItemValid(slot,stack))return stack;
@@ -432,8 +530,18 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
         if(!mainNode.isReady())mainNode.create(level,worldPosition);
         boolean online=isNetworkOnline();var state=getBlockState();
         if(state.getValue(AdaptiveCompactFactoryBlock.ONLINE)!=online)level.setBlock(worldPosition,state.setValue(AdaptiveCompactFactoryBlock.ONLINE,online),Block.UPDATE_CLIENTS);
+        if (kind().isSelf()) {
+            status = IDLE;
+            syncDisplay();
+            return;
+        }
+        if (kind().isFusion()) {
+            tickFusion();
+            syncDisplay();
+            return;
+        }
         boolean noteMode=research().valid();
-        if(online&&!noteMode)charge();
+        if(online&&!noteMode&&!usesDirectNetworkPower())charge();
         if(online&&!noteMode&&kind()==AdaptiveKind.TESLA)pullTeslaDust();
         int previousOutput = getItem(OUTPUT).getCount();
         status=IDLE;
@@ -446,6 +554,28 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
         if (level.getGameTime() % 4 == 0 || getItem(OUTPUT).getCount() > previousOutput) pushAdjacent();
         syncDisplay();
     }
+    private void tickFusion() {
+        status = IDLE;
+        if (!multiplication.tick()) { status = BLOCKAGE; return; }
+        double demand = getAEMaxPower() - stored;
+        if (demand > 0 && mainNode.isActive()) mainNode.ifPresent(grid -> injectAEPower(
+                grid.getEnergyService().extractAEPower(demand, Actionable.MODULATE, PowerMultiplier.ONE), Actionable.MODULATE));
+        fusion.tick();
+        if (fusion.isWorking()) status = RUNNING;
+        if (!multiplication.tick()) status = BLOCKAGE;
+        if (fusion.isResult() && autoExport && outputSides != 0) {
+            var front = getBlockState().getValue(AdaptiveCompactFactoryBlock.FACING);
+            for (var side : InfusionOutputSide.values()) {
+                if (!fusion.isResult() || (outputSides & side.mask()) == 0) continue;
+                var direction = side.worldDirection(front);
+                var targetPos = worldPosition.relative(direction);
+                var target = level.hasChunkAt(targetPos)
+                        ? level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, targetPos, direction.getOpposite()) : null;
+                if (target != null) fusion.setItem(CraftingCoreBlockEntity.CENTER_SLOT,
+                        com.appliedmoremachines.automation.BulkItemExport.insert(target, fusion.getItem(CraftingCoreBlockEntity.CENTER_SLOT)));
+            }
+        }
+    }
     private void charge(){
         double room=Math.max(0,getAEMaxPower()-stored);
         if(room<=0)return;
@@ -454,6 +584,22 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
         if(room>0&&ratio>0&&Double.isFinite(ratio)){long requested=(long)Math.floor(room/ratio);long accepted=Math.clamp(source.fe(requested,false),0,requested);injectAEPower(accepted*ratio,Actionable.MODULATE);}
         room=Math.max(0,getAEMaxPower()-stored);if(room>0)injectAEPower(Math.clamp(source.ae(room,false),0,room),Actionable.MODULATE);
     }
+    private boolean usesDirectNetworkPower() {
+        if (kind() != AdaptiveKind.REAL || unresolvedWork != null) return false;
+        if (work != null) return work.directNetworkPower;
+        var inputs = items.subList(0, kind().inputs);
+        for (var recipe : recipeMatches.candidates(NativeRecipes.all(level, kind()), inputs, inputFluid, getItem(OUTPUT))) {
+            if (recipeMatches.match(recipe, inputs, inputFluid, 1) != null) return usesDirectNetworkPower(recipe);
+        }
+        return false;
+    }
+    private static boolean usesDirectNetworkPower(NativeRecipes.Entry recipe) {
+        return recipe.nativeRecipe() instanceof FakeRecipes.Entry entry && entry.directNetworkPower();
+    }
+    private FactoryEnergy.Source networkPowerSource() {
+        var grid = mainNode.getGrid();
+        return grid == null ? null : FactoryEnergy.source(grid, IActionSource.ofMachine(this));
+    }
     private void process(){
         if(unresolvedWork!=null){status=ENERGY;return;}
         var mode=kind();
@@ -461,6 +607,7 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
         if(mode==AdaptiveKind.TESLA){processTesla();return;}
         if(mode.isCatalyzer()){processCatalyzer();return;}
         int startedCopies=0;
+        FactoryEnergy.Source directPower = null;
         if(work==null){
             var inputs=items.subList(0,mode.inputs);boolean found=false;
             var lightningSearch = new LightningSearch();
@@ -473,6 +620,11 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
                 int remaining=quotas==null?Integer.MAX_VALUE:quotas.remaining(tier,recipe.id());
                 if(remaining==0){status=FAKE_LIMIT;return;}
                 if(!fits(products(recipe,1),recipe.fluidOutput(),1,false)){status=BLOCKAGE;if(tier!=null)return;continue;}
+                boolean direct = usesDirectNetworkPower(recipe);
+                if (direct) {
+                    directPower = networkPowerSource();
+                    if (directPower == null || !FactoryEnergy.canPay(directPower, 0, recipe.energy())) { status = ENERGY; return; }
+                }
                 int duration=duration();
                 int base=parallel();
                 int low=1,high=Math.min(MachineTime.parallel(recipe.id(),base,duration),remaining),best=0;int[] consumed=null;Map<AEKey,Long> lightning=null;
@@ -483,10 +635,12 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
                 }
                 while(low<=high){int mid=low+(high-low)/2;var used=recipeMatches.match(recipe,inputs,inputFluid,mid);
                     Map<AEKey,Long> candidate=used==null?null:lightningPlan(recipe,mid,mode,lightningSearch);
-                    if(used!=null&&candidate!=null&&(mid<=base||getAECurrentPower()>=recipe.energy()*mid)
+                    if(used!=null&&candidate!=null&&(direct ? mid == 1 || FactoryEnergy.canPay(directPower, 0, recipe.energy()*mid)
+                            : mid<=base||getAECurrentPower()>=recipe.energy()*mid)
                             &&fits(products(recipe,mid),recipe.fluidOutput(),mid,false)){best=mid;consumed=used;lightning=candidate;low=mid+1;}else high=mid-1;}
                 if(best==0){status=LIGHTNING;continue;}
                 Work next=new Work();next.duration=duration;next.total=recipe.energy()*best;next.products=products(recipe,best);
+                next.directNetworkPower = direct;
                 next.dataFlow = (long) dataFlow * best;
                 next.fluid=recipe.fluidOutput().isEmpty()?FluidStack.EMPTY:recipe.fluidOutput().copyWithAmount(Math.toIntExact(MultiplicationUpgrade.amount(this,recipe.fluidOutput().getAmount(),best)));
                 next.lightning=lightning;
@@ -515,10 +669,15 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
                 return;
             }
         }
-        double target=work.total*nextTick/work.duration;
-        double needed=Math.max(0,target-work.paid);
-        double payment=extractAEPower(needed,Actionable.MODULATE,PowerMultiplier.ONE);work.paid+=payment;
-        if(payment>0)setChanged();
+        double target=work.directNetworkPower ? work.total : work.total*nextTick/work.duration;
+        if (work.paid < target) {
+            double before = work.paid;
+            if (work.directNetworkPower) {
+                var source = directPower == null ? networkPowerSource() : directPower;
+                if (source != null) work.paid = FactoryEnergy.pay(source, work.paid, target);
+            } else work.paid += extractAEPower(target - work.paid,Actionable.MODULATE,PowerMultiplier.ONE);
+            if (work.paid > before) setChanged();
+        }
         if(work.paid+1e-7<target){status=ENERGY;return;}
         work.ticks=nextTick;status=RUNNING;setChanged();
         if(work.ticks>=work.duration){
@@ -868,6 +1027,11 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
     }
     public List<ItemStack> takeExtraDrops(){
         var result=new ArrayList<>(multiplication.takeDrops());
+        for (int slot = 0; slot <= CraftingCoreBlockEntity.CENTER_SLOT; slot++) {
+            var stack = fusion.removeItemNoUpdate(slot);
+            if (!stack.isEmpty()) result.add(stack);
+        }
+        fusion.resetWork();
         if(work!=null){
             result.addAll(work.reserved);
             if (work.catalyzerProduced) result.addAll(work.products);
@@ -890,7 +1054,7 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
     @Override public void onChunkUnloaded(){mainNode.destroy();super.onChunkUnloaded();}
     public IEnergyStorage getForgeEnergyStorage(){return forgeEnergy;}
     @Override public double getAECurrentPower(){return stored;}
-    @Override public double getAEMaxPower(){return kind().baseEnergyCapacity()*machines();}
+    @Override public double getAEMaxPower(){return kind().baseEnergyCapacity() * (kind().isFusion() ? 1 : machines());}
     @Override public boolean isAEPublicPowerStorage(){return false;}
     @Override public AccessRestriction getPowerFlow(){return AccessRestriction.READ_WRITE;}
     @Override public double injectAEPower(double amount,Actionable mode){if(!Double.isFinite(amount)||amount<=0)return amount;double accepted=Math.min(amount,Math.max(0,getAEMaxPower()-stored));if(mode==Actionable.MODULATE&&accepted>0){stored+=accepted;setChanged();}return amount-accepted;}
@@ -913,6 +1077,7 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
     public static ItemStack loadStack(CompoundTag tag,HolderLookup.Provider lookup){var stack=ItemStack.parseOptional(lookup,tag.getCompound("Stack"));return stack.copyWithCount(Math.max(0,tag.getInt("Count")));}
     @Override protected void saveAdditional(CompoundTag tag,HolderLookup.Provider lookup){
         super.saveAdditional(tag,lookup);var list=new ListTag();for(var stack:items)list.add(saveStack(stack,lookup));tag.put("AdaptiveItems",list);
+        if (kind().isFusion() || fusion.hasMaterials()) tag.put("AdaptiveFusion", fusion.save(lookup));
         tag.put("InputFluid",inputFluid.saveOptional(lookup));tag.put("OutputFluid",outputFluid.saveOptional(lookup));
         tag.put("ResearchDecode",research().save(lookup));
         if (kind().isCatalyzer()) {
@@ -927,6 +1092,7 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
     @Override protected void loadAdditional(CompoundTag tag,HolderLookup.Provider lookup){
         super.loadAdditional(tag,lookup);items=NonNullList.withSize(SIZE,ItemStack.EMPTY);var list=tag.getList("AdaptiveItems",Tag.TAG_COMPOUND);
         for(int i=0;i<Math.min(SIZE,list.size());i++)items.set(i,loadStack(list.getCompound(i),lookup));
+        fusion.load(tag.getCompound("AdaptiveFusion"), lookup);
         inputFluid=FluidStack.parseOptional(lookup,tag.getCompound("InputFluid"));outputFluid=FluidStack.parseOptional(lookup,tag.getCompound("OutputFluid"));
         autoExport=tag.getBoolean("AutoExport");autoPullTeslaDust=tag.getBoolean("TeslaAutoPull");outputSides=tag.getInt("OutputSides")&63;stored=tag.getDouble("StoredAE");if(!Double.isFinite(stored)||stored<0)stored=0;
         catalyzerDust = tag.getBoolean("CatalyzerDust");
@@ -942,6 +1108,7 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
         net.minecraft.resources.ResourceLocation timeRecipe;
         int ticks,duration;double paid,total;boolean boosted=MultiplicationUpgrade.active(AdaptiveCompactFactoryBlockEntity.this),tesla,teslaExtreme;
         boolean catalyzer,catalyzerProduced;
+        boolean directNetworkPower;
         ItemStack catalyzerCatalyst = ItemStack.EMPTY;
         FluidStack catalyzerFluid = FluidStack.EMPTY;
         double catalyzerRate;
@@ -964,6 +1131,12 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
             if (dataFlow > 0) timeRecipe = FakeDataFlow.RECIPE;
             for(var entry:tag.getList("Reserved",Tag.TAG_COMPOUND))reserved.add(loadStack((CompoundTag)entry,lookup));
             for(var entry:tag.getList("Products",Tag.TAG_COMPOUND))products.add(loadStack((CompoundTag)entry,lookup));
+            directNetworkPower = tag.getBoolean("DirectNetworkPower");
+            if (directNetworkPower) timeRecipe = net.minecraft.resources.ResourceLocation.tryParse(tag.getString("DirectPowerRecipe"));
+            else if (!tag.contains("DirectNetworkPower") && kind() == AdaptiveKind.REAL) {
+                timeRecipe = FakeRecipes.legacyNetworkPowerRecipe(products, reserved, total, boosted);
+                directNetworkPower = timeRecipe != null;
+            }
             reservedFluid=FluidStack.parseOptional(lookup,tag.getCompound("ReservedFluid"));fluid=FluidStack.parseOptional(lookup,tag.getCompound("Fluid"));
             lightning=com.appliedmoremachines.factory.FactoryAmounts.load(tag.getList("Lightning",Tag.TAG_COMPOUND),lookup);
             lightningPaid=com.appliedmoremachines.factory.FactoryAmounts.load(tag.getList("LightningPaid",Tag.TAG_COMPOUND),lookup);
@@ -972,6 +1145,8 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
             lightning=new LinkedHashMap<>(lightning);lightningPaid=new LinkedHashMap<>(lightningPaid);lightningOutput=new LinkedHashMap<>(lightningOutput);
         }
         CompoundTag save(HolderLookup.Provider lookup){var tag=new CompoundTag();tag.putInt("Ticks",ticks);tag.putInt("Duration",duration);tag.putDouble("Paid",paid);tag.putDouble("Total",total);tag.putBoolean("Boosted",boosted);tag.putBoolean("Tesla",tesla);tag.putBoolean("TeslaExtreme",teslaExtreme);
+            tag.putBoolean("DirectNetworkPower", directNetworkPower);
+            if (directNetworkPower && timeRecipe != null) tag.putString("DirectPowerRecipe", timeRecipe.toString());
             if (catalyzer) {
                 tag.putBoolean("Catalyzer", true);
                 tag.putBoolean("CatalyzerProduced", catalyzerProduced);

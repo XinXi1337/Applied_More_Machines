@@ -104,7 +104,6 @@ public final class ReactorRecipes {
         }
         int customCount = result.size();
         for (var holder : loaded) {
-            if (!catalog.allows(holder.id())) continue;
             Object recipe = holder.value();
             boolean supported = false;
             for (Class<?> type = recipe.getClass(); type != null; type = type.getSuperclass())
@@ -130,9 +129,8 @@ public final class ReactorRecipes {
         catch (ReflectiveOperationException | RuntimeException ex) {
             AppliedMoreMachines.LOGGER.warn("Cannot read Extreme Reactors fuel mappings", ex);
         }
-        result.subList(customCount, result.size()).removeIf(entry -> !catalog.allows(entry.id()));
-        result.subList(customCount, result.size()).replaceAll(entry -> new Entry(entry.id(), entry.inputs(), entry.outputs(),
-                catalog.energy(entry.id(), entry.energy()), entry.nativeFuel()));
+        result.subList(customCount, result.size()).removeIf(entry -> !entry.outputs().isEmpty()
+                && !catalog.allowsPrimary(entry.outputs().getFirst().what().getId()));
         List<Entry> snapshot = List.copyOf(result);
         CACHE.put(level, new Snapshot(generation, manager, loaded, snapshot));
         return snapshot;

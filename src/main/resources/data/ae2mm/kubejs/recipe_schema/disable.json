@@ -1,0 +1,18 @@
+{
+  "keys": [
+    {
+      "name": "machine",
+      "type": "id",
+      "role": "other"
+    },
+    {
+      "name": "output",
+      "type": "id",
+      "role": "other"
+    }
+  ],
+  "unique": [
+    "machine",
+    "output"
+  ]
+}

@@ -75,6 +75,9 @@
       "id": "ae2mm:ae_atomic_reconstructor",
       "required": false
     },
+    {"id": "ae2mm:ae_hammer", "required": false},
+    {"id": "ae2mm:ae_sieve", "required": false},
+    {"id": "ae2mm:ae_quests_detector", "required": false},
     {
       "id": "ae2mm:ae_bee_nest",
       "required": false

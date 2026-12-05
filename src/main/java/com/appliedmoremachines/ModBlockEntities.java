@@ -62,6 +62,16 @@ public final class ModBlockEntities {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ReconstructorBlockEntity>> AE_ATOMIC_RECONSTRUCTOR =
             ModBlocks.AE_ATOMIC_RECONSTRUCTOR == null ? null : BLOCK_ENTITIES.register(ReconstructorBlockEntity.ID,
                     () -> BlockEntityType.Builder.of(ReconstructorBlockEntity::new, ModBlocks.AE_ATOMIC_RECONSTRUCTOR.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<HammerBlockEntity>> AE_HAMMER =
+            ModBlocks.AE_HAMMER == null ? null : BLOCK_ENTITIES.register(HammerBlockEntity.ID,
+                    () -> BlockEntityType.Builder.of(HammerBlockEntity::new, ModBlocks.AE_HAMMER.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SieveBlockEntity>> AE_SIEVE =
+            ModBlocks.AE_SIEVE == null ? null : BLOCK_ENTITIES.register(SieveBlockEntity.ID,
+                    () -> BlockEntityType.Builder.of(SieveBlockEntity::new, ModBlocks.AE_SIEVE.get()).build(null));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<QuestDetectorBlockEntity>> AE_QUESTS_DETECTOR =
+            ModBlocks.AE_QUESTS_DETECTOR == null ? null : BLOCK_ENTITIES.register(QuestDetectorBlock.ID,
+                    () -> BlockEntityType.Builder.of(QuestDetectorBlockEntity::new, ModBlocks.AE_QUESTS_DETECTOR.get()).build(null));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<BeeNestBlockEntity>> AE_BEE_NEST =
             ModBlocks.AE_BEE_NEST == null ? null : BLOCK_ENTITIES.register(BeeNestBlockEntity.ID,
                     () -> BlockEntityType.Builder.of(BeeNestBlockEntity::new, ModBlocks.AE_BEE_NEST.get()).build(null));

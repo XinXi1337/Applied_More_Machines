@@ -46,7 +46,7 @@ public final class FactoryPatternBlockEntity extends BaseContainerBlockEntity
         @Override public int size() { return SLOT_COUNT; }
         @Override public int getSlotLimit(int slot) { return 1; }
         @Override public ItemStack getStackInSlot(int slot) { return getItem(slot); }
-        @Override public boolean isItemValid(int slot, ItemStack stack) { return canPlaceItem(slot, stack); }
+        @Override public boolean isItemValid(int slot, ItemStack stack) { return isVisibleInTerminal() && canPlaceItem(slot, stack); }
         @Override public void setItemDirect(int slot, ItemStack stack) { setItem(slot, stack.copy()); }
         @Override public void sendChangeNotification(int slot) { setChanged(); }
     };

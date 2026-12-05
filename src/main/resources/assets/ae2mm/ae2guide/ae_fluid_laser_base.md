@@ -32,9 +32,9 @@ Without a Healing addon each fluid is limited to an average of 80 mB/second. Hea
 
 ## Upgrades
 
-The first five slots use the AE Dissolution Chamber rules: up to four Acceleration Cards, four Meteorite Overclock Cards and one each of Speed, Efficiency and Processing addons, Tiers 3–6. Each kind occupies a single slot. The sixth slot is dedicated to one Healing addon, Tier 1–6. Shift-click installation and sneak-right-click installation are supported.
+The first five slots use the AE Dissolution Chamber rules: up to four Acceleration Cards, four Meteorite Overclock Cards and one each of Speed, Efficiency and Processing addons. Tiers 1–2 come from Industrial Foregoing and Tiers 3–6 come from either expansion. Each kind occupies a single slot. The sixth slot is dedicated to one Healing addon, Tier 1–6. Shift-click installation and sneak-right-click installation are supported.
 
-The base duration is 160 ticks. Each Acceleration Card subtracts 10 ticks; each Overclock Card subtracts 20. Speed Tiers 3–6 multiply duration by 80%/70%/60%/50%, and Efficiency by 70%/60%/50%/40%, rounded up to at least one tick. Processing Tiers 3–6 provide total parallel 4/5/6/7. Maximum speed is 8 ticks before rate limiting. Equipment, catalyst, upgrade or recipe changes reset unpaid work.
+The base duration is 160 ticks. Each Acceleration Card subtracts 10 ticks; each Overclock Card subtracts 20. Speed Tiers 1–6 multiply duration by 95%/90%/80%/70%/60%/50%, and Efficiency by 90%/80%/70%/60%/50%/40%, rounded up to at least one tick. Processing Tiers 1–6 provide total parallel of 2/3/4/5/6/7. Maximum speed is 8 ticks before rate limiting. Equipment, catalyst, upgrade or recipe changes reset unpaid work.
 
 ## Power and output
 

@@ -81,6 +81,14 @@ public final class MultiblockDisplayRenderer implements BlockEntityRenderer<Mult
                         AdaptiveCompactFactoryScreen.formatTeslaCount(screen.energyBalance())), .14f, GREEN, pose, buffers);
                 line(Component.translatable(screen.energyConnected() ? "gui.ae2mm.energy_hub.connected" : "gui.ae2mm.energy_hub.disconnected"),
                         .28f, screen.energyConnected() ? GREEN : YELLOW, pose, buffers);
+            } else if (screen.role() == MultiblockDisplayBlockEntity.Role.IMMERSIVE_TOWER_CONTROLLER) {
+                line(Component.translatable("gui.ae2mm.mystic_projection.screen_controller"), -.28f, TITLE, pose, buffers);
+                line(Component.translatable(screen.formed() ? "gui.ae2mm.mystic_projection.good"
+                        : "gui.ae2mm.mystic_projection.unformed"), -.14f, screen.formed() ? GREEN : YELLOW, pose, buffers);
+                line(Component.translatable("gui.ae2mm.mystic_projection.parallel", screen.clientParallel()), 0, GREEN, pose, buffers);
+                line(Component.translatable("gui.ae2mm.mystic_projection.speed", screen.clientDuration()), .14f, GREEN, pose, buffers);
+                line(Component.translatable(screen.clientConnected() ? "gui.ae2mm.mystic_projection.connected"
+                        : "gui.ae2mm.mystic_projection.disconnected"), .28f, screen.clientConnected() ? GREEN : YELLOW, pose, buffers);
             } else if (screen.role() == MultiblockDisplayBlockEntity.Role.ENERGY_HUB_UPGRADE) {
                 line(Component.translatable("gui.ae2mm.energy_hub.upgrade"), -.055f, TITLE, pose, buffers);
                 line(Component.translatable("gui.ae2mm.energy_hub.open_upgrade"), .065f, GREEN, pose, buffers);

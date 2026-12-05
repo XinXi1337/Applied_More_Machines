@@ -20,14 +20,20 @@ public final class WorldInteractionMenu extends AbstractContainerMenu {
     public static final int FIRST_STAGE_X = 44, SECOND_STAGE_X = 80, RESULT_X = 116;
     public static final int PLAYER_START = 12, HOTBAR_START = PLAYER_START + 27, PLAYER_END = HOTBAR_START + 9;
     public static final int UPGRADE_START = PLAYER_END, UPGRADE_COUNT = SIZE - UPGRADE;
-    public static final int DATA_COUNT = 6, MAIN_PAGE = 100, CONFIG_PAGE = 101, TOGGLE_EFFECTS = 102;
+    public static final int DATA_COUNT = 10, MAIN_PAGE = 100, CONFIG_PAGE = 101, TOGGLE_EFFECTS = 102;
     static final int EFFECTS_DISABLED_DATA = 5;
+
+    private static final class ClientInventory extends SimpleContainer {
+        private ClientInventory() { super(SIZE); }
+        @Override public int getMaxStackSize() { return Integer.MAX_VALUE; }
+        @Override public int getMaxStackSize(ItemStack stack) { return Integer.MAX_VALUE; }
+    }
 
     private final Container machine;
     private final ContainerData data;
     private boolean configurationOpen;
 
-    public WorldInteractionMenu(int id, Inventory inventory) { this(id, inventory, new SimpleContainer(SIZE)); }
+    public WorldInteractionMenu(int id, Inventory inventory) { this(id, inventory, new ClientInventory()); }
 
     public WorldInteractionMenu(int id, Inventory inventory, Container machine) {
         super(ModMenus.AE_WORLD_INTERACTION_MACHINE.get(), id);
@@ -59,11 +65,31 @@ public final class WorldInteractionMenu extends AbstractContainerMenu {
         machine.startOpen(inventory.player);
     }
 
+    private int slotLimit(int slot, ItemStack stack) {
+        if (slot >= UPGRADE) return 1;
+        int low = slot < OUTPUT ? 6 : 8;
+        int limit = (data.get(low) & 65535) | (data.get(low + 1) & 65535) << 16;
+        return limit == 0 ? Math.min(64, stack.getMaxStackSize()) : limit;
+    }
+
     private class PageSlot extends Slot {
         PageSlot(Container container, int index, int x, int y) { super(container, index, x, y); }
         @Override public boolean isActive() { return !configurationOpen; }
         @Override public boolean mayPlace(ItemStack stack) { return isActive() && super.mayPlace(stack); }
         @Override public boolean mayPickup(Player player) { return isActive() && super.mayPickup(player); }
+        @Override public int getMaxStackSize() { return container == machine ? slotLimit(getContainerSlot(), ItemStack.EMPTY) : super.getMaxStackSize(); }
+        @Override public int getMaxStackSize(ItemStack stack) { return container == machine ? slotLimit(getContainerSlot(), stack) : super.getMaxStackSize(stack); }
+        @Override public ItemStack safeInsert(ItemStack stack, int amount) {
+            return !getItem().isEmpty() && getItem().getCount() >= getMaxStackSize(stack) ? stack : super.safeInsert(stack, amount);
+        }
+        @Override public ItemStack remove(int amount) { return super.remove(Math.min(amount, getItem().getMaxStackSize())); }
+        @Override public java.util.Optional<ItemStack> tryRemove(int amount, int max, Player player) {
+            if (!mayPickup(player) || amount <= 0 || max <= 0) return java.util.Optional.empty();
+            var taken = remove(Math.min(amount, max));
+            if (taken.isEmpty()) return java.util.Optional.empty();
+            if (!hasItem()) setByPlayer(ItemStack.EMPTY, taken);
+            return java.util.Optional.of(taken);
+        }
     }
 
     public boolean autoExport() { return data.get(0) != 0; }
@@ -122,6 +148,10 @@ public final class WorldInteractionMenu extends AbstractContainerMenu {
 
     @Override public void clicked(int index, int button, ClickType type, Player player) {
         if (configurationOpen) return;
+        if (index >= 0 && index < slots.size() && (type == ClickType.SWAP || type == ClickType.CLONE)) {
+            var slot = slots.get(index);
+            if (slot.container == machine && slot.getItem().getCount() > slot.getItem().getMaxStackSize()) return;
+        }
         super.clicked(index, button, type, player);
     }
 

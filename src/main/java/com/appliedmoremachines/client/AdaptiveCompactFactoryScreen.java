@@ -59,7 +59,8 @@ public final class AdaptiveCompactFactoryScreen extends AbstractContainerScreen<
         super(menu, inventory, title); imageWidth = MAIN_WIDTH; imageHeight = MAIN_HEIGHT;
     }
     public boolean isRecipeAreaAvailable() {
-        return !configurationOpen && !menu.catalyzerSelectorOpen() && menu.kind() != com.appliedmoremachines.adaptive.AdaptiveKind.NONE && menu.getCarried().isEmpty();
+        return !configurationOpen && !menu.catalyzerSelectorOpen() && menu.kind() != com.appliedmoremachines.adaptive.AdaptiveKind.NONE
+                && !menu.kind().isSelf() && menu.getCarried().isEmpty();
     }
     public Rect2i recipeArea() {
         return menu.kind().isTesla() ? new Rect2i(84, 2, 8, 40) : new Rect2i(menu.kind().progressX, menu.kind().isCatalyzer() ? 25 : 48, 24, 18);
@@ -259,7 +260,20 @@ public final class AdaptiveCompactFactoryScreen extends AbstractContainerScreen<
             g.blit(texture(), leftPos + tx, topPos + ty, tx, ty, width, 1, 256, 256); }
     }
     @Override protected void renderLabels(GuiGraphics g, int mx, int my) {
-        if (!configurationOpen) return;
+        if (!configurationOpen) {
+            if (menu.kind().isSelf()) {
+                int count = Math.clamp(menu.slots.getFirst().getItem().getCount(), 1, 8) + 1;
+                String compact = Component.translatable("gui.ae2mm.adaptive_self_compact").getString();
+                var title = Component.translatable("gui.ae2mm.adaptive_self_title", compact.repeat(count));
+                var lines = font.split(title, MAIN_WIDTH - 16);
+                int y = (100 - lines.size() * font.lineHeight) / 2;
+                for (var line : lines) {
+                    g.drawString(font, line, (MAIN_WIDTH - font.width(line)) / 2, y, BORDER, false);
+                    y += font.lineHeight;
+                }
+            }
+            return;
+        }
         g.drawString(font, Component.translatable("gui.ae2mm.output_configuration"), 8, 9, BORDER, false);
         drawSideLabel(g, InfusionOutputSide.TOP, 78, 50);
         drawSideLabel(g, InfusionOutputSide.LEFT, 42, 82);

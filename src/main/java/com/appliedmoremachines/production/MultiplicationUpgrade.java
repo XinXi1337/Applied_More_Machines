@@ -78,6 +78,7 @@ public final class MultiplicationUpgrade extends SimpleContainer {
     }
     public void retain(AEKey key, long amount) { if (amount > 0) retain(Map.of(key, amount)); }
     public boolean hasPending() { return !pending.isEmpty() || !unresolved.isEmpty(); }
+    public boolean hasUnresolvedPending() { return !unresolved.isEmpty(); }
     public Map<AEKey, Long> pendingSnapshot() {
         return new LinkedHashMap<>(pending);
     }

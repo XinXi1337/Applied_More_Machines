@@ -2,7 +2,6 @@ package com.appliedmoremachines;
 
 import appeng.api.networking.security.IActionSource;
 import appeng.api.stacks.AEItemKey;
-import com.appliedmoremachines.factory.FactoryUpgradeOrders;
 import com.appliedmoremachines.factory.FactoryUpgrades;
 import com.appliedmoremachines.power.EnergyHubCardFeedback;
 import com.appliedmoremachines.power.EnergyHubDyson;
@@ -45,7 +44,6 @@ public final class EnergyHubMenu extends AbstractContainerMenu {
     private final int[] generatorSlots = new int[GENERATOR_COUNT];
     private final ArrayDeque<Integer> selection = new ArrayDeque<>();
     private final Player viewer;
-    private FactoryUpgradeOrders.Attempt attempt;
     private List<Component> messages = List.of();
     private long expires, highlightedUntil;
     private int highlighted = -1;
@@ -69,7 +67,7 @@ public final class EnergyHubMenu extends AbstractContainerMenu {
                 @Override public void set(int i, int value) { generators[i] = value; }
                 @Override public int getCount() { return generators.length; }
             });
-            var storage = display == null ? new SimpleContainer(MysticProjectionMenu.MATERIAL_SLOTS) : display.energyUpgradeItems();
+            var storage = display == null ? MultiblockDisplayBlockEntity.generatorInventory(() -> {}) : display.energyUpgradeItems();
             var order = new java.util.ArrayList<Integer>();
             for (var family : EnergyHubGenerators.ALL) if (!family.available().isEmpty()) order.add(family.ordinal());
             for (var family : EnergyHubGenerators.ALL) if (family.available().isEmpty()) order.add(family.ordinal());
@@ -88,6 +86,19 @@ public final class EnergyHubMenu extends AbstractContainerMenu {
                     }
                     @Override public int getMaxStackSize() {
                         return familyIndex < GENERATOR_COUNT ? machineLimit(familyIndex) : super.getMaxStackSize();
+                    }
+                    @Override public int getMaxStackSize(ItemStack stack) {
+                        return familyIndex < GENERATOR_COUNT && acceptsGenerator(familyIndex, getItem(), stack)
+                                ? machineLimit(familyIndex) : super.getMaxStackSize(stack);
+                    }
+                    @Override public java.util.Optional<ItemStack> tryRemove(int amount, int maximum, Player player) {
+                        if (!mayPickup(player) || !hasItem()) return java.util.Optional.empty();
+                        int count = Math.min(Math.min(amount, maximum), getItem().getMaxStackSize());
+                        return count <= 0 ? java.util.Optional.empty() : java.util.Optional.ofNullable(remove(count)).filter(stack -> !stack.isEmpty());
+                    }
+                    @Override public ItemStack safeInsert(ItemStack stack, int amount) {
+                        if (!mayPlace(stack) || getItem().getCount() >= getMaxStackSize(stack)) return stack;
+                        return super.safeInsert(stack, amount);
                     }
                     @Override public void setChanged() {
                         super.setChanged();
@@ -206,13 +217,6 @@ public final class EnergyHubMenu extends AbstractContainerMenu {
 
     @Override public void broadcastChanges() {
         syncFlags();
-        if (attempt != null && (attempt.submitted() || attempt.done())) {
-            if (attempt.submitted()) send(List.of(text("success")), true);
-            else if (attempt.missingAmounts().isEmpty()) send(List.of(text("failed")), false);
-            else send(attempt.missingAmounts().entrySet().stream().limit(128).map(e -> (Component)text("missing",
-                    e.getKey().getDisplayName(), e.getValue())).toList(), false);
-            attempt = null;
-        }
         if (upgrade && display != null && mode() == FEEDING && latest() >= 0) {
             var hub = display.energyController();
             if (hub != null) {
@@ -292,10 +296,10 @@ public final class EnergyHubMenu extends AbstractContainerMenu {
             } else if (installedGenerator >= 0 && mode() == CATALOG && player.getAbilities().mayBuild)
                 installMachine(player, EnergyHubGenerators.ALL.get(installedGenerator));
             else return false;
-            broadcastChanges();
+            if (player.containerMenu == this) broadcastChanges();
             return true;
         }
-        if (action == PROJECT) display.toggleProjection();
+        if (action == PROJECT) display.toggleProjection(player.getUUID());
         else if (action == PLACE && !display.formed() && player.getAbilities().mayBuild) EnergyHubOperations.place(display, player);
         else if (action == DISMANTLE && display.formed() && player.getAbilities().mayBuild) display.recordDismantle(player, true);
         else return false;
@@ -369,10 +373,9 @@ public final class EnergyHubMenu extends AbstractContainerMenu {
         var hub = display.energyController();
         var grid = hub == null ? null : hub.energyOrderGrid();
         if (grid == null) { send(List.of(text("inactive")), false); return; }
-        if (hub.energyOrders().busy()) { send(List.of(text("busy")), false); return; }
         if (selection.isEmpty() || !player.getAbilities().mayBuild) return;
         var storage = grid.getStorageService().getInventory();
-        var source = IActionSource.ofPlayer(player, hub.energyOrders());
+        var source = IActionSource.ofPlayer(player);
         var materials = new FactoryUpgrades.MaterialSources(storage, player.getInventory(), source);
         var required = new LinkedHashMap<AEItemKey, Long>();
         var assemblies = new LinkedHashMap<AEItemKey, Long>();
@@ -406,11 +409,28 @@ public final class EnergyHubMenu extends AbstractContainerMenu {
         });
         if (!missing.isEmpty()) { send(missing, false); return; }
         if (required.isEmpty()) { send(List.of(text("enough")), false); return; }
-        var next = new FactoryUpgradeOrders.Attempt(true);
-        if (hub.energyOrders().start(grid, required, source, next)) {
-            attempt = next;
-            send(List.of(text("planning")), false);
-        } else send(List.of(text("failed")), false);
+        if (!(player instanceof ServerPlayer serverPlayer) || !EnergyHubCrafting.open(display, serverPlayer, required, false))
+            send(List.of(text("failed")), false);
+    }
+
+    @Override public void clicked(int index, int button, net.minecraft.world.inventory.ClickType type, Player player) {
+        if (upgrade && index >= 0 && index < MysticProjectionMenu.MATERIAL_SLOTS) {
+            var slot = getSlot(index);
+            if (!slot.isActive()) return;
+            var installed = slot.getItem();
+            if (!installed.isEmpty() && installed.getCount() > installed.getMaxStackSize()) {
+                if (type == net.minecraft.world.inventory.ClickType.SWAP) {
+                    if ((button >= 0 && button < 9 || button == Inventory.SLOT_OFFHAND) && player.getInventory().getItem(button).isEmpty()) {
+                        var removed = slot.safeTake(installed.getMaxStackSize(), installed.getMaxStackSize(), player);
+                        if (!removed.isEmpty()) player.getInventory().setItem(button, removed);
+                    }
+                    return;
+                }
+                if (type == net.minecraft.world.inventory.ClickType.PICKUP && !getCarried().isEmpty()
+                        && !ItemStack.isSameItemSameComponents(installed, getCarried())) return;
+            }
+        }
+        super.clicked(index, button, type, player);
     }
 
     @Override public ItemStack quickMoveStack(Player player, int index) {
@@ -423,14 +443,25 @@ public final class EnergyHubMenu extends AbstractContainerMenu {
         int hotbar = start + 27;
         int end = hotbar + 9;
         boolean moved;
-        if (index < start) moved = moveItemStackTo(stack, start, end, true);
+        if (index < start) {
+            moved = false;
+            while (!stack.isEmpty()) {
+                var part = stack.copyWithCount(Math.min(stack.getCount(), stack.getMaxStackSize()));
+                int count = part.getCount();
+                if (!moveItemStackTo(part, start, end, true)) break;
+                stack.shrink(count - part.getCount());
+                moved = true;
+            }
+        }
         else {
             moved = false;
             if (upgrade && mode() == NORMAL) {
                 var family = EnergyHubGenerators.ALL.stream().filter(f -> !f.assembled() && f.match(stack) != null).findFirst();
                 if (family.isPresent()) {
                     int target = generatorSlots[family.get().ordinal()];
-                    moved = moveItemStackTo(stack, target, target + 1, false);
+                    int before = stack.getCount();
+                    getSlot(target).safeInsert(stack, before);
+                    moved = stack.getCount() < before;
                 }
             }
             if (!moved) moved = index < hotbar ? moveItemStackTo(stack, hotbar, end, false)

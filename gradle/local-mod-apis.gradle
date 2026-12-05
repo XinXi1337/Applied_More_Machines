@@ -9,6 +9,9 @@ import java.util.zip.ZipFile
 // Compile APIs are pinned independently of the user-managed runtime modpack.
 // Only .class files are read out of existing JARs; no JAR is created or changed.
 ext.localModApiSpecs = [
+    [id: 'ftbquests', label: 'FTB Quests', directory: 'run/mods', pattern: '*ftb-quests-neoforge-*.jar', marker: 'dev/ftb/mods/ftbquests/quest/ServerQuestFile.class'],
+    [id: 'ftbteams', label: 'FTB Teams', directory: 'run/mods', pattern: '*ftb-teams-neoforge-*.jar', marker: 'dev/ftb/mods/ftbteams/api/FTBTeamsAPI.class'],
+    [id: 'architectury', label: 'Architectury', directory: 'run/mods', pattern: '*architectury-*-neoforge.jar', marker: 'dev/architectury/event/Event.class'],
     [id: 'jdte', label: 'JDT Extras', directory: 'run/mods', pattern: '*jdte-*.jar', marker: 'com/jdte/common/blockentities/UltimateTimeWandTargetRuntime.class'],
     [id: 'aa', label: 'Actually Additions', directory: 'run/mods', pattern: '*actuallyadditions-*.jar', marker: 'de/ellpeck/actuallyadditions/mod/crafting/LaserRecipe.class'],
     [id: 'powah', label: 'Powah', directory: 'run/mods', pattern: '*Powah-*.jar', marker: 'owmii/powah/Powah.class'],

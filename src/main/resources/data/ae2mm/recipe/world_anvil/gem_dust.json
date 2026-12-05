@@ -5,13 +5,13 @@
       "modid": "apotheosis"
     }
   ],
-  "type": "ae2mm:world_anvil",
-  "ingredients": [
+  "type": "ae2mm:anvil",
+  "input": [
     {
       "item": "apotheosis:gem"
     }
   ],
-  "result": {
+  "output": {
     "id": "apotheosis:gem_dust"
   }
 }

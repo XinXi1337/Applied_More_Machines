@@ -43,7 +43,7 @@ public final class OccultismRecipes {
     private static long generation;
 
     private OccultismRecipes() {}
-    public static boolean loaded() { return ModList.get().isLoaded("occultism") && ModList.get().isLoaded("modonomicon"); }
+    public static boolean loaded() { var mods = ModList.get(); return mods != null && mods.isLoaded("occultism") && mods.isLoaded("modonomicon"); }
     public static synchronized void invalidate() { generation++; CACHES.clear(); }
     static ResourceLocation id(String path) { return ResourceLocation.fromNamespaceAndPath("occultism", path); }
 
@@ -124,7 +124,7 @@ public final class OccultismRecipes {
             var centerStack = stacks.get(center);
             if (!recipe.center().test(centerStack)) continue;
             var result = output(recipe, centerStack);
-            if (result.isEmpty() || !Map.of(AEItemKey.of(result), (long) result.getCount()).equals(outputs)) continue;
+            if (!matchesOutput(recipe, result, outputs)) continue;
             var other = new ArrayList<>(stacks);
             other.remove(center);
             int[] allocation = allocate(other, needed.subList(1, needed.size()));
@@ -138,6 +138,27 @@ public final class OccultismRecipes {
             return new Match(recipe, Map.copyOf(inputs), Map.copyOf(outputs), Map.copyOf(returns));
         }
         return null;
+    }
+
+    private static boolean matchesOutput(Entry recipe, ItemStack result, Map<AEKey, Long> outputs) {
+        if (result.isEmpty()) return false;
+        if (Map.of(AEItemKey.of(result), (long) result.getCount()).equals(outputs)) return true;
+        // Older patterns may have captured a native miner before its item filled the default fields.
+        // Do not normalize arbitrary different names, stats or other data on the expected output.
+        if (!isMiner(result) || outputs.size() != 1) return false;
+        var output = outputs.entrySet().iterator().next();
+        if (!(output.getKey() instanceof AEItemKey key) || key.getItem() != result.getItem()
+                || output.getValue() != result.getCount()) return false;
+        var offered = key.toStack(result.getCount());
+        offered.getMaxStackSize();
+        return ItemStack.matches(result, offered);
+    }
+
+    private static boolean isMiner(ItemStack stack) {
+        for (Class<?> type = stack.getItem().getClass(); type != null; type = type.getSuperclass()) {
+            if (type.getName().equals("com.klikli_dev.occultism.common.item.spirit.MinerSpiritItem")) return true;
+        }
+        return false;
     }
 
     private static int[] allocate(List<ItemStack> stacks, List<Ingredient> needed) {
@@ -171,11 +192,17 @@ public final class OccultismRecipes {
             if (durability > 0) result.set(DataComponents.MAX_DAMAGE, durability);
             if (rarity != null) result.set(DataComponents.RARITY, rarity);
         }
+        if (isMiner(result)) result.getMaxStackSize();
         if (!recipe.named()) return result;
         var component = (DataComponentType<String>)BuiltInRegistries.DATA_COMPONENT_TYPE.get(id("spirit_name"));
         if (component == null) return ItemStack.EMPTY;
         var value = activation.get(component);
-        if (value == null || value.isBlank()) return ItemStack.EMPTY;
+        if (value == null || value.isBlank()) {
+            // The ancient miner uses an unnamed dimension core, not a bound book.
+            // Its AE output needs one stable name shared by the preview, pattern and result.
+            if (!id("ritual/misc_miner_ancient_eldritch").equals(recipe.id())) return ItemStack.EMPTY;
+            value = "Ancient Eldritch";
+        }
         result.set(component, value);
         return result;
     }
@@ -185,14 +212,14 @@ public final class OccultismRecipes {
     }
 
     private record Ritual(Method kind, Method pentacle, Method activation, Method sacrifice, Method tool,
-            Method entity, Method entityTag, Method nbt, Method copies, Method command) {
+            Method entity, Method entityTag, Method nbt, Method copies, Method command, Method job) {
         static Ritual create() {
             try {
                 var type = Class.forName("com.klikli_dev.occultism.crafting.recipe.RitualRecipe");
                 return new Ritual(type.getMethod("getRitualType"), type.getMethod("getPentacleId"), type.getMethod("getActivationItem"),
                         type.getMethod("requiresSacrifice"), type.getMethod("getItemToUse"), type.getMethod("getEntityToSummon"),
                         type.getMethod("getEntityTagToSummon"), type.getMethod("getEntityNbt"), type.getMethod("getSummonNumber"),
-                        type.getMethod("getCommand"));
+                        type.getMethod("getCommand"), type.getMethod("getSpiritJobType"));
             } catch (ReflectiveOperationException | LinkageError ex) {
                 AppliedMoreMachines.LOGGER.warn("Occultism ritual API unavailable", ex);
                 return null;
@@ -237,8 +264,13 @@ public final class OccultismRecipes {
                 }
                 if (egg == null) continue;
                 var output = new ItemStack(egg, count);
-                if (nbt.invoke(source) instanceof CompoundTag data && !data.isEmpty()) {
-                    var entityData = data.copy();
+                var entityData = nbt.invoke(source) instanceof CompoundTag data ? data.copy() : new CompoundTag();
+                if (path.equals("summon_spirit_with_job") && job.invoke(source) instanceof ResourceLocation jobId) {
+                    var jobData = entityData.getCompound("spiritJob");
+                    jobData.putString("factoryId", jobId.toString());
+                    entityData.put("spiritJob", jobData);
+                }
+                if (!entityData.isEmpty()) {
                     entityData.putString("id", entityId.toString());
                     output.set(DataComponents.ENTITY_DATA, CustomData.of(entityData));
                 }

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "ae2mm:block/ae_sieve"
+    },
+    "facing=east": {
+      "y": 90,
+      "model": "ae2mm:block/ae_sieve"
+    },
+    "facing=south": {
+      "y": 180,
+      "model": "ae2mm:block/ae_sieve"
+    },
+    "facing=west": {
+      "y": 270,
+      "model": "ae2mm:block/ae_sieve"
+    }
+  }
+}

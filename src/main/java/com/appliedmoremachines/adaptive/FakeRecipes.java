@@ -1,5 +1,6 @@
 package com.appliedmoremachines.adaptive;
 
+import appeng.api.config.PowerUnit;
 import appeng.api.stacks.AEFluidKey;
 import appeng.api.stacks.AEItemKey;
 import com.appliedmoremachines.processing.MachineProcessingRecipe;
@@ -21,6 +22,8 @@ import com.appliedmoremachines.integration.FakeDataFlow;
 public final class FakeRecipes {
     public static final int ENERGY = 4000;
     private static final String PATH_PREFIX = "fake/";
+    private static final String FLOATING_MATTER = "floating_matter";
+    private static final String FIRMAMENT_DUST = "firmament_dust";
     public record Entry(ResourceLocation id, FakeTier tier, List<ItemStack> inputs, ItemStack output,
             FluidStack fluidInput, FluidStack fluidOutput, double energy, boolean custom) {
         public Entry {
@@ -38,6 +41,10 @@ public final class FakeRecipes {
         @Override public FluidStack fluidInput() { return fluidInput.copy(); }
         @Override public FluidStack fluidOutput() { return fluidOutput.copy(); }
         public int dataFlow() { return !custom && id.equals(FakeDataFlow.RECIPE) ? 1000 : 0; }
+        public boolean directNetworkPower() {
+            return !custom && id.getNamespace().equals("ae2mm")
+                    && (id.getPath().equals(PATH_PREFIX + FLOATING_MATTER) || id.getPath().equals(PATH_PREFIX + FIRMAMENT_DUST));
+        }
         public List<ItemStack> displayInputs() {
             if (custom) return inputs();
             if (dataFlow() > 0) {
@@ -55,6 +62,8 @@ public final class FakeRecipes {
                 case PATH_PREFIX + "matter_ball_ingot" -> ring(Items.IRON_INGOT, Items.WHITE_DYE);
                 case PATH_PREFIX + "matter_ball_block" -> ring(Items.IRON_BLOCK, Items.WHITE_DYE);
                 case PATH_PREFIX + "singularity" -> ring(item("ae2:fluix_pearl"), item("ae2:matter_ball"));
+                case PATH_PREFIX + "creeper_head", PATH_PREFIX + "skeleton_skull", PATH_PREFIX + "zombie_head" ->
+                        ring(inputs.getFirst().getItem(), inputs.get(1).getItem());
                 case PATH_PREFIX + "data_meteorite_0", PATH_PREFIX + "data_meteorite_1", PATH_PREFIX + "data_meteorite_2" ->
                         java.util.stream.IntStream.range(0, 9).mapToObj(i -> i == 4 ? inputs.get(2).copy()
                                 : inputs.get(i % 2).copyWithCount(1)).toList();
@@ -87,27 +96,39 @@ public final class FakeRecipes {
         private static final List<Entry> ALL = create();
     }
     public static List<Entry> all() { return Catalog.ALL; }
+
+    public static ResourceLocation legacyNetworkPowerRecipe(List<ItemStack> products, List<ItemStack> reserved, double total, boolean boosted) {
+        if (products.size() != 1 || reserved.isEmpty()) return null;
+        var product = products.getFirst();
+        var item = BuiltInRegistries.ITEM.getKey(product.getItem());
+        if (!item.getNamespace().equals("ae2lt") || !item.getPath().equals(FLOATING_MATTER) && !item.getPath().equals(FIRMAMENT_DUST)) return null;
+        int unit = boosted ? 96 : 64;
+        if (product.getCount() <= 0 || product.getCount() % unit != 0) return null;
+        int copies = product.getCount() / unit;
+        for (var entry : all()) {
+            if (!entry.directNetworkPower() || !product.is(entry.output.getItem()) || total != entry.energy() * copies) continue;
+            var used = entry.nativeEntry().match(reserved, FluidStack.EMPTY, copies);
+            if (used != null && java.util.stream.IntStream.range(0, used.length).allMatch(i -> used[i] == reserved.get(i).getCount())) return entry.id();
+        }
+        return null;
+    }
     public static List<Entry> available(FakeTier tier) { return all().stream().filter(r -> tier.supports(r.tier())).toList(); }
     public static List<Entry> available(Level level, FakeTier tier) {
-        var catalog = MachineProcessingRecipes.forMachine(level, MachineProcessingRecipe.FAKE);
-        if (catalog.additions().isEmpty() && catalog.excluded().isEmpty() && catalog.fees().isEmpty()) return available(tier);
+        var catalog = MachineProcessingRecipes.forMachine(level, tier.id);
+        if (catalog.additions().isEmpty() && catalog.disabled().isEmpty()) return available(tier);
         List<Entry> entries = new ArrayList<>();
         for (var holder : catalog.additions()) {
             var custom = holder.value();
-            var required = FakeTier.valueOf(custom.operation().toUpperCase(java.util.Locale.ROOT));
-            if (!tier.supports(required)) continue;
             var inputs = custom.inputs().stream().filter(stack -> stack.what() instanceof AEItemKey)
-                    .map(stack -> ((AEItemKey) stack.what()).toStack((int) stack.amount())).toList();
+                    .map(MachineProcessingRecipe::item).toList();
             var output = custom.outputs().stream().filter(stack -> stack.what() instanceof AEItemKey)
-                    .map(stack -> ((AEItemKey) stack.what()).toStack((int) stack.amount())).findFirst().orElse(ItemStack.EMPTY);
-            entries.add(new Entry(holder.id(), required, inputs, output, fluid(custom.inputs()), fluid(custom.outputs()),
+                    .map(MachineProcessingRecipe::item).findFirst().orElse(ItemStack.EMPTY);
+            entries.add(new Entry(holder.id(), tier, inputs, output, fluid(custom.inputs()), fluid(custom.outputs()),
                     custom.energy() < 0 ? ENERGY : custom.energy(), true));
         }
-        available(tier).stream().filter(entry -> catalog.allows(entry.id())).forEach(entry -> {
-            double fee = catalog.energy(entry.id(), entry.energy());
-            entries.add(fee == entry.energy() ? entry : new Entry(entry.id(), entry.tier(), entry.inputs(), entry.output(),
-                    entry.fluidInput(), entry.fluidOutput(), fee, false));
-        });
+        available(tier).stream().filter(entry -> entry.output().isEmpty()
+                ? catalog.allowsPrimary(entry.fluidOutput().isEmpty() ? null : AEFluidKey.of(entry.fluidOutput()).getId())
+                : catalog.allowsPrimary(entry.output())).forEach(entries::add);
         return List.copyOf(entries);
     }
     private static FluidStack fluid(List<appeng.api.stacks.GenericStack> stacks) {
@@ -209,6 +230,9 @@ public final class FakeRecipes {
         add(result, FakeTier.REAL, "reinforced_deepslate", s(Items.REINFORCED_DEEPSLATE, 1), s(Items.BEDROCK, 1), s(Items.BONE_BLOCK, 1), s(Items.DEEPSLATE, 1));
         add(result, FakeTier.REAL, "elytra", s(Items.ELYTRA, 1), s(Items.PHANTOM_MEMBRANE, 2), s(Items.STICK, 1));
         add(result, FakeTier.REAL, "dragon_head", s(Items.DRAGON_HEAD, 1), s(Items.DRAGON_EGG, 1), s(Items.BLACK_DYE, 1), s(Items.BONE_BLOCK, 1));
+        add(result, FakeTier.REAL, "creeper_head", s(Items.CREEPER_HEAD, 1), s(Items.TURTLE_HELMET, 1), s(Items.GUNPOWDER, 8));
+        add(result, FakeTier.REAL, "skeleton_skull", s(Items.SKELETON_SKULL, 1), s(Items.IRON_HELMET, 1), s(Items.BONE, 8));
+        add(result, FakeTier.REAL, "zombie_head", s(Items.ZOMBIE_HEAD, 1), s(Items.TURTLE_HELMET, 1), s(Items.ROTTEN_FLESH, 8));
         result.add(new Entry(ResourceLocation.parse("ae2mm:fake/lava"), FakeTier.FLAWED,
                 List.of(s(Items.ORANGE_DYE, 1)), ItemStack.EMPTY,
                 new FluidStack(Fluids.WATER, 1000), new FluidStack(Fluids.LAVA, 1000)));
@@ -242,12 +266,16 @@ public final class FakeRecipes {
         add(result, FakeTier.FLAWED, "cobweb", s(Items.COBWEB, 1), s(Items.STICK, 5), s(Items.WHITE_DYE, 4));
         addFlower(result, "poppy", Items.POPPY, Items.RED_DYE);
         add(result, FakeTier.FLAWED, "rose_bush", s(Items.ROSE_BUSH, 1), s(Items.POPPY, 4));
+        add(result, FakeTier.FLAWED, "brown_mushroom_block", s(Items.BROWN_MUSHROOM_BLOCK, 1), s(Items.BROWN_MUSHROOM, 4));
+        add(result, FakeTier.FLAWED, "shroomlight", s(Items.SHROOMLIGHT, 1), s(Items.BROWN_MUSHROOM_BLOCK, 1), s(Items.GLOWSTONE, 1));
         addFlower(result, "dandelion", Items.DANDELION, Items.YELLOW_DYE);
         addFlower(result, "cornflower", Items.CORNFLOWER, Items.BLUE_DYE);
         addFlower(result, "blue_orchid", Items.BLUE_ORCHID, Items.LIGHT_BLUE_DYE);
         addIce(result, FakeTier.PERFECT, "packed_ice", Items.PACKED_ICE, Items.LIGHT_BLUE_STAINED_GLASS);
         add(result, FakeTier.PERFECT, "wither_rose", s(Items.WITHER_ROSE, 1), s(Items.POPPY, 1), s(Items.BLACK_DYE, 1));
         addIce(result, FakeTier.REAL, "blue_ice", Items.BLUE_ICE, Items.BLUE_STAINED_GLASS);
+        addLightningTechProduct(result, FLOATING_MATTER, 1_000_000_000L, s(Items.PHANTOM_MEMBRANE, 64), s(Items.SHEARS, 1));
+        addLightningTechProduct(result, FIRMAMENT_DUST, 1_000_000L, s(Items.GLOWSTONE_DUST, 64), s(Items.FEATHER, 64));
         addMeteorite(result, FakeTier.FLAWED, 0, "entro_crystal", "1k", 8);
         addMeteorite(result, FakeTier.PERFECT, 1, "entro_block", "64k", 16);
         addMeteorite(result, FakeTier.REAL, 2, "entro_ingot", "256k", 64);
@@ -258,6 +286,12 @@ public final class FakeRecipes {
                     new FluidStack(Fluids.WATER, 1000), new FluidStack(BuiltInRegistries.FLUID.get(corrosion), 1000)));
         }
         return List.copyOf(result);
+    }
+    private static void addLightningTechProduct(List<Entry> recipes, String path, long energyFe, ItemStack... inputs) {
+        Item output = optionalItem("ae2lt:" + path);
+        if (output != Items.AIR) recipes.add(new Entry(ResourceLocation.fromNamespaceAndPath("ae2mm", PATH_PREFIX + path),
+                FakeTier.REAL, List.of(inputs), s(output, 64), FluidStack.EMPTY, FluidStack.EMPTY,
+                PowerUnit.FE.convertTo(PowerUnit.AE, energyFe), false));
     }
     private static void addMeteorite(List<Entry> recipes, FakeTier tier, int grade, String entro, String component, int count) {
         String path = "data_meteorite_" + grade;

@@ -138,7 +138,7 @@ public final class MysticProjectionMenu extends AbstractContainerMenu {
                 || !player.level().mayInteract(player, display.getBlockPos())) return false;
         if (id == TOGGLE_EFFECTS) display.toggleEffects();
         else if (!getCarried().isEmpty()) return false;
-        else if (id == PROJECT) display.toggleProjection();
+        else if (id == PROJECT && display.mayUseStructure(player, com.appliedmoremachines.structure.StructureUnlocks.Structure.MYSTIC)) display.toggleProjection(player.getUUID());
         else if (id == PLACE && !display.formed()) MysticProjectionOperations.place(display, player);
         else if (id == DISMANTLE && display.formed() && player.getAbilities().mayBuild) display.recordMysticDismantle(player);
         else return false;

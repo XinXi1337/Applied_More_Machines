@@ -71,54 +71,49 @@ public final class MekanismFactoryRecipes {
         var catalog = MachineProcessingRecipes.forMachine(level, MachineProcessingRecipe.FACTORY);
         for (var holder : catalog.additions()) {
             var recipe = holder.value();
-            if (customAvailable(recipe, machines) && inputs.equals(FactoryAmounts.of(recipe.inputs()))
+            if (customAvailable(recipe) && inputs.equals(FactoryAmounts.of(recipe.inputs()))
                     && outputs.equals(FactoryAmounts.of(recipe.outputs())))
                 return new FactoryRecipes.Match(holder.id().toString(), inputs, outputs, Map.of(), recipe.energy());
         }
-        var supplemental = catalog.allows(SODIUM_HEATING) ? sodiumHeating(inputs, outputs) : null;
-        if (supplemental != null) return priced(catalog, supplemental, SODIUM_HEATING);
+        var supplemental = catalog.allowsPrimary(SUPERHEATED_SODIUM) ? sodiumHeating(inputs, outputs) : null;
+        if (supplemental != null) return supplemental;
         if (FactoryRecipes.chemicalsAvailable()) for (var recipe : reactorRecipes(machines)) {
-            if (catalog.allows(recipe.id()) && inputs.equals(amounts(recipe.inputs().toArray())) && outputs.equals(amounts(recipe.outputs().toArray()))) {
-                return new FactoryRecipes.Match(recipe.id().toString(), inputs, outputs, Map.of(), catalog.energy(recipe.id(), recipe.energyAE()));
+            if (allowsPrimary(catalog, amounts(recipe.outputs().toArray())) && inputs.equals(amounts(recipe.inputs().toArray())) && outputs.equals(amounts(recipe.outputs().toArray()))) {
+                return new FactoryRecipes.Match(recipe.id().toString(), inputs, outputs, Map.of(), recipe.energyAE());
             }
         }
         for (var type : recipeTypes(machines)) for (var holder : type.getRecipeType().getRecipes(level)) {
             var recipe = holder.value();
-            if (recipe.isIncomplete() || !catalog.allows(holder.id())) continue;
+            if (recipe.isIncomplete()) continue;
             String id = holder.id().toString();
             FactoryRecipes.Match result = nativeMatch(id, recipe, inputs, outputs);
-            if (result != null && catalog.allows(ResourceLocation.parse(result.recipe()))) return priced(catalog, result, holder.id());
+            if (result != null && catalog.allowsPrimary(result.primaryProduct())) return result;
         }
         if (machines.stream().map(FactoryMachineTiers::baseMachine)
                 .anyMatch(ResourceLocation.parse("mekanism:nutritional_liquifier")::equals)) {
             for (AEKey key : inputs.keySet()) {
                 if (!(key instanceof AEItemKey item)) continue;
                 var id = nutritionalId(key.getId());
-                if (!catalog.allows(id)) continue;
                 var recipe = TileEntityNutritionalLiquifier.getRecipe(item.toStack(1));
                 if (recipe != null) {
                     var result = nativeMatch(id.toString(), recipe, inputs, outputs);
-                    if (result != null) return priced(catalog, result, id);
+                    if (result != null && catalog.allowsPrimary(result.primaryProduct())) return result;
                 }
             }
         }
         return null;
     }
 
-    private static FactoryRecipes.Match priced(MachineProcessingRecipes.Catalog catalog, FactoryRecipes.Match match, ResourceLocation source) {
-        double fee = catalog.energy(ResourceLocation.parse(match.recipe()), catalog.energy(source, match.nativeEnergyAE()));
-        return fee == match.nativeEnergyAE() ? match : new FactoryRecipes.Match(match.recipe(), match.inputs(),
-                match.outputs(), match.remainders(), fee);
+    private static boolean allowsPrimary(MachineProcessingRecipes.Catalog catalog, Map<AEKey, Long> products) {
+        return products != null && (products.isEmpty() || catalog.allowsPrimary(products.keySet().iterator().next().getId()));
     }
 
     public static ResourceLocation nutritionalId(ResourceLocation item) {
         return ResourceLocation.fromNamespaceAndPath("mekanism", "nutritional_liquification/" + item.getNamespace() + "/" + item.getPath());
     }
 
-    public static boolean customAvailable(MachineProcessingRecipe recipe, Set<ResourceLocation> machines) {
-        return recipe.requires().map(required -> machines.contains(required)
-                || machines.stream().map(FactoryMachineTiers::baseMachine).anyMatch(required::equals)).orElse(true)
-                && java.util.stream.Stream.concat(recipe.inputs().stream(), recipe.outputs().stream()).allMatch(s ->
+    public static boolean customAvailable(MachineProcessingRecipe recipe) {
+        return java.util.stream.Stream.concat(recipe.inputs().stream(), recipe.outputs().stream()).allMatch(s ->
                         s.what() instanceof AEItemKey || s.what() instanceof AEFluidKey
                         || FactoryRecipes.chemicalsAvailable() && FactoryChemicalKeys.isChemical(s.what()));
     }
@@ -305,7 +300,8 @@ public final class MekanismFactoryRecipes {
             // Nutritional liquification's optional item is the food container returned by the source recipe.
             Map<AEKey, Long> returned = new LinkedHashMap<>();
             outputs.forEach((key, amount) -> { if (key instanceof AEItemKey) returned.put(key, amount); });
-            return new FactoryRecipes.Match(matched.recipe(), matched.inputs(), matched.outputs(), Map.copyOf(returned));
+            return new FactoryRecipes.Match(matched.recipe(), matched.inputs(), matched.outputs(), Map.copyOf(returned),
+                    matched.nativeEnergyAE(), matched.primaryProduct());
         }
         return null;
     }
@@ -349,8 +345,14 @@ public final class MekanismFactoryRecipes {
 
     private static FactoryRecipes.Match plan(String id, Map<AEKey, Long> inputs, Map<AEKey, Long> expected,
             List<Need> needs, Function<List<GenericStack>, Map<AEKey, Long>> output) {
-        if (assign(0, needs, new LinkedHashMap<>(inputs), new ArrayList<>(), output, expected)) {
-            return new FactoryRecipes.Match(id, Map.copyOf(inputs), Map.copyOf(expected));
+        var primary = new ResourceLocation[1];
+        Function<List<GenericStack>, Map<AEKey, Long>> track = materials -> {
+            var produced = output.apply(materials);
+            if (produced != null && !produced.isEmpty()) primary[0] = produced.keySet().iterator().next().getId();
+            return produced;
+        };
+        if (assign(0, needs, new LinkedHashMap<>(inputs), new ArrayList<>(), track, expected)) {
+            return new FactoryRecipes.Match(id, Map.copyOf(inputs), Map.copyOf(expected), Map.of(), FactoryRecipes.STANDARD_ROUND_FEE, primary[0]);
         }
         return null;
     }

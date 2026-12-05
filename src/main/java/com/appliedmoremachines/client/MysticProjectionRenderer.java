@@ -1,10 +1,12 @@
 package com.appliedmoremachines.client;
 
 import com.appliedmoremachines.AppliedMoreMachines;
+import com.appliedmoremachines.ImmersiveTowerOperations;
 import com.appliedmoremachines.EnergyHubOperations;
 import com.appliedmoremachines.MultiblockDisplayBlockEntity;
 import com.appliedmoremachines.MysticProjectionOperations;
 import com.appliedmoremachines.structure.MysticProjectionFormation;
+import com.appliedmoremachines.structure.ImmersiveTowerFormation;
 import com.appliedmoremachines.structure.EnergyHubFormation;
 import com.appliedmoremachines.structure.MysticProjectionStructure;
 import com.appliedmoremachines.structure.MysticRitualAnimation;
@@ -64,6 +66,7 @@ public final class MysticProjectionRenderer {
             checkedAt = now;
             var formations = new LinkedHashSet<MysticProjectionFormation>();
             var energyHubs = new LinkedHashSet<EnergyHubFormation>();
+            var towers = new LinkedHashSet<ImmersiveTowerFormation>();
             var ritual = new ArrayList<MultiblockDisplayBlockEntity>();
             boolean occultism = MysticOccultismPreview.available();
             int cx = player.blockPosition().getX() >> 4;
@@ -75,7 +78,9 @@ public final class MysticProjectionRenderer {
                     if (!(entity instanceof MultiblockDisplayBlockEntity display)) continue;
                     if (occultism && display.displayWallFront() != null) ritual.add(display);
                     if (display.projectionEnabled() && display.getBlockPos().distToCenterSqr(player.position()) <= 64 * 64) {
-                        if (display.energyHubSelected() || display.role() == MultiblockDisplayBlockEntity.Role.ENERGY_HUB_CONTROLLER)
+                        if (display.immersiveTowerSelected() || display.role() == MultiblockDisplayBlockEntity.Role.IMMERSIVE_TOWER_CONTROLLER)
+                            towers.add(ImmersiveTowerOperations.placement(display));
+                        else if (display.energyHubSelected() || display.role() == MultiblockDisplayBlockEntity.Role.ENERGY_HUB_CONTROLLER)
                             energyHubs.add(EnergyHubOperations.placement(display));
                         else formations.add(MysticProjectionOperations.placement(display));
                     }
@@ -88,7 +93,7 @@ public final class MysticProjectionRenderer {
                     BlockPos pos = cell.position(formation.origin(), formation.rotation());
                     if (!level.hasChunkAt(pos)) continue;
                     var actual = level.getBlockState(pos);
-                    if (!actual.is(cell.state().getBlock())) ghosts.putIfAbsent(pos,
+                    if (!cell.matches(actual)) ghosts.putIfAbsent(pos,
                             new ProjectionMeshCache.Ghost(pos, cell.placementState(formation.rotation()), !actual.isAir()));
                 }
             }
@@ -100,6 +105,16 @@ public final class MysticProjectionRenderer {
                     var expected = cell.placementState(formation.rotation());
                     if (!actual.is(expected.getBlock()) || cell.state().is(com.appliedmoremachines.ModBlocks.AE_MULTIBLOCK_DISPLAY.get())
                             && actual != expected) ghosts.putIfAbsent(pos,
+                            new ProjectionMeshCache.Ghost(pos, expected, !actual.isAir()));
+                }
+            }
+            for (var tower : towers) {
+                for (var cell : ImmersiveTowerFormation.definition().cells()) {
+                    var pos = tower.position(cell.offset());
+                    if (!level.hasChunkAt(pos)) continue;
+                    var actual = level.getBlockState(pos);
+                    var expected = cell.placementState(tower.rotation());
+                    if (actual != expected) ghosts.putIfAbsent(pos,
                             new ProjectionMeshCache.Ghost(pos, expected, !actual.isAir()));
                 }
             }

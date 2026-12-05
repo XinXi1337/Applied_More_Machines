@@ -11,6 +11,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -43,16 +44,20 @@ public record MysticProjectionStructure(BlockPos size, Markers markers, List<Cel
             return state.rotate(rotation);
         }
 
+        public boolean matches(BlockState actual) {
+            return actual.is(state.getBlock()) || state.is(Blocks.CAULDRON) && actual.is(Blocks.WATER_CAULDRON);
+        }
+
         public int materialCount() {
             return state.hasProperty(SlabBlock.TYPE) && state.getValue(SlabBlock.TYPE) == SlabType.DOUBLE ? 2 : 1;
         }
     }
 
-    /** 成型只核对方块种类，不限制装饰或红石状态。 */
+    /** 成型不限制装饰或红石状态，装水的炼药锅也视为炼药锅。 */
     public boolean matches(LevelReader level, BlockPos origin, Rotation rotation) {
         for (Cell cell : cells) {
             BlockPos pos = cell.position(origin, rotation);
-            if (!level.hasChunkAt(pos) || !level.getBlockState(pos).is(cell.state().getBlock())) return false;
+            if (!level.hasChunkAt(pos) || !cell.matches(level.getBlockState(pos))) return false;
         }
         return true;
     }

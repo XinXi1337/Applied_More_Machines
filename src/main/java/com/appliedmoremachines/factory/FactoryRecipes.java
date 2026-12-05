@@ -24,7 +24,10 @@ public final class FactoryRecipes {
         return ModList.get().isLoaded("mekanism") && ModList.get().isLoaded("appmek") && FactoryChemicalKeys.available();
     }
     public record Match(String recipe, Map<AEKey, Long> inputs, Map<AEKey, Long> outputs, Map<AEKey, Long> remainders,
-            double nativeEnergyAE) {
+            double nativeEnergyAE, ResourceLocation primaryProduct) {
+        public Match(String recipe, Map<AEKey, Long> inputs, Map<AEKey, Long> outputs, Map<AEKey, Long> remainders, double fee) {
+            this(recipe, inputs, outputs, remainders, fee, null);
+        }
         public Match(String recipe, Map<AEKey, Long> inputs, Map<AEKey, Long> outputs) {
             this(recipe, inputs, outputs, Map.of());
         }

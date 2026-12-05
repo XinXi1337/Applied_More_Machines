@@ -1,0 +1,20 @@
+{
+  "parent": "minecraft:block/block",
+  "loader": "neoforge:composite",
+  "gui_light": "side",
+  "textures": {
+    "particle": "ae2:block/generics/side"
+  },
+  "children": {
+    "body": {
+      "parent": "ae2mm:block/ae_sieve_body"
+    },
+    "glass": {
+      "parent": "ae2mm:block/ae_sieve_glass"
+    }
+  },
+  "item_render_order": [
+    "body",
+    "glass"
+  ]
+}
