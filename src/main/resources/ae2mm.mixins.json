@@ -5,6 +5,8 @@
   "plugin": "com.appliedmoremachines.compat.mixin.AcceleratedRenderingMixinPlugin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "KubeUpgradeNamespaceMixin",
+    "UpgradeRecipeSyncMixin",
     "MachineTimeWorldMixin",
     "AdaptivePatternGroupMixin",
     "EaepPatternUploadMixin",
@@ -24,6 +26,9 @@
     "FactoryEcoCpuMixin",
     "FactoryTimeWheelCpuMixin",
     "FactoryTrinityCpuMixin",
+    "FactoryTwinStarServiceMixin",
+    "FactoryTwinStarJobMixin",
+    "FactoryTwinStarBatchMixin",
     "FactoryCraftingLinkMixin",
     "QuestDetectorNetworkMixin",
     "QuestDetectorCpuMixin",
@@ -34,6 +39,7 @@
     "ParallelInscriberMixin",
     "ParallelInscriberFilterMixin",
     "ParallelInscriberMenuMixin",
+    "InscriberUpgradeSlotMixin",
     "ParallelInscriberClickMixin",
     "MultiplicationMenuAccess",
     "ParallelInscriberDataOutputMixin",
@@ -62,6 +68,8 @@
     "defaultRequire": 1
   },
   "client": [
+    "UpgradeSlotPositionAccess",
+    "WorldGravityHoleRendererMixin",
     "FakeCoreItemRendererMixin",
     "MultiplicationScreenMixin",
     "MultiplicationAeTooltipMixin",

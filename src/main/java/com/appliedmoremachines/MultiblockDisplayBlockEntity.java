@@ -1,4 +1,5 @@
 package com.appliedmoremachines;
+import com.appliedmoremachines.production.MachineUpgradeRules;
 
 import appeng.api.config.Actionable;
 import appeng.api.stacks.AEKey;
@@ -52,6 +53,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.network.Connection;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.Containers;
@@ -68,7 +70,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 public final class MultiblockDisplayBlockEntity extends BlockEntity
-        implements IGridConnectedBlockEntity, MenuProvider, Nameable, PatternContainer, MachineTime.Target, appeng.api.storage.ISubMenuHost {
+        implements IGridConnectedBlockEntity, MenuProvider, Nameable, PatternContainer, MachineTime.Target, MaterialOrderHost {
     public enum Role { NONE, CONTROLLER, PATTERN, PROJECTION_SLOT, ENERGY_HUB_CONTROLLER, ENERGY_HUB_UPGRADE,
         IMMERSIVE_TOWER_CONTROLLER, IMMERSIVE_TOWER_PATTERN }
     public static final boolean RITUAL_TECH_TEST = false;
@@ -274,7 +276,8 @@ public final class MultiblockDisplayBlockEntity extends BlockEntity
         if (immersiveTowerCards != null) return immersiveTowerCards;
         immersiveTowerCards = new SimpleContainer(ImmersiveTowerMenu.UPGRADES) {
             @Override public int getMaxStackSize() { return 1; }
-            @Override public boolean canPlaceItem(int slot, ItemStack stack) { return ImmersiveTowerMenu.speedType(stack) > 0; }
+            @Override public boolean canPlaceItem(int slot, ItemStack stack) { return ImmersiveTowerMenu.speedType(stack) > 0
+                    && MachineUpgradeRules.allowed(level, MachineUpgradeRules.TOWER, stack); }
             @Override public void setItem(int slot, ItemStack stack) {
                 if (stack.isEmpty() || canPlaceItem(slot, stack)) super.setItem(slot, stack.copyWithCount(1));
             }
@@ -526,18 +529,13 @@ public final class MultiblockDisplayBlockEntity extends BlockEntity
 
     boolean requestMysticMaterials(Player player) {
         var grid = materialOrderGrid();
-        if (grid == null || materialOrders.busy()) return false;
+        if (grid == null || materialOrders.busy() || !(player instanceof ServerPlayer server) || !canConfirmMaterialOrder(player)) return false;
         var shortages = new java.util.LinkedHashMap<AEItemKey, Long>();
         for (var item : mystic.missing()) shortages.merge(AEItemKey.of(item), (long)item.getCount(), Math::max);
         if (shortages.isEmpty()) return false;
-        var missingPatterns = FactoryUpgradeOrders.missingPatterns(grid.getCraftingService(), shortages.keySet()).stream()
-                .map(key -> ((AEItemKey)key).toStack(1)).toList();
-        setMaterialPatternMissing(missingPatterns);
-        if (!missingPatterns.isEmpty()) return false;
-        if (!materialOrders.start(grid, shortages, IActionSource.ofPlayer(player, materialOrders))) return false;
-        materialOrderPlayer = player.getUUID();
-        setChanged();
-        return true;
+        var missingPatterns = FactoryUpgradeOrders.missingPatterns(grid.getCraftingService(), shortages.keySet());
+        setMaterialPatternMissing(missingPatterns.stream().map(key -> ((AEItemKey)key).toStack(1)).toList());
+        return EnergyHubCrafting.open(this, server, shortages);
     }
 
     long insertOrderedMaterials(AEKey key, long amount, Actionable mode) {
@@ -656,12 +654,32 @@ public final class MultiblockDisplayBlockEntity extends BlockEntity
                 && level.mayInteract(player, worldPosition) && getActionableNode() != null;
     }
 
+    @Override public boolean canConfirmMaterialOrder(Player player) {
+        if (role != Role.CONTROLLER) return canConfirmEnergyOrder(player);
+        if (level != player.level() || isRemoved() || player.isSpectator() || !player.getAbilities().mayBuild
+                || level.getBlockEntity(worldPosition) != this || !level.mayInteract(player, worldPosition)
+                || materialOrderGrid() == null || formation == null) return false;
+        var orderScreen = formation.screen(MysticProjectionFormation.ORDER_SCREEN);
+        return canAccess(player) || level.mayInteract(player, orderScreen) && player.canInteractWithBlock(orderScreen, 4);
+    }
+
+    @Override public ICraftingRequester materialOrderRequester() { return role == Role.CONTROLLER ? materialOrders : null; }
+
+    @Override public void trackMaterialOrder(appeng.api.networking.crafting.ICraftingLink link) {
+        if (role == Role.CONTROLLER) materialOrders.trackConfirmed(link);
+    }
+
     void rememberEnergyOrderPage(Player player, boolean fromCards) {
         if (fromCards) energyOrderFromCards.add(player);
         else energyOrderFromCards.remove(player);
     }
 
     @Override public void returnToMainMenu(Player player, appeng.menu.ISubMenu menu) {
+        if (role == Role.CONTROLLER) {
+            if (canAccess(player)) player.openMenu(this);
+            else player.closeContainer();
+            return;
+        }
         boolean cards = energyOrderFromCards.remove(player);
         if (!canConfirmEnergyOrder(player)) return;
         if (cards) player.openMenu(new net.minecraft.world.SimpleMenuProvider(
@@ -761,6 +779,21 @@ public final class MultiblockDisplayBlockEntity extends BlockEntity
         energyConnected = connected;
         if (updateEnergyBalance() || changed) sync();
     }
+    public void ejectDisabledStructureUpgrades() {
+        if (role == Role.IMMERSIVE_TOWER_CONTROLLER) {
+            if (immersiveTowerCards != null) MachineUpgradeRules.eject(this, immersiveTowerCards, 0,
+                    immersiveTowerCards.getContainerSize(), MachineUpgradeRules.TOWER);
+        } else if (role == Role.PROJECTION_SLOT) {
+            if (projectionItems != null) MachineUpgradeRules.eject(this, projectionItems,
+                    MysticProjectionMenu.MATERIAL_SLOTS, MysticProjectionMenu.SLOT_COUNT, MachineUpgradeRules.MYSTIC);
+        } else if (role == Role.ENERGY_HUB_CONTROLLER) {
+            if (installedEnergyCards.removeIf(stack -> {
+                if (MachineUpgradeRules.allowed(level, MachineUpgradeRules.ENERGY, stack)) return false;
+                MachineUpgradeRules.refund(this, stack);
+                return true;
+            })) energyStats = EnergyHubUpgrades.stats(installedEnergyCards);
+        }
+    }
 
     static boolean energyPushDue(long last, long now, int running, int completed, int nextDuration) {
         if (last == now) return false;
@@ -796,7 +829,9 @@ public final class MultiblockDisplayBlockEntity extends BlockEntity
                     && right.role == Role.PROJECTION_SLOT && right.formed && formation.equals(right.formation)
                     && right.projectionItems != null) {
                 for (int i = MysticProjectionMenu.MATERIAL_SLOTS; i < MysticProjectionMenu.SLOT_COUNT; i++) {
-                    var kind = FactoryUpgradeCards.type(right.projectionItems.getItem(i));
+                    var stack = right.projectionItems.getItem(i);
+                    if (!MachineUpgradeRules.allowed(level, MachineUpgradeRules.MYSTIC, stack)) continue;
+                    var kind = FactoryUpgradeCards.type(stack);
                     if (kind == FactoryUpgradeCards.Kind.AE_SPEED) {
                         parallel *= 2;
                         duration -= MysticProjectionMenu.BASE_TICKS / 10;
@@ -815,7 +850,7 @@ public final class MultiblockDisplayBlockEntity extends BlockEntity
             @Override public boolean canPlaceItem(int index, ItemStack stack) {
                 return role == Role.PROJECTION_SLOT && index >= 0 && index < getContainerSize()
                         && (index < MysticProjectionMenu.MATERIAL_SLOTS ? PentacleRequirements.accepts(this, index, stack)
-                        : MysticProjectionMenu.isUpgrade(stack));
+                        : MysticProjectionMenu.isUpgrade(stack) && MachineUpgradeRules.allowed(level, MachineUpgradeRules.MYSTIC, stack));
             }
             @Override public void setItem(int index, ItemStack stack) {
                 if (!stack.isEmpty() && !canPlaceItem(index, stack)) return;
@@ -859,6 +894,7 @@ public final class MultiblockDisplayBlockEntity extends BlockEntity
                     MysticProjectionOperations.refresh(server, this);
                 }
             }
+            if (formed) notifyStructureGuide(server, formationOwner());
             if (role == Role.ENERGY_HUB_CONTROLLER) {
                 if (dismantleClicks > 0 && now - dismantleAt > 20) dismantleClicks = 0;
                 tickEnergyHub();
@@ -884,6 +920,15 @@ public final class MultiblockDisplayBlockEntity extends BlockEntity
             if (projection && !projectionEnabled()) { projection = false; sync(); }
             tickRitualLight(server);
         }
+    }
+    void notifyStructureGuide(ServerLevel server, java.util.UUID player) {
+        var page = switch (role) {
+            case CONTROLLER -> "ae_mystic_projection_platform";
+            case ENERGY_HUB_CONTROLLER -> "ae_energy_hub";
+            case IMMERSIVE_TOWER_CONTROLLER -> "ae_immersive_tower";
+            default -> null;
+        };
+        if (formed && page != null) com.appliedmoremachines.structure.FirstStructureGuide.formed(server, player, page);
     }
 
     void tickRitualLight(ServerLevel server) {

@@ -90,6 +90,7 @@ public final class ReactorOperations {
         }
         if (missing.isEmpty()) {
             ReactorStructures.refresh(controller);
+            if (controller.isFormed()) com.appliedmoremachines.structure.FirstStructureGuide.formed(level, player.getUUID(), "ae_reactors");
             controller.setActionStatus(ReactorControllerBlockEntity.STATUS_PLACED, 0);
             return;
         }
@@ -100,6 +101,7 @@ public final class ReactorOperations {
                 return;
             }
             refreshReactor(level, controller, formation);
+            if (controller.isFormed()) com.appliedmoremachines.structure.FirstStructureGuide.formed(level, player.getUUID(), "ae_reactors");
             controller.setActionStatus(ReactorControllerBlockEntity.STATUS_PLACED, 0);
             return;
         }
@@ -175,6 +177,7 @@ public final class ReactorOperations {
         }
 
         refreshReactor(level, controller, formation);
+        if (controller.isFormed()) com.appliedmoremachines.structure.FirstStructureGuide.formed(level, player.getUUID(), "ae_reactors");
         controller.setActionStatus(ReactorControllerBlockEntity.STATUS_PLACED, 0);
     }
 

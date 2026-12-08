@@ -1,5 +1,7 @@
 package com.appliedmoremachines;
 
+import com.appliedmoremachines.production.MachineUpgradeRules;
+
 import appeng.api.config.*;
 import appeng.api.networking.*;
 import appeng.api.networking.energy.IAEPowerStorage;
@@ -143,7 +145,7 @@ public sealed class SieveBlockEntity extends BaseContainerBlockEntity
 
     @Override public boolean canPlaceItem(int slot, ItemStack stack) {
         if (slot == TOOL) return acceptsTool(stack);
-        if (slot >= UPGRADE && slot < SIZE) return TimeCrystalGrowerItems.speedSteps(stack) > 0;
+        if (slot >= UPGRADE && slot < SIZE) return TimeCrystalGrowerItems.speedSteps(stack) > 0 && MachineUpgradeRules.allowed(this, stack);
         return slot >= 0 && slot < INPUTS && acceptsMaterial(stack);
     }
     public static boolean validItem(Level level, int slot, ItemStack stack, boolean hammer) {
@@ -175,6 +177,7 @@ public sealed class SieveBlockEntity extends BaseContainerBlockEntity
     }
     public ItemStack visualMesh() { return visualMesh; }
     public int installCards(ItemStack stack) {
+        if (!MachineUpgradeRules.allowed(this, stack)) return 0;
         if (TimeCrystalGrowerItems.speedSteps(stack) == 0) return 0;
         int moved = 0;
         for (int slot = UPGRADE; slot < SIZE && moved < stack.getCount(); slot++) if (getItem(slot).isEmpty()) {

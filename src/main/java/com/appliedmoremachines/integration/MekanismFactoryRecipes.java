@@ -69,6 +69,8 @@ public final class MekanismFactoryRecipes {
     public static FactoryRecipes.Match match(Level level, Set<ResourceLocation> machines,
             Map<AEKey, Long> inputs, Map<AEKey, Long> outputs) {
         var catalog = MachineProcessingRecipes.forMachine(level, MachineProcessingRecipe.FACTORY);
+        var enderIo = EnderIoFactoryRecipes.match(level, machines, inputs, outputs, catalog);
+        if (enderIo != null) return enderIo;
         for (var holder : catalog.additions()) {
             var recipe = holder.value();
             if (customAvailable(recipe) && inputs.equals(FactoryAmounts.of(recipe.inputs()))

@@ -39,7 +39,7 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.*;
 
 public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockEntity
-        implements IGridConnectedBlockEntity, IAEPowerStorage, WorldlyContainer, MultiplicationHost, MachineTime.Target {
+        implements IGridConnectedBlockEntity, IAEPowerStorage, WorldlyContainer, MultiplicationHost, MachineTime.Target, MaterialOrderHost {
     private final MachineTime.State machineTime = new MachineTime.State();
     @Override public MachineTime.State machineTime() { return machineTime; }
     public static final int OUTPUT=9, MACHINE=10, MATRIX=11, UPGRADE=12, SIZE=16;
@@ -153,6 +153,29 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
         }
         setChanged();
     }
+    @Override public boolean canConfirmMaterialOrder(Player player) {
+        return !player.isSpectator() && player.getAbilities().mayBuild && stillValid(player)
+                && level.mayInteract(player, worldPosition) && kind().isCatalyzer() && !catalyzerSelection.isEmpty() && isNetworkOnline();
+    }
+    @Override public void returnToMainMenu(Player player, appeng.menu.ISubMenu menu) {
+        if (canConfirmMaterialOrder(player)) openMachineMenu(player);
+    }
+    @Override public ItemStack getMainMenuIcon() { return new ItemStack(getBlockState().getBlock()); }
+
+    boolean orderCatalyzerFill(net.minecraft.server.level.ServerPlayer player) {
+        if (!canConfirmMaterialOrder(player)) return false;
+        var grid = mainNode.getGrid();
+        if (grid == null) return false;
+        var storage = grid.getStorageService().getInventory();
+        var source = IActionSource.ofMachine(this);
+        if (!pullCatalyzerInputs(storage, source) && catalyzerReplacing) return false;
+        var present = getItem(0);
+        int current = ItemStack.isSameItemSameComponents(present, catalyzerSelection) ? present.getCount() : 0;
+        var key = AEItemKey.of(catalyzerSelection);
+        int room = Math.max(0, slotLimit(0, catalyzerSelection) - current);
+        long shortage = room - Math.clamp(storage.extract(key, room, Actionable.SIMULATE, source), 0, room);
+        return shortage > 0 && EnergyHubCrafting.open(this, player, java.util.Map.of(key, shortage));
+    }
     private void cancelCatalyzerPlan() {
         if (work != null && work.catalyzer && work.reservedFluid.isEmpty() && !work.catalyzerProduced) work = null;
     }
@@ -209,9 +232,10 @@ public final class AdaptiveCompactFactoryBlockEntity extends BaseContainerBlockE
         if(slot>=0 && slot<kind().inputs)return kind()==AdaptiveKind.TESLA?TeslaCoilNative.isDust(stack):true;
         if(slot==MACHINE)return acceptsMachine(stack) && (!machineLocked() || ItemStack.isSameItemSameComponents(getItem(MACHINE),stack));
         if(slot==MATRIX)return (kind()==AdaptiveKind.OVERLOAD||kind()==AdaptiveKind.TESLA||kind()==AdaptiveKind.SIMULATION||kind().isCatalyzer()) && matrix(stack) && !matrixLocked();
-        return slot>=UPGRADE && slot<SIZE && card(stack)>0;
+        return slot>=UPGRADE && slot<SIZE && card(stack)>0 && MachineUpgradeRules.allowed(this, stack);
     }
     public int installUpgradeCards(ItemStack stack) {
+        if (!MachineUpgradeRules.allowed(this, stack)) return 0;
         if(card(stack)==0)return 0;
         int used=0;
         for(int i=UPGRADE;i<SIZE && used<stack.getCount();i++)if(getItem(i).isEmpty()){setItem(i,stack.copyWithCount(1));used++;}

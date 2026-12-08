@@ -3,7 +3,7 @@
 为 Applied Energistics 2 添加机器与多方块加工结构。
 
 - Minecraft 1.21.1
-- NeoForge 21.1.169 及以上（1.21.1 分支；开发版本 21.1.264）
+- NeoForge 21.1.169 及以上（1.21.1 分支，开发版本 21.1.268）
 - Applied Energistics 2 19.2.18
 - Java 21
 - 作者：XinXi

@@ -1,5 +1,7 @@
 package com.appliedmoremachines;
 
+import com.appliedmoremachines.production.MachineUpgradeRules;
+
 import appeng.api.config.AccessRestriction;
 import appeng.api.config.Actionable;
 import appeng.api.config.PowerMultiplier;
@@ -105,10 +107,11 @@ public final class BeeNestBlockEntity extends BaseContainerBlockEntity
     }
 
     @Override public boolean canPlaceItem(int slot, ItemStack stack) {
-        return slot >= UPGRADE && slot < SIZE ? TimeCrystalGrowerItems.speedSteps(stack) > 0 : acceptsInput(level, slot, stack);
+        return slot >= UPGRADE && slot < SIZE ? TimeCrystalGrowerItems.speedSteps(stack) > 0 && MachineUpgradeRules.allowed(this, stack) : acceptsInput(level, slot, stack);
     }
 
     public int installCards(ItemStack stack) {
+        if (!MachineUpgradeRules.allowed(this, stack)) return 0;
         if (TimeCrystalGrowerItems.speedSteps(stack) == 0) return 0;
         int moved = 0;
         for (int slot = UPGRADE; slot < SIZE && moved < stack.getCount(); slot++) {

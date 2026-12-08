@@ -99,7 +99,7 @@ public final class AEFishBlockEntity extends BaseContainerBlockEntity implements
     @Override public int getContainerSize() { return INVENTORY_SIZE; }
     public static boolean acceptsRod(ItemStack stack) { return stack.is(Items.FISHING_ROD); }
     @Override public boolean canPlaceItem(int slot, ItemStack stack) {
-        return slot == ROD_SLOT && acceptsRod(stack) || slot >= UPGRADE_START && slot < INVENTORY_SIZE && InfusionUpgradeCards.accepts(stack);
+        return slot == ROD_SLOT && acceptsRod(stack) || slot >= UPGRADE_START && slot < INVENTORY_SIZE && InfusionUpgradeCards.accepts(stack) && MachineUpgradeRules.allowed(this, stack);
     }
     @Override public void setItem(int slot, ItemStack stack) {
         stack.limitSize(slot >= ROD_SLOT ? 1 : stack.getMaxStackSize());
@@ -175,6 +175,7 @@ public final class AEFishBlockEntity extends BaseContainerBlockEntity implements
     }
 
     public int installUpgradeCards(ItemStack held) {
+        if (!MachineUpgradeRules.allowed(this, held)) return 0;
         if (level == null || level.isClientSide || !InfusionUpgradeCards.accepts(held)) return 0;
         int installed = 0;
         for (int slot = UPGRADE_START; slot < INVENTORY_SIZE && installed < held.getCount(); slot++) {

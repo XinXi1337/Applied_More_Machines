@@ -1,5 +1,7 @@
 package com.appliedmoremachines;
 
+import com.appliedmoremachines.production.MachineUpgradeRules;
+
 import com.appliedmoremachines.processing.AltarTransfers;
 import com.appliedmoremachines.genebank.GeneBankTraits;
 import com.appliedmoremachines.genebank.ProductiveGeneBank;
@@ -54,7 +56,8 @@ public final class BeeGeneBankMenu extends AbstractContainerMenu {
         for (int col = 0; col < 9; col++) addSlot(new PageSlot(inventory, col, 8 + col * 18, 190));
         for (int i = UPGRADE; i < SIZE; i++) {
             addSlot(new PageSlot(machine, i, 180, 5 + (i - UPGRADE) * 18) {
-                @Override public boolean mayPlace(ItemStack stack) { return isActive() && speedSteps(stack) != 0; }
+                @Override public boolean isActive() { return super.isActive() && MachineUpgradeRules.speedAvailable(inventory.player.level(), "ae2mm:ae_bee_gene_bank"); }
+                @Override public boolean mayPlace(ItemStack stack) { return MachineUpgradeRules.allowed(inventory.player.level(), "ae2mm:ae_bee_gene_bank", stack) && isActive() && speedSteps(stack) != 0; }
                 @Override public int getMaxStackSize() { return 1; }
             });
         }

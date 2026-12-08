@@ -90,9 +90,10 @@ public final class InfusionPedestaMenu extends AbstractContainerMenu {
         for (int upgrade = 0; upgrade < InfusionPedestaBlockEntity.UPGRADE_COUNT; upgrade++) {
             addSlot(new PageSlot(altar, InfusionPedestaBlockEntity.UPGRADE_START + upgrade,
                     UPGRADE_X, UPGRADE_Y + upgrade * SLOT_SPACING) {
+                @Override public boolean isActive() { return super.isActive() && MachineUpgradeRules.speedAvailable(playerInventory.player.level(), "ae2mm:ae_infusion_pedesta"); }
                 @Override
                 public boolean mayPlace(ItemStack stack) {
-                    return InfusionUpgradeCards.accepts(stack);
+                    return MachineUpgradeRules.allowed(playerInventory.player.level(), "ae2mm:ae_infusion_pedesta", stack) && InfusionUpgradeCards.accepts(stack);
                 }
 
                 @Override
@@ -106,7 +107,7 @@ public final class InfusionPedestaMenu extends AbstractContainerMenu {
                     INPUT_X - (extra < 3 ? 2 * SLOT_SPACING : SLOT_SPACING),
                     INPUT_Y + extra % 3 * SLOT_SPACING));
         }
-        if (MultiplicationUpgrade.enabled()) addSlot(new MultiplicationSlot(altar, 180, 77, () -> !configurationOpen));
+        if (MultiplicationUpgrade.enabled()) addSlot(new MultiplicationSlot(altar, 180, 77, () -> !configurationOpen, playerInventory.player.level(), "ae2mm:ae_infusion_pedesta"));
     }
 
     @Override

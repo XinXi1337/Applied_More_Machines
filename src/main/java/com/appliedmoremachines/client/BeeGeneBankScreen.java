@@ -1,5 +1,7 @@
 package com.appliedmoremachines.client;
 
+import com.appliedmoremachines.production.MachineUpgradeRules;
+
 import appeng.client.gui.Icon;
 import appeng.core.localization.ButtonToolTips;
 import appeng.items.tools.GuideItem;
@@ -27,6 +29,7 @@ import net.neoforged.fml.ModList;
 import static com.appliedmoremachines.BeeGeneBankBlockEntity.ID;
 
 public final class BeeGeneBankScreen extends AbstractContainerScreen<BeeGeneBankMenu> {
+    private final EnergyHubItemGhosts sampleGhost = new EnergyHubItemGhosts(36);
     public static final int PROGRESS_X = 76, PROGRESS_Y = 106, PROGRESS_WIDTH = 24, PROGRESS_HEIGHT = 20;
     private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(AppliedMoreMachines.MOD_ID,
             "textures/gui/ae_bee_gene_bank_gui.png");
@@ -120,6 +123,9 @@ public final class BeeGeneBankScreen extends AbstractContainerScreen<BeeGeneBank
             return;
         }
         g.blit(TEXTURE, leftPos, topPos, 0, 0, MAIN_WIDTH, MAIN_HEIGHT, 256, 256);
+        if (!menu.getSlot(0).hasItem()) sampleGhost.draw(minecraft, g,
+                net.minecraft.world.item.Items.BEE_SPAWN_EGG.getDefaultInstance(),
+                leftPos + BeeGeneBankMenu.INPUT_X, topPos + BeeGeneBankMenu.INPUT_Y);
         float progress = menu.progress();
         if (progress > 0F) {
             if (progressMask == null) progressMask = new FactoryProgressMask(TEXTURE,
@@ -127,17 +133,13 @@ public final class BeeGeneBankScreen extends AbstractContainerScreen<BeeGeneBank
             progressMask.draw(g, leftPos, topPos, progress);
         }
         panel(g, leftPos - 24, topPos, 24, toolbarHeight());
-        panel(g, leftPos + MAIN_WIDTH, topPos, 24, 80);
-        for (int i = 0; i < BeeGeneBankMenu.UPGRADE_COUNT; i++) {
-            int x = leftPos + 180, y = topPos + 5 + 18 * i;
-            Icon.SLOT_BACKGROUND.getBlitter().dest(x - 1, y - 1).blit(g);
-            if (!menu.getSlot(BeeGeneBankMenu.UPGRADE_START + i).hasItem())
-                Icon.BACKGROUND_UPGRADE.getBlitter().dest(x, y).blit(g);
-        }
+        panel(g, leftPos + MAIN_WIDTH, topPos, 24, MultiplicationScreen.panelHeight(menu, 8));
+        MultiplicationScreen.drawSlots(g, menu, leftPos, topPos, 5);
     }
 
 
     private static void panel(GuiGraphics g, int x, int y, int width, int height) {
+        if (height <= 0) return;
         g.fill(x, y, x + width, y + height, BORDER);
         g.fill(x + 1, y + 1, x + width - 1, y + height - 1, LIGHT);
         g.fill(x + 2, y + 2, x + width - 2, y + height - 2, PANEL);
@@ -170,6 +172,10 @@ public final class BeeGeneBankScreen extends AbstractContainerScreen<BeeGeneBank
 
     @Override protected void renderTooltip(GuiGraphics g, int x, int y) {
         int localX = x - leftPos, localY = y - topPos;
+        if (!configurationOpen && hoveredSlot == menu.getSlot(0) && !hoveredSlot.hasItem() && menu.getCarried().isEmpty()) {
+            g.renderTooltip(font, Component.translatable("item.minecraft.bee_spawn_egg"), x, y);
+            return;
+        }
         if (!configurationOpen && menu.getCarried().isEmpty() && localX >= 91 && localX < 169 && localY >= 16 && localY < 81) {
             int row = (localY - 16) / 13;
             var label = Component.translatable(GeneBankTraits.at(row).key()).append(": ").append(Long.toString(menu.points(row)));
@@ -184,8 +190,8 @@ public final class BeeGeneBankScreen extends AbstractContainerScreen<BeeGeneBank
                 lines.add(Component.empty());
             }
             lines.add(Component.translatable("gui.ae2mm.available_upgrades"));
-            lines.add(upgradeLine("item.ae2.speed_card"));
-            if (ModList.get().isLoaded("ae2cs")) lines.add(upgradeLine("gui.ae2mm.overload_card"));
+            if (MachineUpgradeRules.available(minecraft.level, "ae2mm:ae_bee_gene_bank", MachineUpgradeRules.SPEED)) lines.add(upgradeLine("item.ae2.speed_card"));
+            if (MachineUpgradeRules.available(minecraft.level, "ae2mm:ae_bee_gene_bank", MachineUpgradeRules.OVERLOAD)) lines.add(upgradeLine("gui.ae2mm.overload_card"));
             g.renderComponentTooltip(font, lines, x, y);
         } else super.renderTooltip(g, x, y);
     }
@@ -212,7 +218,7 @@ public final class BeeGeneBankScreen extends AbstractContainerScreen<BeeGeneBank
 
     @Override protected boolean hasClickedOutside(double x, double y, int left, int top, int button) {
         if (configurationOpen) return false;
-        if (x >= left + MAIN_WIDTH && x < left + MAIN_WIDTH + 24 && y >= top && y < top + 80) return false;
+        if (x >= left + MAIN_WIDTH && x < left + MAIN_WIDTH + 24 && y >= top && y < top + MultiplicationScreen.panelHeight(menu, 8)) return false;
         if (x >= left - 24 && x < left && y >= top && y < top + toolbarHeight()) return false;
         return super.hasClickedOutside(x, y, left, top, button);
     }
@@ -277,5 +283,5 @@ public final class BeeGeneBankScreen extends AbstractContainerScreen<BeeGeneBank
     private int toolbarHeight() { return menu.autoExport() ? 84 : 64; }
 
     @Override public void onClose() { if (configurationOpen) changePage(false); else super.onClose(); }
-    @Override public void removed() { menu.setConfigurationOpen(false); super.removed(); }
+    @Override public void removed() { sampleGhost.close(minecraft); menu.setConfigurationOpen(false); super.removed(); }
 }

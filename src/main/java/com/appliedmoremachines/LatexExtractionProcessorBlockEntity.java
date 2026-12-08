@@ -95,7 +95,7 @@ public final class LatexExtractionProcessorBlockEntity extends BaseContainerBloc
     public ContainerData getSettings() { return settings; }
     @Override public boolean canPlaceItem(int slot, ItemStack stack) {
         return slot == 0 ? stack.is(ItemTags.LOGS) && (!processing.locksLogs()
-                || ItemStack.isSameItemSameComponents(input(), stack)) : LatexUpgrades.accepts(this, slot, stack);
+                || ItemStack.isSameItemSameComponents(input(), stack)) : LatexUpgrades.accepts(this, slot, stack) && MachineUpgradeRules.allowed(this, stack);
     }
     @Override public void setItem(int slot, ItemStack stack) {
         // Vanilla menu limits insertions; do not truncate legacy or command-created stacks on extraction.
@@ -104,6 +104,7 @@ public final class LatexExtractionProcessorBlockEntity extends BaseContainerBloc
     @Override public void clearContent() { super.clearContent(); setChanged(); }
     public boolean locksLogs() { return processing.locksLogs(); }
     public int installUpgradeCards(ItemStack offered) {
+        if (!MachineUpgradeRules.allowed(this, offered)) return 0;
         if (level == null || level.isClientSide || LatexUpgrades.kind(offered) < 0) return 0;
         for (int i = 2; i < SIZE; i++) if (LatexUpgrades.accepts(this, i, offered)) {
             ItemStack present = getItem(i);

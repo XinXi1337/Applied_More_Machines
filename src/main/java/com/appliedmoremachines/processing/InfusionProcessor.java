@@ -18,6 +18,7 @@ import net.minecraft.world.item.ItemStack;
 /** Server-owned work state. Materials and full payment are committed together only at completion. */
 public final class InfusionProcessor {
     private List<SeedRecipe> matchedRecipes;
+    private List<SeedRecipe> orderedRecipes = List.of();
     private NonNullList<ItemStack> matchedInputs;
     private SeedRecipe matchedRecipe;
     private ResourceLocation workRecipe;
@@ -57,10 +58,11 @@ public final class InfusionProcessor {
             reset();
         }
         if (matchedRecipes != recipes || !sameInputs(matchedInputs, inventory)) {
+            if (matchedRecipes != recipes) orderedRecipes = RecipeSpecificity.first(recipes, SeedRecipe::materialKinds);
             matchedRecipes = recipes;
             matchedInputs = copyInputs(inventory);
             matchedRecipe = null;
-            for (SeedRecipe candidate : recipes) {
+            for (SeedRecipe candidate : orderedRecipes) {
                 if (prepare.apply(candidate) != null) {
                     matchedRecipe = candidate;
                     break;

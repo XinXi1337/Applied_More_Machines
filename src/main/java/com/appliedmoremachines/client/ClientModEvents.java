@@ -18,7 +18,10 @@ public final class ClientModEvents {
 
     @SubscribeEvent public static void worldMachineEffects(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
-            com.appliedmoremachines.WorldInteractionBlockEntity.setClientEffects(WorldMachineBeeSound::update);
+            com.appliedmoremachines.WorldInteractionBlockEntity.setClientEffects(machine -> {
+                WorldMachineBeeSound.update(machine);
+                if (com.appliedmoremachines.world.WorldGravity.loaded()) WorldGravityVisuals.tick(machine);
+            });
             net.minecraft.client.renderer.item.ItemProperties.register(com.appliedmoremachines.ModBlocks.AE_WORLD_INTERACTION_MACHINE_ITEM.get(),
                     ResourceLocation.parse("ae2mm:no_rod"), (stack, level, entity, seed) ->
                             com.appliedmoremachines.WorldInteractionBlock.itemHasRod(stack) ? 0 : 1);

@@ -38,6 +38,7 @@ public final class FactoryUpgradeOrders implements ICraftingRequester {
     private final Delivery delivery;
     private final Map<AEKey, Long> pending = new LinkedHashMap<>();
     private ICraftingLink link;
+    private final Map<java.util.UUID, ICraftingLink> confirmedLinks = new LinkedHashMap<>();
     private Future<ICraftingPlan> calculation;
     private final Map<AEKey, Future<ICraftingPlan>> preflight = new LinkedHashMap<>();
     private boolean checkedBatch;
@@ -66,7 +67,13 @@ public final class FactoryUpgradeOrders implements ICraftingRequester {
         this.delivery = delivery;
     }
 
-    public boolean busy() { return link != null || !pending.isEmpty(); }
+    public boolean busy() { return link != null || !pending.isEmpty() || !confirmedLinks.isEmpty(); }
+    public void trackConfirmed(ICraftingLink confirmed) {
+        if (confirmed != null && !confirmed.isDone() && !confirmed.isCanceled()) {
+            confirmedLinks.put(confirmed.getCraftingID(), confirmed);
+            owner.setChanged();
+        }
+    }
     public boolean failed() { return failed; }
     public Map<AEKey, Long> takeMissingAmounts() {
         var result = missingAmounts;
@@ -117,6 +124,7 @@ public final class FactoryUpgradeOrders implements ICraftingRequester {
     }
 
     public void tick() {
+        if (confirmedLinks.values().removeIf(order -> order.isDone() || order.isCanceled())) owner.setChanged();
         if (link != null) {
             if (link.isCanceled()) { stop(false); return; }
             if (!link.isDone()) return;
@@ -230,9 +238,12 @@ public final class FactoryUpgradeOrders implements ICraftingRequester {
 
     public void cancel() {
         var active = link;
+        var confirmed = List.copyOf(confirmedLinks.values());
+        confirmedLinks.clear();
         missingAmounts = Map.of();
         stop(false);
         if (active != null && !active.isDone() && !active.isCanceled()) active.cancel();
+        confirmed.forEach(order -> { if (!order.isDone() && !order.isCanceled()) order.cancel(); });
     }
 
     private void stop(boolean error) {
@@ -248,11 +259,15 @@ public final class FactoryUpgradeOrders implements ICraftingRequester {
 
     @Override public IGridNode getActionableNode() { return nodeSource.get(); }
     @Override public ImmutableSet<ICraftingLink> getRequestedJobs() {
-        return link == null || link.isDone() || link.isCanceled() ? ImmutableSet.of() : ImmutableSet.of(link);
+        var active = ImmutableSet.<ICraftingLink>builder();
+        if (link != null && !link.isDone() && !link.isCanceled()) active.add(link);
+        for (var order : confirmedLinks.values()) if (!order.isDone() && !order.isCanceled()) active.add(order);
+        return active.build();
     }
     @Override public long insertCraftedItems(ICraftingLink caller, AEKey what, long amount, Actionable mode) {
         var node = getActionableNode();
-        if (link == null || !link.getCraftingID().equals(caller.getCraftingID()) || node == null || !node.isActive()) return 0;
+        if ((link == null || !link.getCraftingID().equals(caller.getCraftingID()))
+                && !confirmedLinks.containsKey(caller.getCraftingID()) || node == null || !node.isActive()) return 0;
         if (amount <= 0) return 0;
         long direct = delivery == null ? 0 : Math.clamp(delivery.insert(what, amount, mode), 0, amount);
         if (direct == amount) return direct;
@@ -263,6 +278,15 @@ public final class FactoryUpgradeOrders implements ICraftingRequester {
     @Override public void jobStateChange(ICraftingLink changed) { owner.setChanged(); }
 
     public void save(CompoundTag tag, HolderLookup.Provider lookup) {
+        if (!confirmedLinks.isEmpty()) {
+            var list = new net.minecraft.nbt.ListTag();
+            for (var order : confirmedLinks.values()) if (!order.isDone() && !order.isCanceled()) {
+                var data = new CompoundTag();
+                order.writeToNBT(data);
+                list.add(data);
+            }
+            if (!list.isEmpty()) tag.put("ConfirmedMaterialOrders", list);
+        }
         if (!pending.isEmpty()) tag.put("UpgradeOrderPending", FactoryAmounts.save(pending, lookup));
         if (link != null) {
             var data = new CompoundTag();
@@ -280,6 +304,15 @@ public final class FactoryUpgradeOrders implements ICraftingRequester {
         checkedBatch = false;
         missingAmounts = Map.of();
         pending.clear();
+        confirmedLinks.clear();
+        var confirmed = tag.getList("ConfirmedMaterialOrders", CompoundTag.TAG_COMPOUND);
+        for (int i = 0; i < confirmed.size(); i++) {
+            var data = confirmed.getCompound(i);
+            if (data.hasUUID("craftId") && data.getBoolean("req")) {
+                var order = new CraftingLink(data, this);
+                if (!order.isDone() && !order.isCanceled()) confirmedLinks.put(order.getCraftingID(), order);
+            }
+        }
         var amounts = FactoryAmounts.load(tag.getList("UpgradeOrderPending", CompoundTag.TAG_COMPOUND), lookup);
         if (amounts != null) amounts.forEach((key, amount) -> { if (allowResources || key instanceof AEItemKey) pending.put(key, amount); });
         var saved = tag.getCompound("UpgradeOrderLink");

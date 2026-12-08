@@ -21,13 +21,13 @@ public enum InfusionOutputSide {
         return bitIndex + 1;
     }
 
-    /** Matches AE2's horizontal orientation: NORTH front has WEST left and EAST right. */
+    /** Left and right as seen by a player looking at the front face. */
     public Direction worldDirection(Direction front) {
         return switch (this) {
             case FRONT -> front;
             case BACK -> front.getOpposite();
-            case LEFT -> front.getCounterClockWise();
-            case RIGHT -> front.getClockWise();
+            case LEFT -> front.getClockWise();
+            case RIGHT -> front.getCounterClockWise();
             case TOP -> Direction.UP;
             case BOTTOM -> Direction.DOWN;
         };

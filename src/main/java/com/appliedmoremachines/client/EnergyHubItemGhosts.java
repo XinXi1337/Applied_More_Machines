@@ -22,7 +22,11 @@ import org.lwjgl.system.MemoryStack;
 final class EnergyHubItemGhosts {
     private static final int SIZE = 32;
     private final Map<Item, Optional<ResourceLocation>> icons = new IdentityHashMap<>();
+    private final int opacity;
     private TextureTarget target;
+
+    EnergyHubItemGhosts() { this(64); }
+    EnergyHubItemGhosts(int opacity) { this.opacity = opacity; }
 
     void draw(Minecraft minecraft, GuiGraphics graphics, ItemStack stack, int x, int y) {
         var icon = icons.computeIfAbsent(stack.getItem(), unused -> capture(minecraft, graphics, stack));
@@ -88,7 +92,7 @@ final class EnergyHubItemGhosts {
             image.flipY();
             boolean drawn = false;
             for (int y = 0; y < SIZE; y++) for (int x = 0; x < SIZE; x++) {
-                int pixel = ghostPixel(image.getPixelRGBA(x, y));
+                int pixel = ghostPixel(image.getPixelRGBA(x, y), opacity);
                 drawn |= pixel >>> 24 != 0;
                 image.setPixelRGBA(x, y, pixel);
             }
@@ -102,8 +106,12 @@ final class EnergyHubItemGhosts {
     }
 
     static int ghostPixel(int abgr) {
+        return ghostPixel(abgr, 64);
+    }
+
+    static int ghostPixel(int abgr, int opacity) {
         int gray = ((abgr & 255) * 54 + (abgr >>> 8 & 255) * 183 + (abgr >>> 16 & 255) * 19) >>> 8;
-        int alpha = ((abgr >>> 24) * 64 + 50) / 100;
+        int alpha = ((abgr >>> 24) * opacity + 50) / 100;
         return (alpha << 24) | gray * 0x010101;
     }
 

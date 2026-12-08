@@ -59,6 +59,7 @@ public final class EnergyHubScreen extends AbstractContainerScreen<EnergyHubMenu
                     b.setTooltip(Tooltip.create(generatorText("order_tip")));
                 }
                 if (i == 2) b.setTooltip(Tooltip.create(generatorText("passive_tip")));
+                if (i == 3) b.setTooltip(Tooltip.create(Component.translatable("gui.ae2mm.energy_hub.card_slot_tip")));
             }
             return;
         }

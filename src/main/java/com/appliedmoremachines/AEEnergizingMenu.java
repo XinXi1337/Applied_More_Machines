@@ -43,13 +43,14 @@ public final class AEEnergizingMenu extends AbstractContainerMenu {
         for (int i = 26; i < 27; i++) {
             final int slot = i;
             addSlot(new PageSlot(machine, slot, 180, 5 + (slot - 26) * 18) {
-                @Override public boolean mayPlace(ItemStack stack) { return !configurationOpen && EnergizingUpgrades.accepts(machine, slot, stack); }
+                @Override public boolean isActive() { return super.isActive() && MachineUpgradeRules.speedAvailable(inventory.player.level(), "ae2mm:ae_energizing_orb"); }
+                @Override public boolean mayPlace(ItemStack stack) { return MachineUpgradeRules.allowed(inventory.player.level(), "ae2mm:ae_energizing_orb", stack) && !configurationOpen && EnergizingUpgrades.accepts(machine, slot, stack); }
                 @Override public int getMaxStackSize() { return 4; }
                 @Override public int getMaxStackSize(ItemStack stack) { return Math.min(stack.getMaxStackSize(), 4); }
             });
         }
         machine.startOpen(inventory.player);
-        if (MultiplicationUpgrade.enabled()) addSlot(new MultiplicationSlot(machine, 180, 23, () -> !configurationOpen));
+        if (MultiplicationUpgrade.enabled()) addSlot(new MultiplicationSlot(machine, 180, 23, () -> !configurationOpen, inventory.player.level(), "ae2mm:ae_energizing_orb"));
     }
     private class PageSlot extends Slot {
         PageSlot(Container container, int slot, int x, int y) { super(container, slot, x, y); }

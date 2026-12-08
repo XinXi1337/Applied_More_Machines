@@ -22,11 +22,15 @@ public final class AppliedMoreMachines {
         com.appliedmoremachines.processing.MachineProcessingRecipe.register(modEventBus);
         com.appliedmoremachines.processing.FixedBindingRecipe.register(modEventBus);
         com.appliedmoremachines.structure.StructureUnlockRecipe.register(modEventBus);
+        com.appliedmoremachines.production.UpgradeDisableRecipe.register(modEventBus);
         com.appliedmoremachines.structure.MultiblockChunks.register(modEventBus);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, MachineWrenchInteraction::rightClick);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, MachineWrenchInteraction::harvest);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, WorldInteractionUpgradeInteraction::onRightClickBlock);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, com.appliedmoremachines.world.ChatLightning::onChat);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, com.appliedmoremachines.structure.FirstStructureGuide::reply);
+        NeoForge.EVENT_BUS.addListener(com.appliedmoremachines.structure.FirstStructureGuide::login);
+        NeoForge.EVENT_BUS.addListener(com.appliedmoremachines.production.MachineUpgradeRules::tickIdleInscribers);
         ModBlocks.register(modEventBus);
         modEventBus.addListener(com.appliedmoremachines.protection.ProtectionNetwork::register);
         modEventBus.addListener(com.appliedmoremachines.sieve.SieveChoicesPacket::register);

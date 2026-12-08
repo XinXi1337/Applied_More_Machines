@@ -24,6 +24,7 @@ import net.minecraft.world.item.ItemStack;
 
 /** Paid work can exceed buffer capacity; never creates energy or pays again after save/load. */
 public final class CoreProcessor {
+    private List<CoreRecipe> orderedRecipes = List.of();
     private ResourceLocation recipeId;
     private NonNullList<ItemStack> snapshot;
     private List<CoreRecipe> matchedGeneration;
@@ -62,10 +63,11 @@ public final class CoreProcessor {
             BiFunction<CoreRecipe, Integer, CoreRecipe.Batch> prepare, int requiredTicks, int limit,
             Consumer<CoreRecipe.Batch> complete) {
         if (matchedGeneration != recipes || matchedLimit != limit || !same(matchedInputs, inventory)) {
+            if (matchedGeneration != recipes) orderedRecipes = com.appliedmoremachines.processing.RecipeSpecificity.first(recipes, CoreRecipe::materialKinds);
             matchedGeneration = recipes;
             matchedLimit = limit;
             matchedInputs = copy(inventory);
-            matched = recipes.stream().filter(recipe -> prepare.apply(recipe, limit) != null).findFirst().orElse(null);
+            matched = orderedRecipes.stream().filter(recipe -> prepare.apply(recipe, limit) != null).findFirst().orElse(null);
         }
         if (matched == null) { reset(); return; }
         boolean sameWork = matched.id().equals(recipeId) && same(snapshot, inventory) && copies <= limit;

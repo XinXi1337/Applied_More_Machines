@@ -170,6 +170,7 @@ public final class FactoryOperations {
         }
         if (missing.isEmpty() && generated.isEmpty()) {
             FactoryStructures.refresh(controller);
+            if (controller.isFormed()) com.appliedmoremachines.structure.FirstStructureGuide.formed(level, player.getUUID(), "ae_factory");
             controller.setActionStatus(FactoryControllerBlockEntity.STATUS_PLACED, 0);
             return;
         }
@@ -180,6 +181,7 @@ public final class FactoryOperations {
                 return;
             }
             refreshFactory(level, controller, formation);
+            if (controller.isFormed()) com.appliedmoremachines.structure.FirstStructureGuide.formed(level, player.getUUID(), "ae_factory");
             controller.setActionStatus(FactoryControllerBlockEntity.STATUS_PLACED, 0);
             return;
         }
@@ -198,6 +200,7 @@ public final class FactoryOperations {
         }
 
         refreshFactory(level, controller, formation);
+        if (controller.isFormed()) com.appliedmoremachines.structure.FirstStructureGuide.formed(level, player.getUUID(), "ae_factory");
         controller.setActionStatus(FactoryControllerBlockEntity.STATUS_PLACED, 0);
     }
 

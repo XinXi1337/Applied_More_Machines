@@ -22,7 +22,8 @@ public final class WorldRecipes {
 
     public enum Kind {
         WATER(1000, 20), LAVA(8000, 40), ANVIL(32000, 80), EXPLOSION(64000, 120),
-        LIGHTNING(128000, 80), BEE(256000, 160), FIRE(1000, 80), FLUX(32000, 80), TIME(0, 4800), CUSTOM(32000, 80);
+        LIGHTNING(128000, 80), BEE(256000, 160), FIRE(1000, 80), FLUX(32000, 80), TIME(0, 4800), CUSTOM(32000, 80),
+        GRAVITY(32000, 80);
         public final int cost;
         public final int baseTicks;
         Kind(int cost, int baseTicks) { this.cost = cost; this.baseTicks = baseTicks; }
@@ -38,7 +39,11 @@ public final class WorldRecipes {
         public static Need of(Ingredient i) { return new Need(i,1,true,ItemStack.EMPTY); }
     }
     public record Entry(String id, Kind kind, List<Need> needs, List<ItemStack> results, TransformRecipe transform, int priority,
-            int cost, int fixedTicks) {
+            int cost, int fixedTicks, WorldGravity.Operation gravity) {
+        public Entry(String id, Kind kind, List<Need> needs, List<ItemStack> results, TransformRecipe transform, int priority,
+                int cost, int fixedTicks) {
+            this(id, kind, needs, results, transform, priority, cost, fixedTicks, WorldGravity.Operation.NONE);
+        }
         public Entry(String id, Kind kind, List<Need> needs, List<ItemStack> results, TransformRecipe transform, int priority) {
             this(id, kind, needs, results, transform, priority, kind.cost);
         }
@@ -117,6 +122,8 @@ public final class WorldRecipes {
                     WorldLightning.collect(entries, id, r, level);
                 } else if (TIME_SHIFT.equals(typeId) && id.equals("data_energistics:transform/time_core")) {
                     WorldTimeCore.collect(entries, id, r);
+                } else if (WorldGravity.EXPLOSION.equals(typeId) || WorldGravity.CONVERSION.equals(typeId)) {
+                    WorldGravity.collect(entries, id, r, typeId);
                 }
             }
         }
@@ -141,6 +148,7 @@ public final class WorldRecipes {
         if (ModList.get() != null && ModList.get().isLoaded("productivebees")) WorldBees.collectRadioactive(entries);
         if (lightningTechLoaded()) WorldResearchExplosion.collect(entries);
         if (ModList.get() != null && ModList.get().isLoaded("ae2cs")) WorldWaterSeeds.collect(entries);
+        WorldGravity.addBuiltins(entries);
         var catalog = MachineProcessingRecipes.forMachine(level, MachineProcessingRecipe.WORLD);
         entries.removeIf(e -> !e.results().isEmpty() && !catalog.allowsPrimary(e.results().getFirst()));
         for (var holder : catalog.additions()) {

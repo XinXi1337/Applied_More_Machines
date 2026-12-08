@@ -1,6 +1,7 @@
 package com.appliedmoremachines;
 
 import appeng.core.definitions.AEItems;
+import com.appliedmoremachines.production.MachineUpgradeRules;
 import com.appliedmoremachines.factory.FactoryStructure;
 import com.appliedmoremachines.factory.FactoryMachineTiers;
 import com.appliedmoremachines.factory.FactoryStructures;
@@ -10,6 +11,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 
 /** Upgrade admission and combined metrics shared by both factory controllers. */
 public final class FactoryUpgradeCards {
@@ -20,12 +22,15 @@ public final class FactoryUpgradeCards {
     private static final ResourceLocation MEKANISM_STACK_LEGACY = id("mekanism:upgrade_stack");
     private static final ResourceLocation MEKANISM_STACK_LEGACY_2 = id("mekanism:stack_upgrade");
     private static final ResourceLocation CREATIVE = id("mekanism_extras:upgrade_creative");
+    static final List<Integer> SHARED_SLOTS = List.of(0, 1, FactoryControllerBlockEntity.GENERAL_SLOT);
 
     public enum Kind {
         AE_SPEED(4, "item.ae2.speed_card", 10, 64, 0.5D),
         OVERLOAD(4, "gui.ae2mm.overload_card", 20, 256, 1.0D),
         MEKANISM_SPEED(16, "item.mekanism.upgrade_speed", 2, 128, 0.1D),
-        MEKANISM_STACK(8, "item.mekanism_extras.upgrade_stack", 0, 0, 0.0D);
+        MEKANISM_STACK(8, "item.mekanism_extras.upgrade_stack", 0, 0, 0.0D),
+        EMPOWERED_SPEED(8, "gui.ae2mm.factory.empowered_speed", 0, 0, 0.0D),
+        BATCH(32, "gui.ae2mm.factory.batch_upgrade", 0, 0, 0.0D);
 
         private final int limit;
         private final String translationKey;
@@ -50,7 +55,9 @@ public final class FactoryUpgradeCards {
 
     private FactoryUpgradeCards() {}
 
-    public static boolean creativeAvailable() { return registered(CREATIVE); }
+    public static boolean creativeAvailable(Level level) {
+        return MachineUpgradeRules.available(level, MachineUpgradeRules.FACTORY, CREATIVE.toString());
+    }
 
     public static boolean isCreativeCard(ItemStack stack) {
         return !stack.isEmpty() && CREATIVE.equals(BuiltInRegistries.ITEM.getKey(stack.getItem()));
@@ -58,6 +65,7 @@ public final class FactoryUpgradeCards {
 
     public static boolean creative(FactoryControllerBlockEntity owner) {
         if (!owner.isFormed()) return false;
+        if (!MachineUpgradeRules.allowed(owner.getLevel(), MachineUpgradeRules.FACTORY, CREATIVE)) return false;
         if (owner.isUpgradeController()) return isCreativeCard(owner.getUpgrade(FactoryControllerBlockEntity.CREATIVE_SLOT));
         var level = owner.getLevel();
         var right = owner.formation().position(FactoryStructure.definition().controllerOffsets().get(1));
@@ -66,16 +74,27 @@ public final class FactoryUpgradeCards {
     }
 
     public static boolean available(Kind kind) {
-        return switch (kind) {
-            case AE_SPEED -> BuiltInRegistries.ITEM.containsKey(AEItems.SPEED_CARD.id());
-            case OVERLOAD -> BuiltInRegistries.ITEM.containsKey(OVERLOAD_CARD);
-            case MEKANISM_SPEED -> registered(MEKANISM_SPEED, MEKANISM_SPEED_LEGACY);
-            case MEKANISM_STACK -> registered(MEKANISM_STACK, MEKANISM_STACK_LEGACY, MEKANISM_STACK_LEGACY_2);
-        };
+        return available(null, kind);
     }
 
-    private static boolean registered(ResourceLocation... ids) {
-        for (var id : ids) if (BuiltInRegistries.ITEM.containsKey(id)) return true;
+    public static boolean available(Level level, Kind kind) {
+        List<ResourceLocation> ids = switch (kind) {
+            case AE_SPEED -> List.of(AEItems.SPEED_CARD.id());
+            case OVERLOAD -> List.of(OVERLOAD_CARD);
+            case MEKANISM_SPEED -> List.of(MEKANISM_SPEED, MEKANISM_SPEED_LEGACY);
+            case MEKANISM_STACK -> List.of(MEKANISM_STACK, MEKANISM_STACK_LEGACY, MEKANISM_STACK_LEGACY_2);
+            case EMPOWERED_SPEED -> List.of(FactoryGeneralUpgrades.SPEED);
+            case BATCH -> FactoryGeneralUpgrades.BATCH;
+        };
+        for (var id : ids) if (MachineUpgradeRules.available(level, MachineUpgradeRules.FACTORY, id.toString())) return true;
+        return false;
+    }
+
+    public static boolean standardSlot(Level level, boolean right, int slot) {
+        if (right && slot == 1 && !available(Kind.MEKANISM_STACK)) return false;
+        for (var kind : Kind.values()) {
+            if (available(level, kind)) return true;
+        }
         return false;
     }
 
@@ -87,43 +106,45 @@ public final class FactoryUpgradeCards {
         if (MEKANISM_SPEED.equals(id) || MEKANISM_SPEED_LEGACY.equals(id)) return Kind.MEKANISM_SPEED;
         if (MEKANISM_STACK.equals(id) || MEKANISM_STACK_LEGACY.equals(id)
                 || MEKANISM_STACK_LEGACY_2.equals(id)) return Kind.MEKANISM_STACK;
+        if (FactoryGeneralUpgrades.SPEED.equals(id)) return Kind.EMPOWERED_SPEED;
+        if (FactoryGeneralUpgrades.BATCH.contains(id)) return Kind.BATCH;
         return null;
     }
 
     public static boolean canAccept(FactoryControllerBlockEntity owner, int slot, ItemStack stack) {
+        if (!MachineUpgradeRules.allowed(owner, stack)) return false;
         if (slot == FactoryControllerBlockEntity.CREATIVE_SLOT) return owner.upgradeSlotEnabled(slot) && isCreativeCard(stack);
         Kind kind = type(stack);
-        if (kind == null || slot < 0 || slot >= FactoryControllerBlockEntity.CREATIVE_SLOT
+        if (kind == null || !SHARED_SLOTS.contains(slot)
                 || !owner.upgradeSlotEnabled(slot)) return false;
 
         ItemStack current = owner.getUpgrade(slot);
-        if (!current.isEmpty() && type(current) != kind) return false;
+        if (!current.isEmpty() && !ItemStack.isSameItemSameComponents(current, stack)) return false;
 
         for (FactoryControllerBlockEntity controller : controllers(owner)) {
-            for (int localSlot = 0; localSlot < FactoryControllerBlockEntity.CREATIVE_SLOT; localSlot++) {
-                ItemStack existing = controller.getUpgrade(localSlot);
-                if (type(existing) != kind) continue;
-                if (!(controller == owner && localSlot == slot) && !existing.isEmpty()) return false;
+            for (int localSlot : SHARED_SLOTS) {
+                if (controller == owner && localSlot == slot) continue;
+                if (type(controller.getUpgrade(localSlot)) == kind) return false;
             }
         }
-        // Admission is partial-stack friendly. Slot.getMaxStackSize and setItem
-        // clamp the inserted amount to the per-type limit.
         return true;
     }
 
     public static int count(FactoryControllerBlockEntity owner, Kind kind) {
         int total = 0;
         for (FactoryControllerBlockEntity controller : controllers(owner)) {
-            for (int slot = 0; slot < FactoryControllerBlockEntity.CREATIVE_SLOT; slot++) {
+            for (int slot : SHARED_SLOTS) {
                 ItemStack stack = controller.getUpgrade(slot);
-                if (type(stack) == kind) total += stack.getCount();
+                if (type(stack) != kind || !MachineUpgradeRules.allowed(controller, stack)) continue;
+                if (kind == Kind.BATCH) return Math.min(stack.getCount(), kind.limit());
+                total += stack.getCount();
             }
         }
-        return total;
+        return kind == Kind.EMPOWERED_SPEED ? Math.min(total, kind.limit()) : total;
     }
 
     public static int parallel(FactoryControllerBlockEntity owner) {
-        return metrics(owner).parallel();
+        return FactoryGeneralUpgrades.parallel(owner, metrics(owner).parallel());
     }
 
     public static int durationTicks(FactoryControllerBlockEntity owner) {
@@ -140,7 +161,7 @@ public final class FactoryUpgradeCards {
 
     /**
      * Returns both controllers of a formed factory. An unformed controller only
-     * exposes its own two slots, avoiding accidental merging with nearby builds.
+     * exposes only its own slots, avoiding accidental merging with nearby builds.
      */
     public static List<FactoryControllerBlockEntity> controllers(FactoryControllerBlockEntity owner) {
         if (owner.getLevel() == null || owner.formation() == null) return List.of(owner);

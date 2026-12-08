@@ -70,12 +70,13 @@ public final class AEEnergizingBlockEntity extends BaseContainerBlockEntity
     @Override public boolean canPlaceItem(int slot, ItemStack stack) {
         return slot>=0 && slot<16 ? EnergizingRecipes.rod(stack)
                 : slot>=16 && slot<25 ? level!=null && EnergizingRecipes.material(level,stack)
-                : slot==26 && EnergizingUpgrades.isCard(stack);
+                : slot==26 && EnergizingUpgrades.isCard(stack) && MachineUpgradeRules.allowed(this, stack);
     }
     // Callers plan bounded insertions; preserve saved/legacy stacks rather than silently deleting excess items.
     @Override public void setItem(int slot, ItemStack stack) { items.set(slot, stack); if (slot < 16) energy.clamp(); setChanged(); }
     @Override public void clearContent() { super.clearContent(); energy.clamp(); processing.reset(); setChanged(); }
     public int installUpgradeCards(ItemStack offered) {
+        if (!MachineUpgradeRules.allowed(this, offered)) return 0;
         if (level == null || level.isClientSide || !EnergizingUpgrades.isCard(offered)) return 0;
         for (int i = UPGRADE_START; i < SIZE; i++) if (EnergizingUpgrades.accepts(this, i, offered)) {
             ItemStack present = getItem(i);

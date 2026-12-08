@@ -63,11 +63,12 @@ public final class AdaptiveCompactFactoryMenu extends AbstractContainerMenu {
         for(int row=0;row<3;row++)for(int col=0;col<9;col++)addSlot(new FactorySlot(inventory,col+row*9+9,8+col*18,100+row*18,null));
         hotbarStart=slots.size();for(int col=0;col<9;col++)addSlot(new FactorySlot(inventory,col,8+col*18,158,null));playerEnd=slots.size();upgradeStart=slots.size();
         for(int i=0;i<4;i++)addSlot(new FactorySlot(machine,AdaptiveCompactFactoryBlockEntity.UPGRADE+i,180,5+i*18,null){
-            @Override public boolean mayPlace(ItemStack stack){return isActive()&&AdaptiveCompactFactoryBlockEntity.card(stack)>0;}
+            @Override public boolean isActive() { return super.isActive() && MachineUpgradeRules.speedAvailable(inventory.player.level(), "ae2mm:ae_adaptive_compact_factory"); }
+            @Override public boolean mayPlace(ItemStack stack){return MachineUpgradeRules.allowed(inventory.player.level(), "ae2mm:ae_adaptive_compact_factory", stack) && isActive() && machine.canPlaceItem(getContainerSlot(), stack);}
             @Override public int getMaxStackSize(){return 1;}
             @Override public int getMaxStackSize(ItemStack stack){return 1;}
         });
-        if(MultiplicationUpgrade.enabled())addSlot(new MultiplicationSlot(machine,180,77,()->!configurationOpen));
+        if(MultiplicationUpgrade.enabled())addSlot(new MultiplicationSlot(machine,180,77,()->!configurationOpen, inventory.player.level(), "ae2mm:ae_adaptive_compact_factory"));
         // Append optional layouts so existing machine, player and upgrade indices stay stable.
         teslaInputSlot=slots.size();addSlot(new FactorySlot(machine,0,80,42,AdaptiveKind.TESLA));
         teslaMatrixSlot=slots.size();addSlot(matrixSlot(80,67,AdaptiveKind.TESLA));
@@ -206,6 +207,7 @@ public final class AdaptiveCompactFactoryMenu extends AbstractContainerMenu {
                 if (!CrystalCatalyzerRecipes.known(player.level(), stack)) return false;
                 selectorOpen = ItemStack.isSameItemSameComponents(machine.catalyzerSelection(), stack);
                 machine.selectCatalyzer(stack);
+                if (!selectorOpen && player instanceof net.minecraft.server.level.ServerPlayer server && machine.orderCatalyzerFill(server)) return true;
             }
         } else if (id == CATALYZER_MODE || id == CATALYZER_OPEN || id == CATALYZER_DIRECT) {
             if (configurationOpen || !kind().isCatalyzer() || !getCarried().isEmpty()) return false;

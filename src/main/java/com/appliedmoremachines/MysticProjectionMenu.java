@@ -62,7 +62,9 @@ public final class MysticProjectionMenu extends AbstractContainerMenu {
             }
             for (int i = 0; i < UPGRADE_SLOTS; i++) {
                 addSlot(new Slot(storage, MATERIAL_SLOTS + i, UPGRADE_X, UPGRADE_Y + i * 18) {
-                    @Override public boolean mayPlace(ItemStack stack) { return isUpgrade(stack); }
+                    @Override public boolean isActive() { return com.appliedmoremachines.production.MachineUpgradeRules.speedAvailable(player.player.level(), "ae2mm:ae_mystic_projection_factory"); }
+                    @Override public boolean mayPlace(ItemStack stack) { return isActive() && isUpgrade(stack)
+                            && com.appliedmoremachines.production.MachineUpgradeRules.allowed(player.player.level(), "ae2mm:ae_mystic_projection_factory", stack); }
                     @Override public int getMaxStackSize() { return 1; }
                 });
             }

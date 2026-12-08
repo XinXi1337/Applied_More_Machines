@@ -43,10 +43,11 @@ public final class AEFishMenu extends AbstractContainerMenu {
             addSlot(new PageSlot(inventory, col + row * 9 + 9, 8 + 18 * col, 140 + 18 * row));
         for (int col = 0; col < 9; col++) addSlot(new PageSlot(inventory, col, 8 + 18 * col, 198));
         for (int card = 0; card < 4; card++) addSlot(new PageSlot(machine, AEFishBlockEntity.UPGRADE_START + card, 180, 5 + 18 * card) {
-            @Override public boolean mayPlace(ItemStack stack) { return InfusionUpgradeCards.accepts(stack); }
+            @Override public boolean isActive() { return super.isActive() && MachineUpgradeRules.speedAvailable(inventory.player.level(), "ae2mm:ae_fish"); }
+            @Override public boolean mayPlace(ItemStack stack) { return MachineUpgradeRules.allowed(inventory.player.level(), "ae2mm:ae_fish", stack) && InfusionUpgradeCards.accepts(stack); }
             @Override public int getMaxStackSize() { return 1; }
         });
-        if (MultiplicationUpgrade.enabled()) addSlot(new MultiplicationSlot(machine, 180, 77, () -> !configurationOpen));
+        if (MultiplicationUpgrade.enabled()) addSlot(new MultiplicationSlot(machine, 180, 77, () -> !configurationOpen, inventory.player.level(), "ae2mm:ae_fish"));
     }
     @Override public boolean stillValid(Player player) { return machine.stillValid(player); }
     public boolean isAutoExportEnabled() { return settings.get(0) != 0; }

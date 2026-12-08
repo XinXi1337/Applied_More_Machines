@@ -36,13 +36,14 @@ public final class DissolutionChamberMenu extends AbstractContainerMenu {
         for (int i = 11; i < 16; i++) {
             final int slot = i;
             addSlot(new PageSlot(machine, slot, 180, 5 + (slot - 11) * 18) {
-                @Override public boolean mayPlace(ItemStack stack) { return !configurationOpen && LatexUpgrades.accepts(machine, slot, stack, 11); }
+                @Override public boolean isActive() { return super.isActive() && MachineUpgradeRules.industrialSlot(inventory.player.level(), "ae2mm:ae_dissolution_chamber_front", machine, 11, getContainerSlot()); }
+                @Override public boolean mayPlace(ItemStack stack) { return MachineUpgradeRules.allowed(inventory.player.level(), "ae2mm:ae_dissolution_chamber_front", stack) && !configurationOpen && LatexUpgrades.accepts(machine, slot, stack, 11); }
                 @Override public int getMaxStackSize() { return 4; }
                 @Override public int getMaxStackSize(ItemStack stack) { return Math.min(stack.getMaxStackSize(), LatexUpgrades.limit(stack)); }
             });
         }
         machine.startOpen(inventory.player);
-        if (MultiplicationUpgrade.enabled()) addSlot(new MultiplicationSlot(machine, 180, 95, () -> !configurationOpen));
+        if (MultiplicationUpgrade.enabled()) addSlot(new MultiplicationSlot(machine, 180, 95, () -> !configurationOpen, inventory.player.level(), "ae2mm:ae_dissolution_chamber_front"));
     }
     private class PageSlot extends Slot {
         PageSlot(Container container, int slot, int x, int y) { super(container, slot, x, y); }

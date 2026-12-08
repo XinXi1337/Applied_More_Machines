@@ -9,6 +9,9 @@ import java.util.zip.ZipFile
 // Compile APIs are pinned independently of the user-managed runtime modpack.
 // Only .class files are read out of existing JARs; no JAR is created or changed.
 ext.localModApiSpecs = [
+    [id: 'kubejs', label: 'KubeJS', directory: 'run/mods', pattern: '*kubejs-neoforge-*.jar', marker: 'dev/latvian/mods/kubejs/recipe/NamespaceFunction.class'],
+    [id: 'rhino', label: 'Rhino', directory: 'run/mods', pattern: '*rhino-*.jar', marker: 'dev/latvian/mods/rhino/Context.class'],
+    [id: 'gvt', label: 'AE2 Gravity Tech', directory: 'run/mods', pattern: 'ae2_gvt-*.jar', marker: 'com/lumina/ae2_gvt/client/HoleRenderer.class'],
     [id: 'ftbquests', label: 'FTB Quests', directory: 'run/mods', pattern: '*ftb-quests-neoforge-*.jar', marker: 'dev/ftb/mods/ftbquests/quest/ServerQuestFile.class'],
     [id: 'ftbteams', label: 'FTB Teams', directory: 'run/mods', pattern: '*ftb-teams-neoforge-*.jar', marker: 'dev/ftb/mods/ftbteams/api/FTBTeamsAPI.class'],
     [id: 'architectury', label: 'Architectury', directory: 'run/mods', pattern: '*architectury-*-neoforge.jar', marker: 'dev/architectury/event/Event.class'],

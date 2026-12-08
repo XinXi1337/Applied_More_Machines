@@ -50,6 +50,7 @@ public final class ReactorUpgradeCards {
     }
 
     public static boolean canAccept(ReactorControllerBlockEntity owner, int slot, ItemStack stack) {
+        if (!com.appliedmoremachines.production.MachineUpgradeRules.allowed(owner, stack)) return false;
         Kind kind = type(stack);
         if (kind == null || slot < 0 || slot >= ReactorControllerBlockEntity.UPGRADE_COUNT) return false;
 
@@ -73,7 +74,7 @@ public final class ReactorUpgradeCards {
         for (ReactorControllerBlockEntity controller : controllers(owner)) {
             for (int slot = 0; slot < ReactorControllerBlockEntity.UPGRADE_COUNT; slot++) {
                 ItemStack stack = controller.getUpgrade(slot);
-                if (type(stack) == kind) total += stack.getCount();
+                if (type(stack) == kind && com.appliedmoremachines.production.MachineUpgradeRules.allowed(controller, stack)) total += stack.getCount();
             }
         }
         return Math.min(kind.limit(), total);

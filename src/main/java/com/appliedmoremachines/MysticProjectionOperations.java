@@ -262,6 +262,7 @@ public final class MysticProjectionOperations {
             return;
         }
         onPlaced.run();
+        display.notifyStructureGuide(level, player.getUUID());
         buildFeedback(player, messages, "placed", ChatFormatting.GREEN);
     }
 

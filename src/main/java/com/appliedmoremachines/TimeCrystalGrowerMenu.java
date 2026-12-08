@@ -1,5 +1,7 @@
 package com.appliedmoremachines;
 
+import com.appliedmoremachines.production.MachineUpgradeRules;
+
 import com.appliedmoremachines.processing.AltarTransfers;
 import java.util.List;
 import net.minecraft.world.Container;
@@ -49,7 +51,8 @@ public final class TimeCrystalGrowerMenu extends AbstractContainerMenu {
         for (int col = 0; col < 9; col++) addSlot(new PageSlot(inventory, col, 8 + col * 18, 158));
         for (int i = UPGRADE; i < SIZE; i++) {
             addSlot(new PageSlot(machine, i, 180, 5 + (i - UPGRADE) * 18) {
-                @Override public boolean mayPlace(ItemStack stack) { return isActive() && speedSteps(stack) != 0; }
+                @Override public boolean isActive() { return super.isActive() && MachineUpgradeRules.speedAvailable(inventory.player.level(), "ae2mm:ae_time_crystal_grower"); }
+                @Override public boolean mayPlace(ItemStack stack) { return MachineUpgradeRules.allowed(inventory.player.level(), "ae2mm:ae_time_crystal_grower", stack) && isActive() && speedSteps(stack) != 0; }
                 @Override public int getMaxStackSize() { return 1; }
             });
         }

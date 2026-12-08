@@ -86,18 +86,12 @@ public final class ReactorControllerScreen extends AbstractContainerScreen<React
     private void drawUpgradePanel(GuiGraphics graphics) {
         int x = leftPos + imageWidth;
         int width = ReactorControllerMenu.UPGRADE_PANEL_WIDTH;
-        int height = MultiplicationScreen.panelHeight(menu, ReactorControllerMenu.UPGRADE_PANEL_HEIGHT);
+        int height = MultiplicationScreen.panelHeight(menu, 8);
+        if (height == 0) return;
         graphics.fill(x, topPos, x + width, topPos + height, BORDER);
         graphics.fill(x + 1, topPos + 1, x + width - 1, topPos + height - 1, 0xffffffff);
         graphics.fill(x + 2, topPos + 2, x + width - 2, topPos + height - 2, PANEL);
-        for (int slot = 0; slot < ReactorControllerBlockEntity.UPGRADE_COUNT; slot++) {
-            int slotX = leftPos + ReactorControllerMenu.UPGRADE_X;
-            int slotY = topPos + ReactorControllerMenu.UPGRADE_Y + slot * ReactorControllerMenu.SLOT_SPACING;
-            Icon.SLOT_BACKGROUND.getBlitter().dest(slotX - 1, slotY - 1).blit(graphics);
-            if (!menu.getSlot(slot).hasItem()) {
-                Icon.BACKGROUND_UPGRADE.getBlitter().dest(slotX, slotY).blit(graphics);
-            }
-        }
+        MultiplicationScreen.drawSlots(graphics, menu, leftPos, topPos, 8);
     }
 
     @Override
@@ -225,7 +219,7 @@ public final class ReactorControllerScreen extends AbstractContainerScreen<React
     @Override
     protected boolean hasClickedOutside(double mouseX, double mouseY, int left, int top, int button) {
         if (mouseX >= left + imageWidth && mouseX < left + imageWidth + ReactorControllerMenu.UPGRADE_PANEL_WIDTH
-                && mouseY >= top && mouseY < top + MultiplicationScreen.panelHeight(menu, ReactorControllerMenu.UPGRADE_PANEL_HEIGHT)) {
+                && mouseY >= top && mouseY < top + MultiplicationScreen.panelHeight(menu, 8)) {
             return false;
         }
         return super.hasClickedOutside(mouseX, mouseY, left, top, button);
@@ -254,11 +248,10 @@ public final class ReactorControllerScreen extends AbstractContainerScreen<React
             }
             lines.add(Component.translatable("gui.ae2mm.factory.available_upgrades"));
             for (ReactorUpgradeCards.Kind kind : ReactorUpgradeCards.Kind.values()) {
-                String requiredMod = switch (kind) {
-                    case AE_SPEED -> "ae2";
-                    case OVERLOAD -> "ae2cs";
-                };
-                if (!ModList.get().isLoaded(requiredMod)) continue;
+                var id = kind == ReactorUpgradeCards.Kind.AE_SPEED
+                        ? com.appliedmoremachines.production.MachineUpgradeRules.SPEED : com.appliedmoremachines.production.MachineUpgradeRules.OVERLOAD;
+                if (!com.appliedmoremachines.production.MachineUpgradeRules.available(minecraft.level,
+                        com.appliedmoremachines.production.MachineUpgradeRules.REACTOR, id)) continue;
                 lines.add(Component.translatable("gui.ae2mm.reactor.upgrade_limit", kind.label(), kind.limit()).withStyle(ChatFormatting.GRAY));
             }
             graphics.renderComponentTooltip(font, lines, mouseX, mouseY);

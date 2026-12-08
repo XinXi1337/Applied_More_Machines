@@ -1,5 +1,7 @@
 package com.appliedmoremachines.client;
 
+import com.appliedmoremachines.production.MachineUpgradeRules;
+
 import appeng.client.gui.Icon;
 import appeng.core.localization.ButtonToolTips;
 import com.appliedmoremachines.AppliedMoreMachines;
@@ -178,16 +180,10 @@ public final class CraftingCoreScreen extends AbstractContainerScreen<CraftingCo
     private void drawUpgradePanel(GuiGraphics graphics) {
         int x = leftPos + imageWidth;
         int width = CraftingCoreMenu.UPGRADE_PANEL_WIDTH;
-        int height = MultiplicationScreen.panelHeight(menu, CraftingCoreMenu.UPGRADE_PANEL_HEIGHT);
+        int height = MultiplicationScreen.panelHeight(menu, 8);
+        if (height == 0) return;
         MachineGuiFrame.panel(graphics, x, topPos, width, height);
-        for (int upgrade = 0; upgrade < CraftingCoreBlockEntity.UPGRADE_COUNT; upgrade++) {
-            int slotX = leftPos + CraftingCoreMenu.UPGRADE_X;
-            int slotY = topPos + CraftingCoreMenu.UPGRADE_Y + upgrade * CraftingCoreMenu.SLOT_SPACING;
-            Icon.SLOT_BACKGROUND.getBlitter().dest(slotX - 1, slotY - 1).blit(graphics);
-            if (!menu.getSlot(CraftingCoreMenu.UPGRADE_MENU_START + upgrade).hasItem()) {
-                Icon.BACKGROUND_UPGRADE.getBlitter().dest(slotX, slotY).blit(graphics);
-            }
-        }
+        MultiplicationScreen.drawSlots(graphics, menu, leftPos, topPos, 5);
     }
 
     @Override
@@ -213,7 +209,7 @@ public final class CraftingCoreScreen extends AbstractContainerScreen<CraftingCo
         if (configurationOpen) return false;
         if (!configurationOpen && (mouseX >= left + imageWidth
                 && mouseX < left + imageWidth + CraftingCoreMenu.UPGRADE_PANEL_WIDTH
-                && mouseY >= top && mouseY < top + MultiplicationScreen.panelHeight(menu, CraftingCoreMenu.UPGRADE_PANEL_HEIGHT)
+                && mouseY >= top && mouseY < top + MultiplicationScreen.panelHeight(menu, 8)
                 || mouseX >= left - TOOLBAR_WIDTH && mouseX < left
                 && mouseY >= top && mouseY < top + toolbarHeight())) {
             return false;
@@ -281,10 +277,10 @@ public final class CraftingCoreScreen extends AbstractContainerScreen<CraftingCo
                 lines.add(Component.empty());
             }
             lines.add(Component.translatable("gui.ae2mm.available_upgrades"));
-            lines.add(Component.translatable("gui.ae2mm.upgrade_limit",
+            if (MachineUpgradeRules.available(minecraft.level, menu.upgradeTarget(), MachineUpgradeRules.SPEED)) lines.add(Component.translatable("gui.ae2mm.upgrade_limit",
                     Component.translatable("item.ae2.speed_card"), CraftingCoreBlockEntity.UPGRADE_COUNT)
                     .withStyle(ChatFormatting.GRAY));
-            if (ModList.get().isLoaded("ae2cs")) {
+            if (MachineUpgradeRules.available(minecraft.level, menu.upgradeTarget(), MachineUpgradeRules.OVERLOAD)) {
                 lines.add(Component.translatable("gui.ae2mm.upgrade_limit",
                         Component.translatable("gui.ae2mm.overload_card"), CraftingCoreBlockEntity.UPGRADE_COUNT)
                         .withStyle(ChatFormatting.GRAY));

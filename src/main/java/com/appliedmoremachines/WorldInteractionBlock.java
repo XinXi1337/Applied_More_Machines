@@ -8,6 +8,9 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.component.BlockItemStateProperties;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.damagesource.*;
@@ -94,7 +97,21 @@ public final class WorldInteractionBlock extends HorizontalDirectionalBlock impl
         super.setPlacedBy(level, pos, state, placer, stack);
         BlockPos top = pos.above();
         if (state.getValue(ROD)) level.setBlock(top, rod(level, top), Block.UPDATE_ALL);
-        if (!level.isClientSide && placer instanceof Player player && level.getBlockEntity(pos) instanceof WorldInteractionBlockEntity machine) machine.setOwner(player);
+        if (!level.isClientSide && level.getBlockEntity(pos) instanceof WorldInteractionBlockEntity machine) {
+            if (placer instanceof Player player) machine.setOwner(player);
+            machine.loadGravityUpgradeData(stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag());
+        }
+    }
+    @Override protected java.util.List<ItemStack> getDrops(BlockState state, LootParams.Builder builder) {
+        var drops = super.getDrops(state, builder);
+        if (builder.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof WorldInteractionBlockEntity machine
+                && machine.hasGravityUpgradeData()) {
+            for (var drop : drops) if (drop.is(asItem())) {
+                CustomData.update(DataComponents.CUSTOM_DATA, drop, machine::saveGravityUpgradeData);
+                break;
+            }
+        }
+        return drops;
     }
     private static boolean upright(BlockState state) {
         return state.is(Blocks.LIGHTNING_ROD) && state.getValue(LightningRodBlock.FACING) == Direction.UP;

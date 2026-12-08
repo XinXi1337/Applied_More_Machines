@@ -52,9 +52,27 @@ public final class ParallelInscriberBlockEntity extends InscriberBlockEntity imp
     @Override public appeng.api.upgrades.IUpgradeInventory getUpgrades() {
         var original = super.getUpgrades();
         if (multiplicationUpgrade == null) return original; // Super construction can call virtual methods.
-        if (dedicatedNativeUpgrades == null) dedicatedNativeUpgrades = new com.appliedmoremachines.inscriber.InscriberUpgradeInventory(original);
+        if (dedicatedNativeUpgrades == null) dedicatedNativeUpgrades = new com.appliedmoremachines.inscriber.InscriberUpgradeInventory(original, this);
         return dedicatedNativeUpgrades;
     }
+    public void ejectDisabledNativeUpgrades() {
+        var nativeUpgrades = super.getUpgrades();
+        for (int slot = 0; slot < nativeUpgrades.size(); slot++) {
+            var stack = nativeUpgrades.getStackInSlot(slot);
+            if (stack.isEmpty() || MachineUpgradeRules.allowed(this, stack)) continue;
+            nativeUpgrades.setItemDirect(slot, net.minecraft.world.item.ItemStack.EMPTY);
+            nativeUpgrades.sendChangeNotification(slot);
+            MachineUpgradeRules.refund(this, stack);
+        }
+    }
+    @Override public void onReady() {
+        super.onReady();
+        if (getLevel() instanceof net.minecraft.server.level.ServerLevel) {
+            MachineUpgradeRules.track(this);
+            MachineUpgradeRules.tick(this);
+        }
+    }
+
     @Override public appeng.api.networking.ticking.TickRateModulation tickingRequest(appeng.api.networking.IGridNode node, int elapsed) {
         if (!MachineTime.enter(this)) return appeng.api.networking.ticking.TickRateModulation.SAME;
         // Migrate the previously accepted card without leaving it visible to DE's native output hooks.

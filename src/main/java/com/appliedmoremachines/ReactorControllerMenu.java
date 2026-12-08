@@ -60,7 +60,9 @@ public final class ReactorControllerMenu extends AbstractContainerMenu {
 
         for (int slot = 0; slot < ReactorControllerBlockEntity.UPGRADE_COUNT; slot++) {
             addSlot(new Slot(controllerInventory, slot, UPGRADE_X, UPGRADE_Y + slot * SLOT_SPACING) {
+                @Override public boolean isActive() { return com.appliedmoremachines.production.MachineUpgradeRules.speedAvailable(inventory.player.level(), "ae2mm:ae_reactors_controller"); }
                 @Override public boolean mayPlace(ItemStack stack) {
+                    if (!isActive() || !com.appliedmoremachines.production.MachineUpgradeRules.allowed(inventory.player.level(), "ae2mm:ae_reactors_controller", stack)) return false;
                     ReactorUpgradeCards.Kind kind = ReactorUpgradeCards.type(stack);
                     return kind != null && (controller == null || controller.canPlaceItem(getContainerSlot(), stack));
                 }
@@ -80,7 +82,7 @@ public final class ReactorControllerMenu extends AbstractContainerMenu {
         for (int column = 0; column < 9; column++) {
             addSlot(new Slot(inventory, column, PLAYER_X + column * SLOT_SPACING, HOTBAR_Y));
         }
-        if (MultiplicationUpgrade.enabled()) addSlot(new MultiplicationSlot(controllerInventory, 180, 26, () -> true));
+        if (MultiplicationUpgrade.enabled()) addSlot(new MultiplicationSlot(controllerInventory, 180, 26, () -> true, inventory.player.level(), "ae2mm:ae_reactors_controller"));
     }
 
     public boolean isFormed() { return data.get(0) != 0; }

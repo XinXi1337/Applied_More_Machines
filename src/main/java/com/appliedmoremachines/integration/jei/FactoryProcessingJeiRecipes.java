@@ -35,6 +35,15 @@ public final class FactoryProcessingJeiRecipes {
         }
         List<FactoryProcessingJeiRecipe> result = new ArrayList<>();
         var catalog = MachineProcessingRecipes.forMachine(level, MachineProcessingRecipe.FACTORY);
+        for (var recipe : com.appliedmoremachines.integration.EnderIoFactoryRecipes.get(level)) {
+            if (!machines.contains(recipe.machine()) || !catalog.allowsPrimary(recipe.outputs().getFirst())) continue;
+            var ids = new java.util.LinkedHashMap<appeng.api.stacks.AEItemKey, Integer>();
+            recipe.outputs().forEach(s -> ids.merge(appeng.api.stacks.AEItemKey.of(s), s.getCount(), Integer::sum));
+            var entry = new FactoryProcessingJeiRecipe(recipe.id(), recipe.inputs().stream()
+                    .map(i -> cell(java.util.Arrays.stream(i.ingredient().getItems()).map(s -> s.copyWithCount(i.count())).toList())).toList(),
+                    ids.entrySet().stream().map(e -> cell(List.of(e.getKey().toStack(e.getValue())))).toList());
+            if (entry.fits()) result.add(entry);
+        }
         for (var holder : catalog.additions()) {
             var recipe = holder.value();
             if (!MekanismFactoryRecipes.customAvailable(recipe)) continue;

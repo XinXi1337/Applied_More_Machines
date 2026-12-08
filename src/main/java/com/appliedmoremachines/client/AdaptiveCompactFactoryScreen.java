@@ -1,5 +1,7 @@
 package com.appliedmoremachines.client;
 
+import com.appliedmoremachines.production.MachineUpgradeRules;
+
 import appeng.client.gui.Icon;
 import appeng.client.gui.widgets.AE2Button;
 import net.minecraft.client.gui.components.Tooltip;
@@ -168,13 +170,8 @@ public final class AdaptiveCompactFactoryScreen extends AbstractContainerScreen<
         int progress = (int) (24 * menu.progress());
         if (progress > 0 && !menu.kind().isTesla() && !menu.kind().isCatalyzer()) g.blit(texture(), leftPos + menu.kind().progressX, topPos + 48, 184, 8, progress, 18, 256, 256);
         panel(g, leftPos - 24, topPos, 24, toolbarHeight());
-        panel(g, leftPos + 176, topPos, 24, MultiplicationScreen.panelHeight(menu, 80));
-        for (int i = 0; i < 4; i++) {
-            int x = leftPos + 180, y = topPos + 5 + i * 18;
-            Icon.SLOT_BACKGROUND.getBlitter().dest(x - 1, y - 1).blit(g);
-            if (!menu.getSlot(menu.upgradeStart + i).hasItem())
-                Icon.BACKGROUND_UPGRADE.getBlitter().dest(x, y).blit(g);
-        }
+        panel(g, leftPos + 176, topPos, 24, MultiplicationScreen.panelHeight(menu, 8));
+        MultiplicationScreen.drawSlots(g, menu, leftPos, topPos, 5);
     }
     @Override protected void renderSlot(GuiGraphics graphics, net.minecraft.world.inventory.Slot slot) {
         if (slot == menu.slots.getFirst() && com.appliedmoremachines.items.FakeCoreItem.isCore(slot.getItem())) {
@@ -239,6 +236,7 @@ public final class AdaptiveCompactFactoryScreen extends AbstractContainerScreen<
         return index<0?ItemStack.EMPTY:menu.researchMaterials().get(index);
     }
     private void panel(GuiGraphics g, int x, int y, int w, int h) {
+        if (h <= 0) return;
         g.fill(x, y, x + w, y + h, BORDER); g.fill(x + 1, y + 1, x + w - 1, y + h - 1, LIGHT);
         g.fill(x + 2, y + 2, x + w - 2, y + h - 2, PANEL);
     }
@@ -315,7 +313,7 @@ public final class AdaptiveCompactFactoryScreen extends AbstractContainerScreen<
     }
     @Override protected boolean hasClickedOutside(double x, double y, int left, int top, int button) {
         if (configurationOpen) return false;
-        if (x >= left + 176 && x < left + 200 && y >= top && y < top + MultiplicationScreen.panelHeight(menu, 80)) return false;
+        if (x >= left + 176 && x < left + 200 && y >= top && y < top + MultiplicationScreen.panelHeight(menu, 8)) return false;
         if (x >= left - 24 && x < left && y >= top && y < top + toolbarHeight()) return false;
         return super.hasClickedOutside(x, y, left, top, button);
     }
@@ -404,8 +402,8 @@ public final class AdaptiveCompactFactoryScreen extends AbstractContainerScreen<
                 lines.add(Component.empty());
             }
             lines.add(Component.translatable("gui.ae2mm.available_upgrades"));
-            addUpgradeLine(lines, Component.translatable("item.ae2.speed_card"), 4);
-            if (ModList.get().isLoaded("ae2cs")) {
+            if (MachineUpgradeRules.available(minecraft.level, "ae2mm:ae_adaptive_compact_factory", MachineUpgradeRules.SPEED)) addUpgradeLine(lines, Component.translatable("item.ae2.speed_card"), 4);
+            if (MachineUpgradeRules.available(minecraft.level, "ae2mm:ae_adaptive_compact_factory", MachineUpgradeRules.OVERLOAD)) {
                 addUpgradeLine(lines, Component.translatable("gui.ae2mm.overload_card"), 4);
             }
             g.renderComponentTooltip(font, lines, mx, my);

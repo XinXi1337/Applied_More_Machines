@@ -1,5 +1,7 @@
 package com.appliedmoremachines;
 
+import com.appliedmoremachines.production.MachineUpgradeRules;
+
 import appeng.api.config.AccessRestriction;
 import appeng.api.config.Actionable;
 import appeng.api.config.PowerMultiplier;
@@ -117,7 +119,7 @@ public final class BeeGeneBankBlockEntity extends BaseContainerBlockEntity
         return switch (slot) {
             case SAMPLE -> ProductiveGeneBank.extractionInput(stack);
             case SUBJECT -> ProductiveGeneBank.modificationInput(stack);
-            default -> slot >= UPGRADE && slot < SIZE && TimeCrystalGrowerItems.speedSteps(stack) > 0;
+            default -> slot >= UPGRADE && slot < SIZE && TimeCrystalGrowerItems.speedSteps(stack) > 0 && MachineUpgradeRules.allowed(this, stack);
         };
     }
     public boolean changeTarget(int index, int step) {
@@ -130,6 +132,7 @@ public final class BeeGeneBankBlockEntity extends BaseContainerBlockEntity
     }
 
     public int installCards(ItemStack stack) {
+        if (!MachineUpgradeRules.allowed(this, stack)) return 0;
         if (TimeCrystalGrowerItems.speedSteps(stack) == 0) return 0;
         int moved = 0;
         for (int slot = UPGRADE; slot < SIZE && moved < stack.getCount(); slot++) {

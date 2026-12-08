@@ -41,13 +41,14 @@ public final class LatexExtractionProcessorMenu extends AbstractContainerMenu {
         for (int i = 2; i < 7; i++) {
             final int slot = i;
             addSlot(new PageSlot(machine, slot, 180, 5 + (slot - 2) * 18) {
-                @Override public boolean mayPlace(ItemStack stack) { return !configurationOpen && LatexUpgrades.accepts(machine, slot, stack); }
+                @Override public boolean isActive() { return super.isActive() && MachineUpgradeRules.industrialSlot(inventory.player.level(), "ae2mm:ae_latex_extraction_processor", machine, 2, getContainerSlot()); }
+                @Override public boolean mayPlace(ItemStack stack) { return MachineUpgradeRules.allowed(inventory.player.level(), "ae2mm:ae_latex_extraction_processor", stack) && !configurationOpen && LatexUpgrades.accepts(machine, slot, stack); }
                 @Override public int getMaxStackSize() { return 4; }
                 @Override public int getMaxStackSize(ItemStack stack) { return Math.min(stack.getMaxStackSize(), LatexUpgrades.limit(stack)); }
             });
         }
         machine.startOpen(inventory.player);
-        if (MultiplicationUpgrade.enabled()) addSlot(new MultiplicationSlot(machine, 180, 95, () -> !configurationOpen));
+        if (MultiplicationUpgrade.enabled()) addSlot(new MultiplicationSlot(machine, 180, 95, () -> !configurationOpen, inventory.player.level(), "ae2mm:ae_latex_extraction_processor"));
     }
     private class PageSlot extends Slot {
         PageSlot(Container container, int slot, int x, int y) { super(container, slot, x, y); }

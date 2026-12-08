@@ -70,13 +70,14 @@ public final class AEBrewingBlockEntity extends BaseContainerBlockEntity
     @Override protected AbstractContainerMenu createMenu(int id, Inventory inventory) { return new AEBrewingMenu(id, inventory, this); }
     public ContainerData getSettings() { return settings; }
     @Override public boolean canPlaceItem(int slot, ItemStack stack) {
-        return slot >= UPGRADE_START ? BrewingUpgrades.accepts(this, slot, stack)
+        return slot >= UPGRADE_START ? BrewingUpgrades.accepts(this, slot, stack) && MachineUpgradeRules.allowed(this, stack)
                 : level != null && BrewingRecipes.accepts(level, slot, stack);
     }
     // Callers plan bounded insertions; preserve saved/legacy stacks rather than silently deleting excess items.
     @Override public void setItem(int slot, ItemStack stack) { items.set(slot, stack); setChanged(); }
     @Override public void clearContent() { super.clearContent(); processing.reset(); processing.takePendingReturn(); setChanged(); }
     public int installUpgradeCards(ItemStack offered) {
+        if (!MachineUpgradeRules.allowed(this, offered)) return 0;
         if (level == null || level.isClientSide || !BrewingUpgrades.isCard(offered)) return 0;
         for (int i = UPGRADE_START; i < SIZE; i++) if (BrewingUpgrades.accepts(this, i, offered)) {
             ItemStack present = getItem(i);

@@ -43,9 +43,13 @@ public final class SieveMenu extends AbstractContainerMenu {
     }
     private class PageSlot extends Slot {
         PageSlot(Container container, int i, int x, int y) { super(container, i, x, y); }
-        @Override public boolean isActive() { return !configurationOpen && !selectorOpen; }
+        @Override public boolean isActive() { return !configurationOpen && !selectorOpen
+                && (container != machine || getContainerSlot() < UPGRADE
+                || com.appliedmoremachines.production.MachineUpgradeRules.speedAvailable(inventory.player.level(), upgradeTarget())); }
         @Override public boolean mayPlace(ItemStack stack) {
-            return isActive() && (container != machine || validItem(inventory.player.level(), getContainerSlot(), stack, hammer));
+            return isActive() && (container != machine || (getContainerSlot() < UPGRADE
+                    || com.appliedmoremachines.production.MachineUpgradeRules.allowed(inventory.player.level(), upgradeTarget(), stack))
+                    && validItem(inventory.player.level(), getContainerSlot(), stack, hammer));
         }
         @Override public boolean mayPickup(Player player) { return isActive(); }
         @Override public int getMaxStackSize() { return container == machine && getContainerSlot() >= TOOL ? 1 : 64; }
@@ -58,6 +62,7 @@ public final class SieveMenu extends AbstractContainerMenu {
     public boolean direct() { return data.get(4) != 0; }
     public boolean passive() { return data.get(5) != 0; }
     public boolean selectorOpen() { return selectorOpen; }
+    public String upgradeTarget() { return hammer ? "ae2mm:ae_hammer" : "ae2mm:ae_sieve"; }
     public List<ItemStack> choices() { return choices; }
     public boolean selected(ItemStack stack) { return ItemStack.isSameItemSameComponents(selected, stack); }
     public void setConfigurationOpen(boolean open) { configurationOpen = open; }

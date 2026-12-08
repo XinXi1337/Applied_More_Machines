@@ -46,7 +46,9 @@ public final class FactoryStructure {
         ACTIVATOR("mekanism:solar_neutron_activator", 2),
         CENTRIFUGE("mekanism:isotopic_centrifuge", 2),
         FISSION("mekanismgenerators:fission_reactor_port", 249),
-        SPS("mekanism:sps_port", 112);
+        SPS("mekanism:sps_port", 112),
+        ALLOY_SMELTER("enderio:alloy_smelter", 1),
+        SAG_MILL("enderio:sag_mill", 1);
 
         public final ResourceLocation machine;
         private final int size;

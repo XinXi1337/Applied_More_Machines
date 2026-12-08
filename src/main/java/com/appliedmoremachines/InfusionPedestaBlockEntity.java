@@ -102,7 +102,7 @@ public final class InfusionPedestaBlockEntity extends BaseContainerBlockEntity
     @Override
     public boolean canPlaceItem(int slot, ItemStack stack) {
         return AltarInputs.isInput(slot) && AltarInputs.accepts(level, stack)
-                || slot >= UPGRADE_START && slot < UPGRADE_START + UPGRADE_COUNT && InfusionUpgradeCards.accepts(stack);
+                || slot >= UPGRADE_START && slot < UPGRADE_START + UPGRADE_COUNT && InfusionUpgradeCards.accepts(stack) && MachineUpgradeRules.allowed(this, stack);
     }
 
     @Override
@@ -127,6 +127,7 @@ public final class InfusionPedestaBlockEntity extends BaseContainerBlockEntity
 
     /** Installs into free upgrade slots only and returns the number actually installed. */
     public int installUpgradeCards(ItemStack heldStack) {
+        if (!MachineUpgradeRules.allowed(this, heldStack)) return 0;
         if (level == null || level.isClientSide || !InfusionUpgradeCards.accepts(heldStack)) {
             return 0;
         }

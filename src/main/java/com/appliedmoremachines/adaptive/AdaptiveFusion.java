@@ -66,7 +66,7 @@ public final class AdaptiveFusion extends SimpleContainer implements CoreInvento
         if (!active()) return false;
         if (slot == INJECTOR_SLOT) return !isWorking() && CoreInjectors.tier(stack) >= 0;
         if (slot == CENTER_SLOT) return !result;
-        if (slot >= UPGRADE_START) return InfusionUpgradeCards.accepts(stack);
+        if (slot >= UPGRADE_START) return owner.canPlaceItem(upgradeSlot(slot), stack);
         return slot >= 0 && slot < unlockedSlots();
     }
 

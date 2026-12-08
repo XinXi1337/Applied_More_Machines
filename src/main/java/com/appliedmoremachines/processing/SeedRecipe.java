@@ -43,6 +43,11 @@ public record SeedRecipe(ResourceLocation id, Recipe<CraftingInput> source,
         }
     }
 
+    public int materialKinds() {
+        return RecipeSpecificity.kinds(java.util.stream.IntStream.range(0, ingredients.size())
+                .filter(i -> quantities.get(i) > 0).mapToObj(ingredients::get));
+    }
+
     /** Keep source positions separate, including repeated unstackable materials. */
     public List<DisplayIngredient> displayInputs() {
         List<DisplayIngredient> inputs = new ArrayList<>(java.util.Collections.nCopies(AltarInputs.COUNT, new DisplayIngredient(Ingredient.EMPTY, 0)));

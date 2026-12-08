@@ -19,7 +19,7 @@ public final class EnergyHubCardScreen extends AbstractContainerScreen<EnergyHub
     private static final ResourceLocation TEXTURE = ResourceLocation.parse("ae2mm:textures/gui/ae_energy_update_gui.png");
     private static final int START = 7, STEP = 18, TEXT = 0xff343344;
     private final EnergyHubItemGhosts ghosts = new EnergyHubItemGhosts();
-    private final List<EnergyHubUpgrades> visible = EnergyHubUpgrades.displayOrder();
+    private List<EnergyHubUpgrades> visible() { return menu.visibleFamilies(); }
     private AE2Button order;
     private int held = -1, scroll;
     private List<Component> lastFeedback = List.of();
@@ -48,6 +48,7 @@ public final class EnergyHubCardScreen extends AbstractContainerScreen<EnergyHub
 
     @Override protected void renderBg(GuiGraphics graphics, float partial, int x, int y) {
         graphics.blit(TEXTURE, leftPos, topPos, 0, 0, imageWidth, imageHeight, 256, 256);
+        var visible = visible();
         for (int i = 0; i < visible.size(); i++) {
             var family = visible.get(i);
             var stack = menu.displayedCard(family);
@@ -69,7 +70,10 @@ public final class EnergyHubCardScreen extends AbstractContainerScreen<EnergyHub
         super.removed();
     }
 
-    private EnergyHubUpgrades latest() { return menu.latest() < 0 ? null : EnergyHubUpgrades.ALL.get(menu.latest()); }
+    private EnergyHubUpgrades latest() {
+        var family = menu.latest() < 0 ? null : EnergyHubUpgrades.ALL.get(menu.latest());
+        return family != null && visible().contains(family) ? family : null;
+    }
 
     private List<FormattedCharSequence> feedbackLines() {
         var lines = new ArrayList<FormattedCharSequence>();
@@ -93,7 +97,7 @@ public final class EnergyHubCardScreen extends AbstractContainerScreen<EnergyHub
         var family = latest();
         if (family == null) return;
         int row = 55;
-        for (var line : font.split(Component.literal(family.description()), 158)) {
+        for (var line : font.split(family.description(), 158)) {
             graphics.drawString(font, line, 8, row, TEXT, false);
             row += 9;
         }
@@ -101,7 +105,7 @@ public final class EnergyHubCardScreen extends AbstractContainerScreen<EnergyHub
 
     public int cardIndexAt(double x, double y) {
         int index = cardCellAt(x, y);
-        return index < visible.size() ? index : -1;
+        return index < visible().size() ? index : -1;
     }
 
     private int cardCellAt(double x, double y) {
@@ -112,7 +116,7 @@ public final class EnergyHubCardScreen extends AbstractContainerScreen<EnergyHub
 
     public ItemStack cardIngredientAt(double x, double y) {
         int index = cardIndexAt(x, y);
-        return index < 0 || !menu.getCarried().isEmpty() ? ItemStack.EMPTY : menu.displayedCard(visible.get(index)).copyWithCount(1);
+        return index < 0 || !menu.getCarried().isEmpty() ? ItemStack.EMPTY : menu.displayedCard(visible().get(index)).copyWithCount(1);
     }
 
     public Rect2i cardIngredientArea(int index) {
@@ -120,7 +124,7 @@ public final class EnergyHubCardScreen extends AbstractContainerScreen<EnergyHub
     }
 
     @Override public boolean mouseClicked(double x, double y, int button) {
-        if (!menu.viewing() && !menu.getCarried().isEmpty() && (button == 0 || button == 1) && cardCellAt(x, y) >= 0) {
+        if (!menu.viewing() && !menu.getCarried().isEmpty() && (button == 0 || button == 1) && cardIndexAt(x, y) >= 0) {
             held = button;
             if (minecraft.gameMode != null) minecraft.gameMode.handleInventoryButtonClick(menu.containerId,
                     button == 0 ? EnergyHubCardMenu.PLACE_STACK : EnergyHubCardMenu.PLACE_ONE);
@@ -129,12 +133,12 @@ public final class EnergyHubCardScreen extends AbstractContainerScreen<EnergyHub
         if (menu.getCarried().isEmpty() && (button == 0 || button == 1)) {
             int index = cardIndexAt(x, y);
             if (index >= 0) {
-                var family = visible.get(index);
+                var family = visible().get(index);
                 if (menu.viewing() || menu.installed(family) > 0) {
                     held = button;
                     int action = menu.viewing() ? (button == 0 ? EnergyHubCardMenu.SELECT : EnergyHubCardMenu.INSTALL)
                             : (button == 0 ? EnergyHubCardMenu.TAKE_ALL : EnergyHubCardMenu.TAKE_HALF);
-                    send(action + family.ordinal());
+                    send(EnergyHubCardMenu.cardAction(action, family.ordinal()));
                     return true;
                 }
             }
@@ -161,7 +165,7 @@ public final class EnergyHubCardScreen extends AbstractContainerScreen<EnergyHub
         renderTooltip(graphics, x, y);
         var stack = cardIngredientAt(x, y);
         if (!stack.isEmpty()) {
-            var family = visible.get(cardIndexAt(x, y));
+            var family = visible().get(cardIndexAt(x, y));
             graphics.renderTooltip(font, stack.getHoverName().copy().append("  " + menu.installed(family) + "/" + family.limit()), x, y);
         }
     }

@@ -28,7 +28,8 @@ public final class MultiplicationUpgrade extends SimpleContainer {
     public static boolean isCard(ItemStack stack) {
         return !stack.isEmpty() && CARD.equals(BuiltInRegistries.ITEM.getKey(stack.getItem()));
     }
-    public boolean installed() { return isCard(getItem(0)); }
+    public boolean installed() { return isCard(getItem(0)) && allowed(); }
+    public boolean allowed() { return owner == null || MachineUpgradeRules.allowed(owner.getLevel(), MachineUpgradeRules.machine(owner), CARD); }
     private List<? extends MultiplicationHost> partners() {
         if (owner instanceof FactoryControllerBlockEntity factory) return FactoryUpgradeCards.controllers(factory);
         if (owner instanceof ReactorControllerBlockEntity reactor) return ReactorUpgradeCards.controllers(reactor);
@@ -39,7 +40,7 @@ public final class MultiplicationUpgrade extends SimpleContainer {
         return machine.multiplicationUpgrade().partners().stream().anyMatch(p -> p.multiplicationUpgrade().installed());
     }
     @Override public boolean canPlaceItem(int slot, ItemStack stack) {
-        return slot == 0 && isCard(stack)
+        return slot == 0 && isCard(stack) && allowed()
                 && !(owner instanceof FactoryControllerBlockEntity factory && factory.isUpgradeController())
                 && (owner == null || partners().stream()
                 .allMatch(p -> p == owner || p.multiplicationUpgrade().isEmpty()));

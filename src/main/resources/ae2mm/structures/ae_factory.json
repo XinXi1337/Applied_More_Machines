@@ -235,7 +235,9 @@
     {"block": "minecraft:waxed_copper_trapdoor", "state": {"facing": "east", "half": "bottom", "open": "false", "powered": "false", "waterlogged": "false"}},
     {"block": "minecraft:waxed_copper_trapdoor", "state": {"facing": "south", "half": "bottom", "open": "false", "powered": "false", "waterlogged": "false"}},
     {"block": "minecraft:iron_bars", "state": {"east": "false", "north": "false", "south": "false", "waterlogged": "false", "west": "false"}},
-    {"block": "minecraft:redstone_torch", "state": {"lit": "true"}}
+    {"block": "minecraft:redstone_torch", "state": {"lit": "true"}},
+    {"block": "enderio:alloy_smelter", "state": {"facing": "east"}},
+    {"block": "enderio:sag_mill", "state": {"facing": "east"}}
   ],
   "optional_pattern_slots": [
     [11, 1, 3], [12, 1, 3], [16, 1, 3], [17, 1, 3],
@@ -6428,6 +6430,8 @@
     [25, 48, 13, 233]
   ],
   "upgrades": {
+    "alloy_smelter": [[19, 9, 19, 234]],
+    "sag_mill": [[19, 9, 11, 235]],
     "nucleosynthesizer": [
       [14, 9, 10, 116]
     ],

@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -30,10 +31,14 @@ public enum EnergyHubUpgrades {
     LIGHTNING_MODULE(1, 2, "能量模块T1/T2/T3：增加1.0/10.0/100.0存电倍率，可安装1",
             tier(1, 10, "ae2lt:energy_module_t1"), tier(2, 100, "ae2lt:energy_module_t2"), tier(3, 1000, "ae2lt:energy_module_t3")),
     MEK_UNIT(8, 2, "能量单元：增加1.0存电倍率，可安装8", fixed(10, "mekanism:module_energy_unit")),
-    STACK(8, -1, "堆叠升级：放满八张生效，可以使机器堆叠提升到8", fixed(0, "mekanism_extras:upgrade_stack"));
+    STACK(8, -1, "堆叠升级：放满八张生效，可以使机器堆叠提升到8", fixed(0, "mekanism_extras:upgrade_stack")),
+    EMPOWERED_SPEED(8, 0, -1, Component.translatable("gui.ae2mm.energy_hub.cards.empowered_speed"),
+            fixed(2, "mekanism_empowered_unleashed:upgrade_empowered_speed")),
+    EMPOWERED_ENERGY(8, 1, 2, Component.translatable("gui.ae2mm.energy_hub.cards.empowered_energy"),
+            fixed(2, "mekanism_empowered_unleashed:upgrade_empowered_energy"));
 
     public static final List<EnergyHubUpgrades> ALL = List.of(values());
-    public static final long MAX_CAPACITY = EnergyHubData.CAPACITY * (10L + ALL.stream().filter(family -> family.stat == 2)
+    public static final long MAX_CAPACITY = EnergyHubData.CAPACITY * (10L + ALL.stream().filter(family -> family.affects(2))
             .mapToInt(family -> family.limit * family.tiers.stream().mapToInt(Tier::bonus).max().orElse(0)).sum()) / 10;
     public record Tier(int level, int bonus, List<ResourceLocation> ids) {
         public List<Item> items() { return ids.stream().flatMap(id -> BuiltInRegistries.ITEM.getOptional(id).stream()).toList(); }
@@ -41,18 +46,25 @@ public enum EnergyHubUpgrades {
 
     private final int limit;
     private final int stat;
-    private final String description;
+    private final int secondaryStat;
+    private final Component description;
     private final List<Tier> tiers;
 
     EnergyHubUpgrades(int limit, int stat, String description, Tier... tiers) {
+        this(limit, stat, -1, Component.literal(description), tiers);
+    }
+
+    EnergyHubUpgrades(int limit, int stat, int secondaryStat, Component description, Tier... tiers) {
         this.limit = limit;
         this.stat = stat;
+        this.secondaryStat = secondaryStat;
         this.description = description;
         this.tiers = List.of(tiers);
     }
 
     public int limit() { return limit; }
-    public String description() { return description; }
+    public Component description() { return description; }
+    private boolean affects(int index) { return stat == index || secondaryStat == index; }
     public static List<EnergyHubUpgrades> displayOrder() {
         var ordered = new ArrayList<>(ALL);
         ordered.remove(STACK);
@@ -71,7 +83,9 @@ public enum EnergyHubUpgrades {
         int[] stats = {10, 10, 10};
         for (var family : ALL) {
             var tier = family.installedTier(installed);
-            if (tier != null && family.stat >= 0) stats[family.stat] += tier.bonus() * family.installedCount(installed);
+            if (tier == null) continue;
+            int bonus = tier.bonus() * family.installedCount(installed);
+            for (int index = 0; index < stats.length; index++) if (family.affects(index)) stats[index] += bonus;
         }
         return stats;
     }

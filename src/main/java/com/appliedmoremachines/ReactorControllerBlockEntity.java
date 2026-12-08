@@ -255,6 +255,8 @@ public final class ReactorControllerBlockEntity extends BaseContainerBlockEntity
         if (!MachineTime.enter(this)) return;
         if (level == null || level.isClientSide) return;
         ReactorStructures.refreshIfDue(this);
+        if (isFormed() && level instanceof net.minecraft.server.level.ServerLevel server && mainNode.getNode() != null)
+            com.appliedmoremachines.structure.FirstStructureGuide.formed(server, mainNode.getNode().getOwningPlayerProfileId(), "ae_reactors");
         if (!multiplicationUpgrade.tick()) return;
         if (actionStatusTicks > 0 && --actionStatusTicks == 0) setActionStatus(STATUS_IDLE, 0);
         if (!structureReturns.isEmpty() && Math.floorMod(level.getGameTime(),20) == 0) flushStructureReturns(null);

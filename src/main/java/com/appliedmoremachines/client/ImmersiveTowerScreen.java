@@ -1,5 +1,7 @@
 package com.appliedmoremachines.client;
 
+import com.appliedmoremachines.production.MachineUpgradeRules;
+
 import appeng.api.stacks.AEFluidKey;
 import appeng.api.stacks.GenericStack;
 import appeng.core.definitions.AEItems;
@@ -54,15 +56,15 @@ public final class ImmersiveTowerScreen extends AbstractContainerScreen<Immersiv
         progress.draw(g,leftPos,topPos,menu.progress()/1000F);
         panel(g,leftPos,topPos+base,imageWidth,imageHeight-base);
         panel(g,leftPos-24,topPos,24,24);
-        panel(g,leftPos+imageWidth,topPos+4,24,76);
-        for (int i=0;i<menu.slots.size();i++) {
+        panel(g,leftPos+imageWidth,topPos+4,24,MultiplicationScreen.panelHeight(menu,4));
+        MultiplicationScreen.drawSlots(g,menu,leftPos,topPos,8);
+        for (int i=ImmersiveTowerMenu.UPGRADES;i<menu.slots.size();i++) {
             var slot=menu.getSlot(i);
             Icon.SLOT_BACKGROUND.getBlitter().dest(leftPos+slot.x-1,topPos+slot.y-1).blit(g);
-            if (i<ImmersiveTowerMenu.UPGRADES && !slot.hasItem())
-                Icon.BACKGROUND_UPGRADE.getBlitter().dest(leftPos+slot.x,topPos+slot.y).blit(g);
         }
     }
     private static void panel(GuiGraphics g,int x,int y,int w,int h) {
+        if (h <= 0) return;
         g.fill(x,y,x+w,y+h,0xff747783);
         g.fill(x+1,y+1,x+w-1,y+h-1,0xfff2f2f2);
         g.fill(x+2,y+2,x+w-2,y+h-2,0xffd8dae2);
@@ -105,11 +107,11 @@ public final class ImmersiveTowerScreen extends AbstractContainerScreen<Immersiv
                 lines.add(Component.empty());
             }
             lines.add(Component.translatable("gui.ae2mm.available_upgrades"));
-            if (BuiltInRegistries.ITEM.containsKey(AEItems.SPEED_CARD.id())) {
+            if (MachineUpgradeRules.available(minecraft.level, "ae2mm:ae_immersive_tower", MachineUpgradeRules.SPEED)) {
                 lines.add(Component.translatable("gui.ae2mm.upgrade_limit", Component.translatable("item.ae2.speed_card"),
                         ImmersiveTowerMenu.UPGRADES).withStyle(ChatFormatting.GRAY));
             }
-            if (BuiltInRegistries.ITEM.containsKey(ResourceLocation.parse("ae2cs:overload_card"))) {
+            if (MachineUpgradeRules.available(minecraft.level, "ae2mm:ae_immersive_tower", MachineUpgradeRules.OVERLOAD)) {
                 lines.add(Component.translatable("gui.ae2mm.upgrade_limit", Component.translatable("gui.ae2mm.overload_card"),
                         ImmersiveTowerMenu.UPGRADES).withStyle(ChatFormatting.GRAY));
             }
@@ -135,7 +137,8 @@ public final class ImmersiveTowerScreen extends AbstractContainerScreen<Immersiv
     }
     @Override protected boolean hasClickedOutside(double x,double y,int left,int top,int button) {
         if (x>=left-24 && x<left && y>=top && y<top+24
-                || x>=left+imageWidth && x<left+imageWidth+24 && y>=top+4 && y<top+80) return false;
+                || x>=left+imageWidth && x<left+imageWidth+24 && y>=top+4
+                && y<top+4+MultiplicationScreen.panelHeight(menu,4)) return false;
         return super.hasClickedOutside(x,y,left,top,button);
     }
 }

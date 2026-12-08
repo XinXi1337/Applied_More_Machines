@@ -17,6 +17,7 @@ public final class EmpowererRecipes {
     public static final int INPUT_COUNT = 5, BASE_TICKS = 80;
 
     public record Entry(ResourceLocation id, List<Ingredient> ingredients, List<Integer> amounts, ItemStack output, long energyFe) {
+        public int materialKinds() { return com.appliedmoremachines.processing.RecipeSpecificity.kinds(ingredients.stream()); }
         public Entry(ResourceLocation id, List<Ingredient> ingredients, ItemStack output, long energyFe) {
             this(id, ingredients, java.util.Collections.nCopies(ingredients.size(), 1), output, energyFe);
         }
@@ -43,7 +44,8 @@ public final class EmpowererRecipes {
 
     public static Entry find(Level level, List<ItemStack> materials) {
         if (level == null || materials.size() != INPUT_COUNT || materials.stream().allMatch(ItemStack::isEmpty)) return null;
-        return forJei(level).stream().filter(entry -> entry.allocate(materials, 1) != null).findFirst().orElse(null);
+        return com.appliedmoremachines.processing.RecipeSpecificity.first(forJei(level), Entry::materialKinds).stream()
+                .filter(entry -> entry.allocate(materials, 1) != null).findFirst().orElse(null);
     }
 
     public static boolean matches(List<Ingredient> ingredients, List<ItemStack> materials) {

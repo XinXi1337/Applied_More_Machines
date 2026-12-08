@@ -181,24 +181,12 @@ public final class FactoryControllerScreen extends AbstractContainerScreen<Facto
     private void drawUpgradePanel(GuiGraphics graphics) {
         int x = leftPos + imageWidth;
         int width = FactoryControllerMenu.UPGRADE_PANEL_WIDTH;
-        int height = MultiplicationScreen.panelHeight(menu, menu.standardUpgradePanelHeight());
+        int height = MultiplicationScreen.panelHeight(menu, 8);
+        if (height == 0) return;
         graphics.fill(x, topPos, x + width, topPos + height, BORDER);
         graphics.fill(x + 1, topPos + 1, x + width - 1, topPos + height - 1, 0xffffffff);
         graphics.fill(x + 2, topPos + 2, x + width - 2, topPos + height - 2, PANEL);
-        for (int slot = 0; slot < FactoryControllerMenu.PLAYER_START; slot++) {
-            if (!menu.getSlot(slot).isActive()) continue;
-            int slotX = leftPos + FactoryControllerMenu.UPGRADE_X;
-            int slotY = topPos + FactoryControllerMenu.UPGRADE_Y + slot * FactoryControllerMenu.SLOT_SPACING;
-            Icon.SLOT_BACKGROUND.getBlitter().dest(slotX - 1, slotY - 1).blit(graphics);
-            if (!menu.getSlot(slot).hasItem()) {
-                Icon.BACKGROUND_UPGRADE.getBlitter().dest(slotX, slotY).blit(graphics);
-            }
-        }
-        var creative = menu.creativeSlot();
-        if (creative.isActive()) {
-            Icon.SLOT_BACKGROUND.getBlitter().dest(leftPos + creative.x - 1, topPos + creative.y - 1).blit(graphics);
-            if (!creative.hasItem()) Icon.BACKGROUND_UPGRADE.getBlitter().dest(leftPos + creative.x, topPos + creative.y).blit(graphics);
-        }
+        MultiplicationScreen.drawSlots(graphics, menu.upgradeSidebarSlots(), leftPos, topPos, 8);
     }
 
     @Override
@@ -355,7 +343,7 @@ public final class FactoryControllerScreen extends AbstractContainerScreen<Facto
             int cell = upgradeCell(mouseX, mouseY);
             if (cell >= 0) {
                 if (button == 0 && (FactoryUpgrades.availableMask() & Upgrade.values()[cell].bit()) != 0)
-                    sendUpgradeButton(FactoryControllerMenu.SELECT_UPGRADE + cell);
+                    sendUpgradeButton(FactoryControllerMenu.selectUpgradeButton(cell));
                 heldUpgradeClick = button;
                 return true;
             }
@@ -392,7 +380,7 @@ public final class FactoryControllerScreen extends AbstractContainerScreen<Facto
     @Override
     protected boolean hasClickedOutside(double mouseX, double mouseY, int left, int top, int button) {
         if (mouseX >= left + imageWidth && mouseX < left + imageWidth + FactoryControllerMenu.UPGRADE_PANEL_WIDTH
-                && mouseY >= top && mouseY < top + MultiplicationScreen.panelHeight(menu, menu.standardUpgradePanelHeight())) {
+                && mouseY >= top && mouseY < top + MultiplicationScreen.panelHeight(menu, 8)) {
             return false;
         }
         return super.hasClickedOutside(mouseX, mouseY, left, top, button);
@@ -401,11 +389,18 @@ public final class FactoryControllerScreen extends AbstractContainerScreen<Facto
     @Override
     protected void renderTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
         if (MultiplicationScreen.tooltip(graphics, font, hoveredSlot, menu.getCarried(), mouseX, mouseY, this::getTooltipFromContainerItem)) return;
-        if (hoveredSlot == menu.creativeSlot() && hoveredSlot.isActive() && menu.getCarried().isEmpty()) {
+        if (hoveredSlot == menu.creativeSlot()
+                && hoveredSlot.isActive() && menu.getCarried().isEmpty()) {
             List<Component> lines = new ArrayList<>();
-            if (hoveredSlot.hasItem()) lines.addAll(getTooltipFromContainerItem(hoveredSlot.getItem()));
-            lines.add(Component.translatable("gui.ae2mm.factory.upgrade_limit",
-                    Component.translatable("item.mekanism_extras.upgrade_creative"), hoveredSlot.hasItem() ? 1 : 0, 1));
+            if (hoveredSlot.hasItem()) {
+                lines.addAll(getTooltipFromContainerItem(hoveredSlot.getItem()));
+                lines.add(Component.empty());
+            }
+            lines.add(Component.translatable("gui.ae2mm.available_upgrades"));
+            if (FactoryUpgradeCards.creativeAvailable(minecraft.level)) {
+                lines.add(Component.translatable("gui.ae2mm.upgrade_limit",
+                        Component.translatable("item.mekanism_extras.upgrade_creative"), 1).withStyle(ChatFormatting.GRAY));
+            }
             graphics.renderComponentTooltip(font, lines, mouseX, mouseY);
             return;
         }
@@ -428,10 +423,9 @@ public final class FactoryControllerScreen extends AbstractContainerScreen<Facto
             graphics.renderComponentTooltip(font, taskLines, mouseX, mouseY);
             return;
         }
-        if (hoveredSlot != null && hoveredSlot.index >= 0
-                && hoveredSlot.index < FactoryControllerMenu.PLAYER_START) {
+        if (menu.isSharedUpgradeSlot(hoveredSlot) && hoveredSlot.isActive() && menu.getCarried().isEmpty()) {
             List<Component> lines = new ArrayList<>();
-            if (hoveredSlot.hasItem() && menu.getCarried().isEmpty()) {
+            if (hoveredSlot.hasItem()) {
                 lines.addAll(getTooltipFromContainerItem(hoveredSlot.getItem()));
                 lines.add(Component.empty());
             }
@@ -439,7 +433,7 @@ public final class FactoryControllerScreen extends AbstractContainerScreen<Facto
             lines.add(Component.translatable("gui.ae2mm.factory.merged_upgrades")
                     .withStyle(ChatFormatting.GRAY));
             for (FactoryUpgradeCards.Kind kind : FactoryUpgradeCards.Kind.values()) {
-                if (!FactoryUpgradeCards.available(kind)) continue;
+                if (!FactoryUpgradeCards.available(minecraft.level, kind)) continue;
                 lines.add(Component.translatable("gui.ae2mm.factory.upgrade_limit",
                         kind.label(), menu.combinedCount(kind), kind.limit()).withStyle(ChatFormatting.GRAY));
             }

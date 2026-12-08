@@ -1,5 +1,7 @@
 package com.appliedmoremachines;
 
+import com.appliedmoremachines.production.MachineUpgradeRules;
+
 import com.appliedmoremachines.processing.MachineTime;
 
 import appeng.api.config.AccessRestriction;
@@ -116,10 +118,11 @@ public final class EmpowererBlockEntity extends BaseContainerBlockEntity
 
     @Override public boolean canPlaceItem(int slot, ItemStack stack) {
         if (slot >= 0 && slot < INPUT_COUNT) return EmpowererRecipes.accepts(level, stack);
-        return slot >= UPGRADE && slot < SIZE && TimeCrystalGrowerItems.speedSteps(stack) > 0;
+        return slot >= UPGRADE && slot < SIZE && TimeCrystalGrowerItems.speedSteps(stack) > 0 && MachineUpgradeRules.allowed(this, stack);
     }
 
     public int installCards(ItemStack stack) {
+        if (!MachineUpgradeRules.allowed(this, stack)) return 0;
         if (TimeCrystalGrowerItems.speedSteps(stack) == 0) return 0;
         int moved = 0;
         for (int slot = UPGRADE; slot < SIZE && moved < stack.getCount(); slot++) {

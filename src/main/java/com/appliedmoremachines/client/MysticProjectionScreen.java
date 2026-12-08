@@ -1,5 +1,7 @@
 package com.appliedmoremachines.client;
 
+import com.appliedmoremachines.production.MachineUpgradeRules;
+
 import appeng.client.gui.Icon;
 import appeng.client.gui.widgets.AE2Button;
 import appeng.core.localization.ButtonToolTips;
@@ -58,11 +60,9 @@ public final class MysticProjectionScreen extends AbstractContainerScreen<Mystic
     @Override protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
         panel(graphics, leftPos - 24, topPos, 24, effects == null ? 24 : 44);
         if (menu.projectionSlot()) {
-            graphics.blit(SLOT, leftPos, topPos, 0, 0, imageWidth + 24, imageHeight, 256, 256);
-            for (int i = 0; i < MysticProjectionMenu.UPGRADE_SLOTS; i++) {
-                var slot = menu.getSlot(MysticProjectionMenu.MATERIAL_SLOTS + i);
-                if (!slot.hasItem()) Icon.BACKGROUND_UPGRADE.getBlitter().dest(leftPos + slot.x, topPos + slot.y).blit(graphics);
-            }
+            graphics.blit(SLOT, leftPos, topPos, 0, 0, imageWidth, imageHeight, 256, 256);
+            panel(graphics, leftPos + imageWidth, topPos, 24, MultiplicationScreen.panelHeight(menu, 8));
+            MultiplicationScreen.drawSlots(graphics, menu, leftPos, topPos, 8);
         } else {
             int base = FactoryControllerMenu.BASE_HEIGHT;
             graphics.blit(CONTROLLER, leftPos, topPos, 0, 0, imageWidth, base, 256, 256);
@@ -74,6 +74,7 @@ public final class MysticProjectionScreen extends AbstractContainerScreen<Mystic
     }
 
     private static void panel(GuiGraphics graphics, int x, int y, int width, int height) {
+        if (height <= 0) return;
         graphics.fill(x, y, x + width, y + height, BOUNDARY);
         graphics.fill(x + 1, y + 1, x + width - 1, y + height - 1, EDGE);
         graphics.fill(x + 2, y + 2, x + width - 2, y + height - 2, PANEL);
@@ -136,7 +137,7 @@ public final class MysticProjectionScreen extends AbstractContainerScreen<Mystic
             if (hoveredSlot.hasItem()) { lines.addAll(getTooltipFromContainerItem(hoveredSlot.getItem())); lines.add(Component.empty()); }
             lines.add(Component.translatable("gui.ae2mm.available_upgrades"));
             for (var card : java.util.List.of(FactoryUpgradeCards.Kind.AE_SPEED, FactoryUpgradeCards.Kind.OVERLOAD)) {
-                if (FactoryUpgradeCards.available(card)) lines.add(Component.translatable("gui.ae2mm.upgrade_limit", card.label(), 4)
+                if (MachineUpgradeRules.available(minecraft.level, "ae2mm:ae_mystic_projection_factory", card == FactoryUpgradeCards.Kind.AE_SPEED ? MachineUpgradeRules.SPEED : MachineUpgradeRules.OVERLOAD)) lines.add(Component.translatable("gui.ae2mm.upgrade_limit", card.label(), 4)
                         .withStyle(net.minecraft.ChatFormatting.GRAY));
             }
             graphics.renderComponentTooltip(font, lines, x, y);
@@ -155,7 +156,8 @@ public final class MysticProjectionScreen extends AbstractContainerScreen<Mystic
 
     @Override protected boolean hasClickedOutside(double x, double y, int left, int top, int button) {
         if (x >= left - 24 && x < left && y >= top && y < top + (effects == null ? 24 : 44)) return false;
-        if (menu.projectionSlot() && x >= left + imageWidth && x < left + imageWidth + 24 && y >= top && y < top + 82) return false;
+        if (menu.projectionSlot() && x >= left + imageWidth && x < left + imageWidth + 24
+                && y >= top && y < top + MultiplicationScreen.panelHeight(menu, 8)) return false;
         return super.hasClickedOutside(x, y, left, top, button);
     }
 }

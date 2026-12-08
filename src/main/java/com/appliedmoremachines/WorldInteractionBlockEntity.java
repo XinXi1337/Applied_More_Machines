@@ -1,5 +1,7 @@
 package com.appliedmoremachines;
 
+import com.appliedmoremachines.production.MachineUpgradeRules;
+
 import com.appliedmoremachines.processing.MachineTime;
 
 import appeng.api.config.AccessRestriction;
@@ -19,6 +21,8 @@ import com.appliedmoremachines.world.WorldInteractionItems;
 import java.util.*;
 import com.appliedmoremachines.world.WorldRecipes;
 import com.appliedmoremachines.world.WorldRecipes.Kind;
+import com.appliedmoremachines.world.WorldGravity;
+import com.appliedmoremachines.world.WorldGravity.Operation;
 import com.appliedmoremachines.adaptive.TeslaCoilNative;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -63,7 +67,11 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
     private final List<ItemStack> activeDisplay = new ArrayList<>();
     private int fireToolSlot = -1;
     private Kind lastEffect;
+    private Operation gravity = Operation.NONE, gravityEffect = Operation.NONE;
+    private int gravityUpgrades, gravityBatchCount, gravityOwed;
+    private boolean gravityOwedWhite;
     private long completedAt;
+    private long paradoxAt = -1;
     private long fluxReadyAt;
     private boolean animating;
     private long lastStart = Long.MIN_VALUE;
@@ -74,6 +82,32 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
     public boolean animating() { return animating; }
     public boolean effectsDisabled() { return effectsDisabled; }
     public Kind lastEffect() { return lastEffect; }
+    public Operation gravityOperation() { return gravity; }
+    public Operation gravityEffect() { return gravityEffect; }
+    public float paradoxAge(float partialTick) {
+        return paradoxAt < 0 || level == null ? Float.MAX_VALUE : Math.max(0, level.getGameTime() - paradoxAt) + partialTick;
+    }
+    public boolean hasGravitonCollector() { return (gravityUpgrades & WorldGravity.COLLECTOR) != 0; }
+    public boolean showsGravitonCollector() { return hasGravitonCollector() && animating && !effectsDisabled; }
+    public boolean hasGravityUpgradeData() { return gravityUpgrades != 0 || gravityOwed > 0; }
+    public boolean installGravityUpgrade(int bit) {
+        if (level == null || level.isClientSide || !WorldGravity.loaded() || Integer.bitCount(bit) != 1
+                || (bit & WorldGravity.ALL) == 0 || (gravityUpgrades & bit) != 0) return false;
+        gravityUpgrades |= bit;
+        setChanged();
+        syncDisplay();
+        return true;
+    }
+    public void saveGravityUpgradeData(CompoundTag tag) {
+        tag.putInt("GravityUpgrades", gravityUpgrades);
+        tag.putInt("GravityOwed", gravityOwed);
+        tag.putBoolean("GravityOwedWhite", gravityOwedWhite);
+    }
+    public void loadGravityUpgradeData(CompoundTag tag) {
+        gravityUpgrades = tag.getInt("GravityUpgrades") & WorldGravity.ALL;
+        gravityOwed = Math.clamp(tag.getInt("GravityOwed"), 0, 128);
+        gravityOwedWhite = tag.getBoolean("GravityOwedWhite");
+    }
     public float effectAge(float partialTick) {
         return lastEffect == null || level == null ? Float.MAX_VALUE : Math.max(0, level.getGameTime() - completedAt) + partialTick;
     }
@@ -139,6 +173,8 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
         effectsDisabled = disabled;
         if (disabled) {
             lastEffect = null;
+            gravityEffect = Operation.NONE;
+            paradoxAt = -1;
             completedAt = 0;
             var state = getBlockState();
             if (level != null && !level.isClientSide && state.getValue(WorldInteractionBlock.WINDOW) == WorldInteractionBlock.Window.GHOST) {
@@ -165,7 +201,7 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
 
     @Override public boolean canPlaceItem(int slot, ItemStack stack) {
         return slot >= 0 && slot < OUTPUT ? slot != fireToolSlot && !stack.isEmpty()
-                : slot >= UPGRADE && slot < SIZE && speedSteps(stack) != 0;
+                : slot >= UPGRADE && slot < SIZE && speedSteps(stack) != 0 && MachineUpgradeRules.allowed(this, stack);
     }
 
     @Override public boolean canTakeItem(Container target, int slot, ItemStack stack) { return slot >= OUTPUT && slot < UPGRADE; }
@@ -185,6 +221,7 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
     }
 
     public int installUpgradeCards(ItemStack offered) {
+        if (!MachineUpgradeRules.allowed(this, offered)) return 0;
         if (level == null || level.isClientSide || speedSteps(offered) == 0) return 0;
         int installed = 0;
         for (int slot = UPGRADE; slot < SIZE && installed < offered.getCount(); slot++) {
@@ -272,6 +309,14 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
         boolean online = mainNode.isActive();
         if (online && getAECurrentPower() < getAEMaxPower()) mainNode.ifPresent(grid ->
                 DissolutionCharging.charge(energy, FactoryEnergy.source(grid, IActionSource.ofMachine(this))));
+        if (online && gravityOwed > 0 && level.getGameTime() % 20 == 0) flushGravity();
+        if (!effectsDisabled && paradoxAge(0) == WorldGravity.BREAK_TICKS) {
+            WorldGravity.block("almost_flawless_budding_paradox").ifPresent(block -> {
+                var sound = block.defaultBlockState().getSoundType();
+                level.playSound(null, worldPosition, sound.getBreakSound(), SoundSource.BLOCKS,
+                        (sound.getVolume() + 1) / 2, sound.getPitch() * .8f);
+            });
+        }
         if (autoExport && level.getGameTime()%4==0) for(int i=OUTPUT;i<UPGRADE;i++)pushAdjacent(i);
         boolean running=false, blocked=false, shortPower=false, residue=false;
         if(online) {
@@ -279,21 +324,23 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
                 var plans = matchingPlans();
                 residue = plans.isEmpty() && items.subList(0, OUTPUT).stream().anyMatch(stack -> !stack.isEmpty());
                 for (Plan plan : plans) {
+                    if (!canStartGravity(plan.entry)) { blocked = true; continue; }
                     if (!fits(plan.entry.results())) { blocked = true; continue; }
                     if (getAECurrentPower() < plan.entry.cost()) { shortPower = true; continue; }
                     if (start(plan, false)) { blocked = shortPower = false; break; }
                 }
             }
             if(kind!=null){
-                if(!fits(pendingProducts()) || !canFinishFire()) blocked=true;
+                if(!fits(pendingProducts()) || !canFinishFire() || gravity != Operation.NONE && !WorldGravity.loaded()) blocked=true;
                 else {
                     running=true; if(ticks<duration)ticks=MachineTime.advance(ticks,duration);
-                    if (ticks >= duration) {
+                    if (ticks >= duration && !(gravity == Operation.PARADOX && showingParadox())) {
                         deliver();
                         running = false;
                         // Completion animation is presentation-only and never delays a ready batch.
                         if (kind == null) {
                             for (Plan plan : matchingPlans()) {
+                                if (!canStartGravity(plan.entry)) { blocked = true; continue; }
                                 if (!fits(plan.entry.results())) { blocked = true; continue; }
                                 if (getAECurrentPower() < plan.entry.cost()) { shortPower = true; continue; }
                                 if (start(plan, false)) {
@@ -314,12 +361,31 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
         var state=getBlockState();var lamp=!online?WorldInteractionBlock.Lamp.BLACK:blocked || residue?WorldInteractionBlock.Lamp.YELLOW:
                 shortPower || getAECurrentPower()==0 && kind==null?WorldInteractionBlock.Lamp.RED:WorldInteractionBlock.Lamp.GREEN;
         boolean finishing = lastEffect == Kind.FLUX && effectAge(0) < (kind == null ? 80 : 20)
-                || lastEffect == Kind.EXPLOSION && effectAge(0) < 10;
+                || lastEffect == Kind.EXPLOSION && effectAge(0) < 10 || showingParadox();
+        boolean restoredParadox = kind == null && paradoxAge(0) < WorldGravity.BREAK_TICKS + WorldGravity.RESET_TICKS + WorldGravity.RESTORED_TICKS;
         var next=state.setValue(WorldInteractionBlock.LAMP,lamp).setValue(WorldInteractionBlock.WINDOW,
-                !effectsDisabled && kind != Kind.CUSTOM && (play || finishing || kind == Kind.FIRE || kind == Kind.BEE)
+                !effectsDisabled && (restoredParadox || showingParadox() || (kind != Kind.CUSTOM && (play || finishing || kind == Kind.FIRE || kind == Kind.BEE)))
                         ? WorldInteractionBlock.Window.GHOST : WorldInteractionBlock.Window.PANEL);
         if (state != next) level.setBlock(worldPosition,next,Block.UPDATE_ALL);
         if (state != next || changedAnimation) syncDisplay();
+    }
+    private boolean showingParadox() {
+        return paradoxAge(0) < WorldGravity.BREAK_TICKS + WorldGravity.RESET_TICKS;
+    }
+    private boolean canStartGravity(WorldRecipes.Entry entry) {
+        var operation = entry.gravity();
+        return operation.unlocked(gravityUpgrades) && (operation.produced(gravityUpgrades) == 0 || gravityOwed == 0);
+    }
+    private void flushGravity() {
+        var key = WorldGravity.key(gravityOwedWhite);
+        var grid = mainNode.getGrid();
+        if (gravityOwed <= 0 || key == null || grid == null) return;
+        var storage = grid.getStorageService().getInventory();
+        long inserted = storage.insert(key, gravityOwed, Actionable.MODULATE, IActionSource.ofMachine(this));
+        if (inserted > 0) {
+            gravityOwed -= (int) Math.min(inserted, gravityOwed);
+            setChanged();
+        }
     }
     private record Plan(WorldRecipes.Entry entry, WorldRecipes.Allocation allocation) {}
     private List<Plan> matchingPlans() {
@@ -351,7 +417,7 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
     }
     private boolean start(Plan plan, boolean struck){
         var entry=plan.entry;
-        if (getAECurrentPower() < entry.cost()) return false;
+        if (!canStartGravity(entry) || getAECurrentPower() < entry.cost()) return false;
         var result=new ArrayList<>(entry.assemble(level,items.subList(0,OUTPUT)));
         int toolSlot = -1;
         var usedSlots=new ArrayList<Integer>();var held=new ArrayList<ItemStack>();
@@ -365,7 +431,8 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
         }
         if (!fits(result) || entry.kind() == Kind.LIGHTNING && !struck && !takeLightning()) return false;
         kind=entry.kind();fireToolSlot=toolSlot;reserved=held;pending=result;
-        if (kind == Kind.CUSTOM) { lastEffect = null; completedAt = 0; animating = false; }
+        gravity=entry.gravity();gravityBatchCount=gravity.produced(gravityUpgrades);
+        if (kind == Kind.CUSTOM) { lastEffect = null; gravityEffect = Operation.NONE; completedAt = 0; animating = false; }
         int[] sourceSlots=usedSlots.stream().mapToInt(Integer::intValue).toArray();
         for(int j=0;j<sourceSlots.length;j++)removeItem(sourceSlots[j],reserved.get(j).getCount());
         beeEgg=kind==Kind.BEE?entry.needs().getFirst().exact().copy():ItemStack.EMPTY;
@@ -415,12 +482,21 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
         }
         for (int i = 0; i < after.size(); i++) items.set(OUTPUT + i, after.get(i));
         long now = level.getGameTime();
+        if (!effectsDisabled && gravity == Operation.PARADOX) paradoxAt = now;
         if (!effectsDisabled && kind != Kind.CUSTOM && (kind != Kind.FLUX || now >= fluxReadyAt)) {
             completedAt = now;
             lastEffect = kind;
+            gravityEffect = gravity;
             if (kind == Kind.FLUX) fluxReadyAt = now + FLUX_EFFECT_COOLDOWN_TICKS;
             playCompletionSound();
         }
+        if (gravityBatchCount > 0) {
+            gravityOwed = gravityBatchCount;
+            gravityOwedWhite = gravity.white();
+            flushGravity();
+        }
+        gravity = Operation.NONE;
+        gravityBatchCount = 0;
         reserved.clear(); pending.clear(); kind = null; beeEgg = ItemStack.EMPTY;
         duration = ticks = 0; fireToolSlot = -1; animating = false; syncDisplay();
     }
@@ -432,7 +508,7 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
             case FIRE -> SoundEvents.FIREWORK_ROCKET_LARGE_BLAST;
             case EXPLOSION -> SoundEvents.GENERIC_EXPLODE.value();
             case FLUX -> SoundEvents.DRAGON_FIREBALL_EXPLODE;
-            case BEE, LIGHTNING, TIME, CUSTOM -> null;
+            case BEE, LIGHTNING, TIME, CUSTOM, GRAVITY -> null;
         };
         float pitch = lastEffect == Kind.FIRE ? 0.8f + 0.4f * level.random.nextFloat() : 1f;
         if (sound != null) level.playSound(null, worldPosition, sound, SoundSource.BLOCKS,
@@ -472,6 +548,10 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
         tag.putInt("Duration", duration);
         tag.putBoolean("Animating", animating);
         tag.putBoolean("EffectsDisabled", effectsDisabled);
+        tag.putInt("GravityUpgrades", gravityUpgrades);
+        tag.putString("GravityOperation", gravity.name());
+        tag.putString("GravityEffect", gravityEffect.name());
+        if (paradoxAt >= 0) tag.putLong("GravityParadoxAt", paradoxAt);
         if (lastEffect != null) tag.putString("Effect", lastEffect.name());
         tag.putLong("CompletedAt", completedAt);
         return tag;
@@ -480,6 +560,8 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
         display.clear(); display.addAll(readList(tag, "Display", lookup));
         activeDisplay.clear(); activeDisplay.addAll(readList(tag, "ActiveDisplay", lookup));
         kind = readKind(tag);
+        gravityUpgrades = tag.getInt("GravityUpgrades") & WorldGravity.ALL;
+        gravity = Operation.read(tag.getString("GravityOperation"));
         loadEffect(tag);
         beeEgg = ItemStack.parseOptional(lookup, tag.getCompound("Bee"));
         ticks = tag.getInt("Ticks"); duration = tag.getInt("Duration"); animating = tag.getBoolean("Animating");
@@ -487,6 +569,8 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
     }
     private void loadEffect(CompoundTag tag) {
         effectsDisabled = tag.getBoolean("EffectsDisabled");
+        gravityEffect = Operation.read(tag.getString("GravityEffect"));
+        paradoxAt = tag.contains("GravityParadoxAt") ? tag.getLong("GravityParadoxAt") : -1;
         try { lastEffect = Kind.valueOf(tag.getString("Effect")); }
         catch (IllegalArgumentException ignored) { lastEffect = null; }
         completedAt = tag.getLong("CompletedAt");
@@ -536,6 +620,11 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
         saveWorkStacks(tag, "PendingStacks", pending, lookup);
         if (fireToolSlot >= 0) tag.putInt("FireToolSlot", fireToolSlot);
         tag.putLong("FluxReadyAt", fluxReadyAt);
+        saveGravityUpgradeData(tag);
+        tag.putString("GravityOperation", gravity.name());
+        tag.putString("GravityEffect", gravityEffect.name());
+        if (paradoxAt >= 0) tag.putLong("GravityParadoxAt", paradoxAt);
+        tag.putInt("GravityBatchCount", gravityBatchCount);
         if (lastEffect != null) {
             tag.putString("Effect", lastEffect.name());
             tag.putLong("CompletedAt", completedAt);
@@ -560,6 +649,9 @@ public final class WorldInteractionBlockEntity extends BaseContainerBlockEntity
         } else ContainerHelper.loadAllItems(tag, items, lookup);
         pending=loadWorkStacks(tag, "Pending", lookup); reserved=loadWorkStacks(tag, "Reserved", lookup);
         kind=readKind(tag); beeEgg=ItemStack.parseOptional(lookup,tag.getCompound("Bee"));
+        loadGravityUpgradeData(tag);
+        gravity = kind == null ? Operation.NONE : Operation.read(tag.getString("GravityOperation"));
+        gravityBatchCount = Math.clamp(tag.getInt("GravityBatchCount"), 0, gravity.particles);
         fireToolSlot = kind == Kind.FIRE && tag.contains("FireToolSlot") ? Math.clamp(tag.getInt("FireToolSlot"), -1, OUTPUT - 1) : -1;
         fluxReadyAt = tag.getLong("FluxReadyAt");
         loadEffect(tag);

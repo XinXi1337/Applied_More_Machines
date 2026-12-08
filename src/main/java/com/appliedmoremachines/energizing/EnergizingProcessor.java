@@ -17,6 +17,7 @@ public final class EnergizingProcessor {
  private long paid,cost;
  private ItemStack output=ItemStack.EMPTY;
  private List<EnergizingRecipes.Entry> checkedRecipes;
+ private List<EnergizingRecipes.Entry> orderedRecipes = List.of();
  private List<ItemStack> checkedInputs;
  private EnergizingRecipes.Entry selected;
  private int[] plan;
@@ -36,17 +37,16 @@ public final class EnergizingProcessor {
  }
  public void tick(Container c,IAEPowerStorage energy,List<EnergizingRecipes.Entry> recipes,boolean active,long rate) {
   if (checkedRecipes != recipes || !sameInputs(c)) {
+   if (checkedRecipes != recipes) orderedRecipes = com.appliedmoremachines.processing.RecipeSpecificity.first(recipes,
+       e -> com.appliedmoremachines.processing.RecipeSpecificity.kinds(e.ingredients().stream()));
    checkedRecipes = recipes;
    var snapshot = new ArrayList<ItemStack>(9);
    for (int i = 0; i < 9; i++) snapshot.add(c.getItem(16 + i).copy());
    checkedInputs = List.copyOf(snapshot);
    selected=null;plan=null;
-   if(recipe!=null)for(var e:recipes)if(e.id().equals(recipe)&&e.energy()==cost&&ItemStack.matches(output,e.output())){
-    plan=EnergizingRecipes.plan(e,c);if(plan!=null)selected=e;break;
-   }
-   if(selected==null){
+   for(var e:orderedRecipes){plan=EnergizingRecipes.plan(e,c);if(plan!=null){selected=e;break;}}
+   if(selected == null || !selected.id().equals(recipe) || selected.energy()!=cost || !ItemStack.matches(output, selected.output())){
     if(recipe!=null){clearWork();c.setChanged();}
-    for(var e:recipes){plan=EnergizingRecipes.plan(e,c);if(plan!=null){selected=e;break;}}
     if(selected!=null){recipe=selected.id();cost=selected.energy();output=selected.output().copy();c.setChanged();}
    }
   }

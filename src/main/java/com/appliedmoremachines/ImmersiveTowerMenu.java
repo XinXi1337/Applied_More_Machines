@@ -28,7 +28,9 @@ public final class ImmersiveTowerMenu extends AbstractContainerMenu {
         this.viewer=inventory.player;
         var cards=tower==null ? new SimpleContainer(UPGRADES) : tower.towerCards();
         for (int i=0;i<UPGRADES;i++) addSlot(new Slot(cards,i,FactoryControllerMenu.UPGRADE_X,FactoryControllerMenu.UPGRADE_Y+18*i) {
-            @Override public boolean mayPlace(ItemStack stack) { return speedType(stack)>0; }
+            @Override public boolean isActive() { return com.appliedmoremachines.production.MachineUpgradeRules.speedAvailable(inventory.player.level(), "ae2mm:ae_immersive_tower"); }
+            @Override public boolean mayPlace(ItemStack stack) { return isActive() && speedType(stack)>0
+                    && com.appliedmoremachines.production.MachineUpgradeRules.allowed(inventory.player.level(), "ae2mm:ae_immersive_tower", stack); }
             @Override public int getMaxStackSize() { return 1; }
         });
         for (int row=0;row<3;row++) for (int col=0;col<9;col++)

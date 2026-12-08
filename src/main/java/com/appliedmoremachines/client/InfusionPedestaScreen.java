@@ -1,5 +1,7 @@
 package com.appliedmoremachines.client;
 
+import com.appliedmoremachines.production.MachineUpgradeRules;
+
 import com.appliedmoremachines.AppliedMoreMachines;
 import com.appliedmoremachines.InfusionPedestaMenu;
 import com.appliedmoremachines.InfusionPedestaBlockEntity;
@@ -202,16 +204,10 @@ public final class InfusionPedestaScreen extends AbstractContainerScreen<Infusio
     private void drawUpgradePanel(GuiGraphics graphics) {
         int x = leftPos + imageWidth;
         int width = InfusionPedestaMenu.UPGRADE_PANEL_WIDTH;
-        int height = MultiplicationScreen.panelHeight(menu, InfusionPedestaMenu.UPGRADE_PANEL_HEIGHT);
+        int height = MultiplicationScreen.panelHeight(menu, 8);
+        if (height == 0) return;
         MachineGuiFrame.panel(graphics, x, topPos, width, height);
-        for (int upgrade = 0; upgrade < InfusionPedestaBlockEntity.UPGRADE_COUNT; upgrade++) {
-            int slotX = leftPos + InfusionPedestaMenu.UPGRADE_X;
-            int slotY = topPos + InfusionPedestaMenu.UPGRADE_Y + upgrade * InfusionPedestaMenu.SLOT_SPACING;
-            Icon.SLOT_BACKGROUND.getBlitter().dest(slotX - 1, slotY - 1).blit(graphics);
-            if (!menu.getSlot(InfusionPedestaMenu.UPGRADE_MENU_START + upgrade).hasItem()) {
-                Icon.BACKGROUND_UPGRADE.getBlitter().dest(slotX, slotY).blit(graphics);
-            }
-        }
+        MultiplicationScreen.drawSlots(graphics, menu, leftPos, topPos, 5);
     }
 
     @Override
@@ -238,7 +234,7 @@ public final class InfusionPedestaScreen extends AbstractContainerScreen<Infusio
     protected boolean hasClickedOutside(double mouseX, double mouseY, int left, int top, int button) {
         if (!configurationOpen && mouseX >= left + imageWidth
                 && mouseX < left + imageWidth + InfusionPedestaMenu.UPGRADE_PANEL_WIDTH
-                && mouseY >= top && mouseY < top + MultiplicationScreen.panelHeight(menu, InfusionPedestaMenu.UPGRADE_PANEL_HEIGHT)) {
+                && mouseY >= top && mouseY < top + MultiplicationScreen.panelHeight(menu, 8)) {
             return false;
         }
         if (configurationOpen || mouseX >= left - TOOLBAR_WIDTH && mouseX < left
@@ -300,10 +296,10 @@ public final class InfusionPedestaScreen extends AbstractContainerScreen<Infusio
                 lines.add(Component.empty());
             }
             lines.add(Component.translatable("gui.ae2mm.available_upgrades"));
-            lines.add(Component.translatable("gui.ae2mm.upgrade_limit",
+            if (MachineUpgradeRules.available(minecraft.level, "ae2mm:ae_infusion_pedesta", MachineUpgradeRules.SPEED)) lines.add(Component.translatable("gui.ae2mm.upgrade_limit",
                     Component.translatable("item.ae2.speed_card"), InfusionPedestaBlockEntity.UPGRADE_COUNT)
                     .withStyle(ChatFormatting.GRAY));
-            if (ModList.get().isLoaded("ae2cs")) {
+            if (MachineUpgradeRules.available(minecraft.level, "ae2mm:ae_infusion_pedesta", MachineUpgradeRules.OVERLOAD)) {
                 lines.add(Component.translatable("gui.ae2mm.upgrade_limit",
                         Component.translatable("gui.ae2mm.overload_card"), InfusionPedestaBlockEntity.UPGRADE_COUNT)
                         .withStyle(ChatFormatting.GRAY));

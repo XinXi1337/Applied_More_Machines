@@ -43,13 +43,14 @@ public final class FluidLaserBaseMenu extends AbstractContainerMenu {
         for (int i = FluidLaserSlots.UPGRADE; i < FluidLaserSlots.SIZE; i++) {
             final int slot = i;
             addSlot(new PageSlot(machine, slot, 180, 5 + (slot - FluidLaserSlots.UPGRADE) * 18) {
-                @Override public boolean mayPlace(ItemStack stack) { return !configurationOpen && FluidLaserSlots.accepts(machine, slot, stack); }
+                @Override public boolean isActive() { return super.isActive() && MachineUpgradeRules.industrialSlot(inventory.player.level(), "ae2mm:ae_fluid_laser_base", machine, FluidLaserSlots.UPGRADE, getContainerSlot()); }
+                @Override public boolean mayPlace(ItemStack stack) { return MachineUpgradeRules.allowed(inventory.player.level(), "ae2mm:ae_fluid_laser_base", stack) && !configurationOpen && FluidLaserSlots.accepts(machine, slot, stack); }
                 @Override public int getMaxStackSize() { return slot == FluidLaserSlots.HEAL ? 1 : 4; }
                 @Override public int getMaxStackSize(ItemStack stack) { return Math.min(stack.getMaxStackSize(), FluidLaserSlots.limit(slot, stack)); }
             });
         }
         machine.startOpen(inventory.player);
-        if (MultiplicationUpgrade.enabled()) addSlot(new MultiplicationSlot(machine, 180, 113, () -> !configurationOpen));
+        if (MultiplicationUpgrade.enabled()) addSlot(new MultiplicationSlot(machine, 180, 113, () -> !configurationOpen, inventory.player.level(), "ae2mm:ae_fluid_laser_base"));
     }
     private class PageSlot extends Slot {
         PageSlot(Container container, int slot, int x, int y) { super(container, slot, x, y); }

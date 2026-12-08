@@ -126,12 +126,14 @@ public final class CraftingCoreMenu extends AbstractContainerMenu {
         for (int upgrade = 0; upgrade < CraftingCoreBlockEntity.UPGRADE_COUNT; upgrade++) {
             addSlot(new PageSlot(core, CraftingCoreBlockEntity.UPGRADE_START + upgrade,
                     UPGRADE_X, UPGRADE_Y + upgrade * SLOT_SPACING) {
-                @Override public boolean mayPlace(ItemStack stack) { return isActive() && InfusionUpgradeCards.accepts(stack); }
+                @Override public boolean isActive() { return super.isActive() && MachineUpgradeRules.speedAvailable(inventory.player.level(), upgradeTarget()); }
+                @Override public boolean mayPlace(ItemStack stack) { return isActive() && InfusionUpgradeCards.accepts(stack)
+                        && MachineUpgradeRules.allowed(inventory.player.level(), upgradeTarget(), stack); }
                 @Override public int getMaxStackSize() { return 1; }
             });
         }
         if (MultiplicationUpgrade.enabled()) addSlot(new MultiplicationSlot(factory == null ? core : factory, 180, 77,
-                () -> !configurationOpen && fusionInstalled()));
+                () -> !configurationOpen && fusionInstalled(), inventory.player.level(), upgradeTarget()));
         machineSlot = installation == null ? null : addSlot(new PageSlot(installation,
                 factory == null ? 0 : AdaptiveCompactFactoryBlockEntity.MACHINE, MACHINE_X, MACHINE_Y) {
             @Override public boolean mayPlace(ItemStack stack) { return isActive() && AdaptiveKind.of(stack).isFusion(); }
@@ -209,6 +211,10 @@ public final class CraftingCoreMenu extends AbstractContainerMenu {
         }
         broadcastChanges();
         return true;
+    }
+
+    public String upgradeTarget() {
+        return getType() == ModMenus.AE_CRAFTING_CORE.get() ? "ae2mm:ae_crafting_core" : "ae2mm:ae_adaptive_compact_factory";
     }
 
     private class PageSlot extends Slot {

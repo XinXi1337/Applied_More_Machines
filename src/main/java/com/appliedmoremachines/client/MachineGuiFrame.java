@@ -11,6 +11,7 @@ final class MachineGuiFrame {
     private MachineGuiFrame() {}
 
     static void panel(GuiGraphics g, int x, int y, int width, int height) {
+        if (height <= 0) return;
         g.fill(x, y, x + width, y + height, 0xff413f54);
         g.fill(x + 1, y + 1, x + width - 1, y + height - 1, 0xfff2f2f2);
         g.fill(x + 2, y + 2, x + width - 2, y + height - 2, 0xffcbccd4);

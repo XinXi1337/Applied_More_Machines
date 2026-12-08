@@ -40,6 +40,7 @@ public final class MachineTime {
         var frame = new Frame(entity, state, now, 1 + (extra == 0 ? 0 : admit(server, now, extra)));
         CURRENT.set(frame);
         try {
+            com.appliedmoremachines.production.MachineUpgradeRules.tick(entity);
             return tick.get();
         } finally {
             if (!frame.keptRemainder) state.clearRemainder();

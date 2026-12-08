@@ -42,7 +42,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /** Controller UI state, shared upgrade storage and persistent structure projection. */
 public final class FactoryControllerBlockEntity extends BaseContainerBlockEntity
-        implements IGridConnectedBlockEntity, MultiplicationHost, MachineTime.Target {
+        implements IGridConnectedBlockEntity, MultiplicationHost, MachineTime.Target, MaterialOrderHost {
     private final MachineTime.State machineTime = new MachineTime.State();
     @Override public MachineTime.State machineTime() { return machineTime; }
     @Override public boolean acceptsMachineTime() { return isFormed() && !FactoryUpgradeCards.creative(this); }
@@ -52,7 +52,8 @@ public final class FactoryControllerBlockEntity extends BaseContainerBlockEntity
     @Override public MultiplicationUpgrade multiplicationUpgrade() { return multiplicationUpgrade; }
 
     public static final int CREATIVE_SLOT = 2;
-    public static final int UPGRADE_COUNT = CREATIVE_SLOT + 1;
+    public static final int GENERAL_SLOT = CREATIVE_SLOT + 1;
+    public static final int UPGRADE_COUNT = GENERAL_SLOT + 1;
     public static final int STATUS_IDLE = 0;
     public static final int STATUS_MATERIALS = 1;
     public static final int STATUS_CONFLICT = 2;
@@ -106,6 +107,8 @@ public final class FactoryControllerBlockEntity extends BaseContainerBlockEntity
                 case 22 -> processor() == null ? 0 : processor().queued() >>> 16;
                 case 23 -> processor() == null ? 0 : processor().activeCount() >>> 16;
                 case 24 -> FactoryUpgradeCards.creative(FactoryControllerBlockEntity.this) ? 1 : 0;
+                case FactoryControllerMenu.EXTRA_UPGRADE_COUNT -> FactoryUpgradeCards.count(FactoryControllerBlockEntity.this, FactoryUpgradeCards.Kind.EMPOWERED_SPEED);
+                case FactoryControllerMenu.EXTRA_UPGRADE_COUNT + 1 -> FactoryUpgradeCards.count(FactoryControllerBlockEntity.this, FactoryUpgradeCards.Kind.BATCH);
                 default -> 0;
             };
         }
@@ -136,6 +139,21 @@ public final class FactoryControllerBlockEntity extends BaseContainerBlockEntity
         return isFormed() && formation.position(FactoryStructure.definition().controllerOffsets().get(1)).equals(worldPosition);
     }
     public FactoryUpgradeOrders upgradeOrders() { return upgradeOrders; }
+    private final java.util.Map<Player, Integer> returningUpgradeSelections = new java.util.WeakHashMap<>();
+    void rememberUpgradeSelection(Player player, int selection) { returningUpgradeSelections.put(player, selection); }
+    @Override public boolean canConfirmMaterialOrder(Player player) {
+        return !player.isSpectator() && player.getAbilities().mayBuild && stillValid(player)
+                && level.mayInteract(player, worldPosition) && isUpgradeController() && upgradeGrid() != null;
+    }
+    @Override public void returnToMainMenu(Player player, appeng.menu.ISubMenu menu) {
+        var selection = returningUpgradeSelections.remove(player);
+        if (canConfirmMaterialOrder(player)) player.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inventory, ignored) -> {
+            var restored = new FactoryControllerMenu(id, inventory, this);
+            if (selection != null) restored.restoreUpgradeSelection(selection);
+            return restored;
+        }, getDisplayName()));
+    }
+    @Override public ItemStack getMainMenuIcon() { return new ItemStack(getBlockState().getBlock()); }
     public IGrid upgradeGrid() {
         if (!mainNode.isOnline() || !mainNode.isActive()) return null;
         var grid = mainNode.getGrid();
@@ -243,6 +261,9 @@ public final class FactoryControllerBlockEntity extends BaseContainerBlockEntity
         if (level == null || level.isClientSide) return;
         upgradeOrders.tick();
         FactoryStructures.refreshIfDue(this);
+        FactoryGeneralUpgrades.enforceLimits(this);
+        if (isFormed() && level instanceof net.minecraft.server.level.ServerLevel server && mainNode.getNode() != null)
+            com.appliedmoremachines.structure.FirstStructureGuide.formed(server, mainNode.getNode().getOwningPlayerProfileId(), "ae_factory");
         migrateUpgradeSlots();
         if (!multiplicationUpgrade.tick()) return;
         if (actionStatusTicks > 0 && --actionStatusTicks == 0) setActionStatus(STATUS_IDLE, 0);
@@ -315,9 +336,8 @@ public final class FactoryControllerBlockEntity extends BaseContainerBlockEntity
 
     public boolean upgradeSlotEnabled(int slot) {
         return switch (slot) {
-            case 0 -> true;
-            case 1 -> !isUpgradeController() || FactoryUpgradeCards.available(FactoryUpgradeCards.Kind.MEKANISM_STACK);
-            case CREATIVE_SLOT -> isUpgradeController() && FactoryUpgradeCards.creativeAvailable();
+            case 0, 1, GENERAL_SLOT -> FactoryUpgradeCards.standardSlot(getLevel(), isUpgradeController(), slot);
+            case CREATIVE_SLOT -> isUpgradeController() && FactoryUpgradeCards.creativeAvailable(getLevel());
             default -> false;
         };
     }
@@ -325,7 +345,7 @@ public final class FactoryControllerBlockEntity extends BaseContainerBlockEntity
     private void migrateUpgradeSlots() {
         if (!isUpgradeController()) return;
         boolean moveCard = multiplicationUpgrade.installed();
-        boolean moveUpgrade = !upgradeSlotEnabled(1) && !items.get(1).isEmpty();
+        boolean moveUpgrade = !FactoryUpgradeCards.available(FactoryUpgradeCards.Kind.MEKANISM_STACK) && !items.get(1).isEmpty();
         if (!moveCard && !moveUpgrade) return;
         var left = FactoryUpgradeCards.controllers(this).stream()
                 .filter(partner -> partner != this && !partner.isUpgradeController()).findFirst().orElse(null);

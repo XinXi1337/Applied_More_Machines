@@ -8,6 +8,8 @@ import com.appliedmoremachines.factory.FactoryStructures;
 import com.appliedmoremachines.factory.FactoryUpgradeFeedback;
 import com.appliedmoremachines.factory.FactoryUpgradeOrders;
 import com.appliedmoremachines.factory.FactoryUpgrades;
+import com.appliedmoremachines.processing.AltarTransfers;
+import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.server.level.ServerPlayer;
@@ -17,6 +19,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerData;
+import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -37,7 +40,8 @@ public final class FactoryControllerMenu extends AbstractContainerMenu {
     public static final int HOTBAR_Y = 184;
     public static final int PLAYER_START = FactoryControllerBlockEntity.CREATIVE_SLOT;
     public static final int PLAYER_END = PLAYER_START + 36;
-    public static final int DATA_COUNT = 25;
+    public static final int EXTRA_UPGRADE_COUNT = 25;
+    public static final int DATA_COUNT = EXTRA_UPGRADE_COUNT + 2;
     public static final int TOGGLE_PROJECTION = 201;
     public static final int PLACE_STRUCTURE = 202;
     public static final int DISMANTLE_STRUCTURE = 203;
@@ -50,6 +54,9 @@ public final class FactoryControllerMenu extends AbstractContainerMenu {
     private final ContainerData upgradeData = new SimpleContainerData(5);
     private final boolean upgradeController;
     private final Slot creativeSlot;
+    private final Slot generalSlot;
+    private final List<Slot> sharedUpgradeSlots;
+    private final List<Slot> upgradeSidebarSlots;
     private int selection;
     private long lastUpgradeRefresh = Long.MIN_VALUE;
     private List<AEKey> missingUpgradePatterns = List.of();
@@ -75,27 +82,13 @@ public final class FactoryControllerMenu extends AbstractContainerMenu {
         this.controller = controller;
         this.playerInventory = inventory;
         upgradeController = controller != null && controller.isUpgradeController();
-        addDataSlots(data);
+        for (int index = 0; index < EXTRA_UPGRADE_COUNT; index++) addDataSlot(DataSlot.forContainer(data, index));
         addDataSlots(upgradeData);
+        for (int index = EXTRA_UPGRADE_COUNT; index < DATA_COUNT; index++) addDataSlot(DataSlot.forContainer(data, index));
         upgradeData.set(0, upgradeController ? 1 : 0);
         controllerInventory.startOpen(inventory.player);
 
-        for (int slot = 0; slot < PLAYER_START; slot++) {
-            addSlot(new Slot(controllerInventory, slot, UPGRADE_X, UPGRADE_Y + slot * SLOT_SPACING) {
-                @Override public boolean isActive() { return standardUpgradeSlotEnabled(getContainerSlot()) || hasItem(); }
-                @Override public boolean mayPickup(Player player) { return isActive(); }
-                @Override public boolean mayPlace(ItemStack stack) {
-                    FactoryUpgradeCards.Kind kind = FactoryUpgradeCards.type(stack);
-                    return standardUpgradeSlotEnabled(getContainerSlot()) && kind != null
-                            && (controller == null || controller.canPlaceItem(getContainerSlot(), stack));
-                }
-
-                @Override public int getMaxStackSize(ItemStack stack) {
-                    FactoryUpgradeCards.Kind kind = FactoryUpgradeCards.type(stack);
-                    return kind == null ? 0 : kind.limit();
-                }
-            });
-        }
+        for (int slot = 0; slot < PLAYER_START; slot++) addSlot(new SharedUpgradeSlot(slot, slot));
         for (int row = 0; row < 3; row++) {
             for (int column = 0; column < 9; column++) {
                 addSlot(new Slot(inventory, column + row * 9 + 9,
@@ -105,11 +98,11 @@ public final class FactoryControllerMenu extends AbstractContainerMenu {
         for (int column = 0; column < 9; column++) {
             addSlot(new Slot(inventory, column, PLAYER_X + column * SLOT_SPACING, HOTBAR_Y));
         }
-        if (MultiplicationUpgrade.enabled()) addSlot(new MultiplicationSlot(controllerInventory, 180, 44, () -> !upgradePage()));
+        if (MultiplicationUpgrade.enabled()) addSlot(new MultiplicationSlot(controllerInventory, 180, 44, () -> !upgradePage(), inventory.player.level(), "ae2mm:ae_factory_controller"));
         creativeSlot = addSlot(new Slot(controllerInventory, FactoryControllerBlockEntity.CREATIVE_SLOT,
-                UPGRADE_X, UPGRADE_Y + FactoryControllerBlockEntity.CREATIVE_SLOT * SLOT_SPACING) {
+                UPGRADE_X, UPGRADE_Y + (PLAYER_START + 1) * SLOT_SPACING) {
             private boolean enabled() {
-                return controller == null ? upgradePage() && isFormed() && FactoryUpgradeCards.creativeAvailable()
+                return controller == null ? upgradePage() && isFormed() && FactoryUpgradeCards.creativeAvailable(inventory.player.level())
                         : controller.upgradeSlotEnabled(getContainerSlot());
             }
             @Override public boolean isActive() { return enabled() || hasItem(); }
@@ -118,18 +111,44 @@ public final class FactoryControllerMenu extends AbstractContainerMenu {
             @Override public int getMaxStackSize() { return 1; }
             @Override public int getMaxStackSize(ItemStack stack) { return 1; }
         });
+        generalSlot = addSlot(new SharedUpgradeSlot(FactoryControllerBlockEntity.GENERAL_SLOT, PLAYER_START));
+        var ordered = new ArrayList<>(slots.subList(0, PLAYER_START));
+        ordered.add(generalSlot);
+        sharedUpgradeSlots = List.copyOf(ordered);
+        for (Slot slot : slots.subList(PLAYER_END, slots.size())) {
+            if (slot instanceof MultiplicationSlot) ordered.add(slot);
+        }
+        ordered.add(creativeSlot);
+        upgradeSidebarSlots = List.copyOf(ordered);
+    }
+
+    private final class SharedUpgradeSlot extends Slot {
+        SharedUpgradeSlot(int slot, int row) {
+            super(controllerInventory, slot, UPGRADE_X, UPGRADE_Y + row * SLOT_SPACING);
+        }
+        @Override public boolean isActive() { return standardUpgradeSlotEnabled(getContainerSlot()) || hasItem(); }
+        @Override public boolean mayPickup(Player player) { return isActive(); }
+        @Override public boolean mayPlace(ItemStack stack) {
+            return standardUpgradeSlotEnabled(getContainerSlot()) && FactoryUpgradeCards.type(stack) != null
+                    && MachineUpgradeRules.allowed(playerInventory.player.level(), MachineUpgradeRules.FACTORY, stack)
+                    && (getItem().isEmpty() || ItemStack.isSameItemSameComponents(getItem(), stack))
+                    && (controller == null || controller.canPlaceItem(getContainerSlot(), stack));
+        }
+        @Override public int getMaxStackSize(ItemStack stack) {
+            var kind = FactoryUpgradeCards.type(stack);
+            return kind == null ? 0 : kind.limit();
+        }
     }
 
     public boolean standardUpgradeSlotEnabled(int slot) {
-        return slot == 0 || !upgradePage() || FactoryUpgradeCards.available(FactoryUpgradeCards.Kind.MEKANISM_STACK);
-    }
-
-    public int standardUpgradePanelHeight() {
-        if (creativeSlot.isActive()) return UPGRADE_PANEL_HEIGHT + SLOT_SPACING;
-        return getSlot(1).isActive() ? UPGRADE_PANEL_HEIGHT : UPGRADE_PANEL_HEIGHT - SLOT_SPACING;
+        return FactoryUpgradeCards.standardSlot(playerInventory.player.level(), upgradePage(), slot);
     }
 
     public Slot creativeSlot() { return creativeSlot; }
+    public Slot generalSlot() { return generalSlot; }
+    public boolean isSharedUpgradeSlot(Slot slot) { return slot instanceof SharedUpgradeSlot; }
+    public List<Slot> upgradeSidebarSlots() { return upgradeSidebarSlots; }
+    public static int selectUpgradeButton(int ordinal) { return ordinal < 5 ? SELECT_UPGRADE + ordinal : 218 + ordinal - 5; }
     public boolean creativeMode() { return data.get(24) != 0; }
     public boolean isFormed() { return data.get(0) != 0; }
     public int parallel() { return data.get(1); }
@@ -139,7 +158,14 @@ public final class FactoryControllerMenu extends AbstractContainerMenu {
     public int dismantleClicks() { return data.get(5); }
     public int actionStatus() { return data.get(6); }
     public int actionAmount() { return data.get(7); }
-    public int combinedCount(FactoryUpgradeCards.Kind kind) { return data.get(8 + kind.ordinal()); }
+    static int upgradeCountIndex(FactoryUpgradeCards.Kind kind) {
+        return switch (kind) {
+            case AE_SPEED, OVERLOAD, MEKANISM_SPEED, MEKANISM_STACK -> 8 + kind.ordinal();
+            case EMPOWERED_SPEED -> EXTRA_UPGRADE_COUNT;
+            case BATCH -> EXTRA_UPGRADE_COUNT + 1;
+        };
+    }
+    public int combinedCount(FactoryUpgradeCards.Kind kind) { return data.get(upgradeCountIndex(kind)); }
     public int progress() { return data.get(12); }
     public int processingState() { return data.get(13); }
     public int illegalPatterns() { return data.get(14); }
@@ -148,6 +174,7 @@ public final class FactoryControllerMenu extends AbstractContainerMenu {
     public int chemicalPaused() { return data.get(17); }
     public boolean upgradePage() { return upgradeData.get(0) != 0; }
     public int selectedUpgrades() { return upgradeData.get(1); }
+    void restoreUpgradeSelection(int value) { selection = value & FactoryUpgrades.availableMask(); refreshUpgrades(); }
     public int installedUpgrades() { return upgradeData.get(2); }
     public int readyUpgrades() { return upgradeData.get(3); }
     public boolean canInstallUpgrades() { return (upgradeData.get(4) & 1) != 0; }
@@ -248,8 +275,9 @@ public final class FactoryControllerMenu extends AbstractContainerMenu {
             } else {
                 if (!controller.isUpgradeController()) return false;
                 refreshUpgrades();
-                if (buttonId >= SELECT_UPGRADE && buttonId < INSTALL_UPGRADES) {
-                    var upgrade = FactoryStructure.Upgrade.values()[buttonId - SELECT_UPGRADE];
+                int upgradeIndex = buttonId >= 218 ? buttonId - 218 + 5 : buttonId >= SELECT_UPGRADE && buttonId < INSTALL_UPGRADES ? buttonId - SELECT_UPGRADE : -1;
+                if (upgradeIndex >= 0 && upgradeIndex < FactoryStructure.Upgrade.values().length) {
+                    var upgrade = FactoryStructure.Upgrade.values()[upgradeIndex];
                     if ((installedUpgrades() & upgrade.bit()) != 0 || !FactoryStructure.definition().upgradeAvailable(upgrade)) return false;
                     selection ^= upgrade.bit();
                     clearUpgradeFeedback();
@@ -267,11 +295,10 @@ public final class FactoryControllerMenu extends AbstractContainerMenu {
                             .fund(plan).missing();
                     if (shortage.isEmpty()) return false;
                     clearUpgradeFeedback();
-                    missingUpgradePatterns = FactoryUpgradeOrders.missingPatterns(grid.getCraftingService(), shortage.keySet());
-                    if (missingUpgradePatterns.isEmpty()) {
-                        var attempt = new FactoryUpgradeOrders.Attempt();
-                        if (!controller.upgradeOrders().start(grid, shortage, source, attempt)) return false;
-                        upgradeAttempt = attempt;
+                    if (!(player instanceof ServerPlayer server)) return false;
+                    if (EnergyHubCrafting.open(controller, server, shortage)) {
+                        controller.rememberUpgradeSelection(player, selection);
+                        return true;
                     }
                 } else return false;
             }
@@ -297,13 +324,13 @@ public final class FactoryControllerMenu extends AbstractContainerMenu {
         if (!slot.hasItem() || !slot.mayPickup(player)) return ItemStack.EMPTY;
         ItemStack stack = slot.getItem();
         ItemStack original = stack.copy();
-        if (index < PLAYER_START || slot == creativeSlot) {
+        if (index < PLAYER_START || slot == creativeSlot || slot == generalSlot) {
             if (!moveItemStackTo(stack, PLAYER_START, PLAYER_END, true)) return ItemStack.EMPTY;
         } else if (FactoryUpgradeCards.isCreativeCard(stack)
                 && moveItemStackTo(stack, creativeSlot.index, creativeSlot.index + 1, false)) {
             // Leave any excess in the player's slot.
         } else if (FactoryUpgradeCards.type(stack) != null
-                && moveItemStackTo(stack, 0, PLAYER_START, false)) {
+                && AltarTransfers.move(stack, sharedUpgradeSlots)) {
             // The remainder stays in the player inventory.
         } else if (index < PLAYER_END - 9) {
             if (!moveItemStackTo(stack, PLAYER_END - 9, PLAYER_END, false)) return ItemStack.EMPTY;

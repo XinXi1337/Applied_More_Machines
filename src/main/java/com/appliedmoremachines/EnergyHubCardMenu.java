@@ -5,6 +5,7 @@ import appeng.api.stacks.AEItemKey;
 import com.appliedmoremachines.factory.FactoryUpgrades;
 import com.appliedmoremachines.power.EnergyHubCardFeedback;
 import com.appliedmoremachines.power.EnergyHubUpgrades;
+import com.appliedmoremachines.production.MachineUpgradeRules;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -27,9 +28,12 @@ public final class EnergyHubCardMenu extends AbstractContainerMenu {
     public static final int TAKE_ALL = 64, TAKE_HALF = 80;
     public static final int PLACE_STACK = 3, PLACE_ONE = 4;
     private static final int FAMILIES = EnergyHubUpgrades.ALL.size();
+    private static final int OLD_FAMILIES = 16;
+    private static final int UPPER_SELECTION = 3 + 4 * OLD_FAMILIES;
+    private static final int EXTRA_ACTION = 96;
     private final MultiblockDisplayBlockEntity display;
     private final Player viewer;
-    private final int[] data = new int[3 + 4 * FAMILIES];
+    private final int[] data = new int[4 + 4 * FAMILIES];
     private final java.util.ArrayDeque<Integer> selectionHistory = new java.util.ArrayDeque<>();
     private List<Component> feedback = List.of();
     private long successUntil;
@@ -49,20 +53,57 @@ public final class EnergyHubCardMenu extends AbstractContainerMenu {
     }
 
     public boolean viewing() { return data[0] != 0; }
-    public boolean selected(EnergyHubUpgrades family) { return (data[1] & (1 << family.ordinal())) != 0; }
+    private static int selectionWord(int index) { return index < OLD_FAMILIES ? 1 : UPPER_SELECTION; }
+    private static int selectionBit(int index) { return 1 << (index % OLD_FAMILIES); }
+    public boolean selected(EnergyHubUpgrades family) {
+        int index = family.ordinal();
+        return (data[selectionWord(index)] & selectionBit(index)) != 0;
+    }
+    private static int extraActionBase(int base) {
+        return EXTRA_ACTION + switch (base) {
+            case SELECT -> 0;
+            case INSTALL -> 2;
+            case TAKE_ALL -> 4;
+            case TAKE_HALF -> 6;
+            default -> throw new IllegalArgumentException("Invalid card action " + base);
+        };
+    }
+    public static int cardAction(int base, int index) {
+        return index < OLD_FAMILIES ? base + index : extraActionBase(base) + index - OLD_FAMILIES;
+    }
+    private static int cardIndex(int action, int base) {
+        if (action >= base && action < base + OLD_FAMILIES) return action - base;
+        int index = action - extraActionBase(base);
+        return index >= 0 && index < FAMILIES - OLD_FAMILIES ? OLD_FAMILIES + index : -1;
+    }
+    private static int levelIndex(int ordinal) {
+        return ordinal < OLD_FAMILIES ? 3 + ordinal : UPPER_SELECTION + 1 + 4 * (ordinal - OLD_FAMILIES);
+    }
+    private static int countIndex(int ordinal) { return levelIndex(ordinal) + (ordinal < OLD_FAMILIES ? OLD_FAMILIES : 1); }
+    private static int itemIndex(int ordinal) { return ordinal < OLD_FAMILIES ? 3 + 2 * OLD_FAMILIES + 2 * ordinal : levelIndex(ordinal) + 2; }
     public int latest() { return data[2] - 1; }
-    public int level(EnergyHubUpgrades family) { return data[3 + family.ordinal()]; }
-    public int installed(EnergyHubUpgrades family) { return data[3 + FAMILIES + family.ordinal()]; }
+    public int level(EnergyHubUpgrades family) { return data[levelIndex(family.ordinal())]; }
+    public int installed(EnergyHubUpgrades family) { return data[countIndex(family.ordinal())]; }
+    private List<net.minecraft.world.item.Item> allowedItems(EnergyHubUpgrades.Tier tier) {
+        return tier.items().stream().filter(item -> MachineUpgradeRules.allowed(viewer.level(), MachineUpgradeRules.ENERGY,
+                BuiltInRegistries.ITEM.getKey(item))).toList();
+    }
+    private List<EnergyHubUpgrades.Tier> allowedTiers(EnergyHubUpgrades family) {
+        return family.available().stream().filter(tier -> !allowedItems(tier).isEmpty()).toList();
+    }
+    public List<EnergyHubUpgrades> visibleFamilies() {
+        return EnergyHubUpgrades.displayOrder().stream().filter(family -> !allowedTiers(family).isEmpty()).toList();
+    }
     public ItemStack displayedCard(EnergyHubUpgrades family) {
         int count = installed(family);
         if (count > 0) {
-            int index = 3 + 2 * FAMILIES + 2 * family.ordinal();
+            int index = itemIndex(family.ordinal());
             int itemId = (data[index] & 65535) | (data[index + 1] & 65535) << 16;
             var item = BuiltInRegistries.ITEM.byId(itemId);
             return item == null ? ItemStack.EMPTY : new ItemStack(item, count);
         }
-        var tiers = family.available();
-        return !viewing() || tiers.isEmpty() ? ItemStack.EMPTY : new ItemStack(tiers.getLast().items().getFirst());
+        var tiers = allowedTiers(family);
+        return !viewing() || tiers.isEmpty() ? ItemStack.EMPTY : new ItemStack(allowedItems(tiers.getLast()).getFirst());
     }
     public void receive(List<Component> lines, boolean success) {
         feedback = List.copyOf(lines);
@@ -88,18 +129,24 @@ public final class EnergyHubCardMenu extends AbstractContainerMenu {
     private void syncState() {
         if (display == null) return;
         var controller = controller();
+        if (controller != null) controller.ejectDisabledStructureUpgrades();
         var cards = controller == null ? List.<ItemStack>of() : controller.installedEnergyCards();
         for (var family : EnergyHubUpgrades.ALL) {
+            int index = family.ordinal();
+            if (selected(family) && allowedTiers(family).isEmpty()) {
+                data[selectionWord(index)] &= ~selectionBit(index);
+                selectionHistory.removeLastOccurrence(index);
+            }
             var locked = family.installedTier(cards);
-            int index = 3 + family.ordinal();
-            data[index] = locked == null ? 0 : locked.level();
-            data[index + FAMILIES] = family.installedCount(cards);
-            int itemIndex = 3 + 2 * FAMILIES + 2 * family.ordinal();
+            data[levelIndex(index)] = locked == null ? 0 : locked.level();
+            data[countIndex(index)] = family.installedCount(cards);
+            int itemIndex = itemIndex(index);
             int itemId = cards.stream().filter(stack -> family.tier(stack) == locked && locked != null)
                     .findFirst().map(stack -> BuiltInRegistries.ITEM.getId(stack.getItem())).orElse(0);
             data[itemIndex] = itemId & 65535;
             data[itemIndex + 1] = itemId >>> 16;
         }
+        data[2] = selectionHistory.isEmpty() ? 0 : selectionHistory.getLast() + 1;
     }
 
     @Override public void broadcastChanges() {
@@ -129,32 +176,36 @@ public final class EnergyHubCardMenu extends AbstractContainerMenu {
             data[0] ^= 1;
             if (!viewing()) {
                 selectionHistory.clear();
-                data[1] = data[2] = 0;
+                data[1] = data[UPPER_SELECTION] = data[2] = 0;
             }
             send(player, List.of(), false);
         }
         else if (!viewing()) {
-            int family = action >= TAKE_HALF ? action - TAKE_HALF : action - TAKE_ALL;
-            if (family < 0 || family >= FAMILIES || !player.getAbilities().mayBuild) return false;
+            int half = cardIndex(action, TAKE_HALF);
+            int family = half >= 0 ? half : cardIndex(action, TAKE_ALL);
+            if (family < 0 || !player.getAbilities().mayBuild) return false;
             var hub = controller();
             if (hub == null) return false;
-            var stack = hub.takeEnergyCard(EnergyHubUpgrades.ALL.get(family), action >= TAKE_HALF);
+            var stack = hub.takeEnergyCard(EnergyHubUpgrades.ALL.get(family), half >= 0);
             if (stack.isEmpty()) return false;
             setCarried(stack);
         }
         else if (action == ORDER) order(player);
-        else if (action >= SELECT && action < SELECT + FAMILIES) {
-            int index = action - SELECT;
-            if (EnergyHubUpgrades.ALL.get(index).available().isEmpty()) return false;
-            data[1] ^= 1 << index;
-            if ((data[1] & (1 << index)) != 0) selectionHistory.addLast(index);
-            else selectionHistory.removeLastOccurrence(index);
-            data[2] = selectionHistory.isEmpty() ? 0 : selectionHistory.getLast() + 1;
-            send(player, List.of(), false);
-        } else if (action >= INSTALL && action < INSTALL + FAMILIES) {
-            if (!player.getAbilities().mayBuild) return false;
-            install(player, EnergyHubUpgrades.ALL.get(action - INSTALL));
-        } else return false;
+        else {
+            int index = cardIndex(action, SELECT);
+            if (index >= 0) {
+                var family = EnergyHubUpgrades.ALL.get(index);
+                if (allowedTiers(family).isEmpty()) return false;
+                data[selectionWord(index)] ^= selectionBit(index);
+                if (selected(family)) selectionHistory.addLast(index);
+                else selectionHistory.removeLastOccurrence(index);
+                send(player, List.of(), false);
+            } else {
+                index = cardIndex(action, INSTALL);
+                if (index < 0 || !player.getAbilities().mayBuild) return false;
+                install(player, EnergyHubUpgrades.ALL.get(index));
+            }
+        }
         if (player.containerMenu == this) broadcastChanges();
         return true;
     }
@@ -170,7 +221,8 @@ public final class EnergyHubCardMenu extends AbstractContainerMenu {
     private int installHeld(ItemStack stack, boolean single) {
         var family = EnergyHubUpgrades.ALL.stream().filter(f -> f.tier(stack) != null).findFirst().orElse(null);
         var hub = controller();
-        if (hub == null || family == null) return 0;
+        if (hub == null || family == null || !MachineUpgradeRules.allowed(viewer.level(), MachineUpgradeRules.ENERGY, stack)) return 0;
+        hub.ejectDisabledStructureUpgrades();
         var cards = hub.installedEnergyCards();
         var locked = family.installedTier(cards);
         if (locked != null && locked != family.tier(stack)) return 0;
@@ -190,7 +242,7 @@ public final class EnergyHubCardMenu extends AbstractContainerMenu {
         var storage = grid == null ? null : grid.getStorageService().getInventory();
         var source = IActionSource.ofPlayer(player);
         var sources = new FactoryUpgrades.MaterialSources(storage, player.getInventory(), source);
-        for (var tier : eligibleTiers(family, locked)) for (var item : tier.items()) {
+        for (var tier : eligibleTiers(family, locked)) for (var item : allowedItems(tier)) {
             var key = AEItemKey.of(item);
             var funding = sources.fund(Map.of(key, (long)room));
             if (funding.missing().getOrDefault(key, 0L) >= room) continue;
@@ -215,15 +267,21 @@ public final class EnergyHubCardMenu extends AbstractContainerMenu {
         status(player, "no_cards");
     }
 
-    private static List<EnergyHubUpgrades.Tier> eligibleTiers(EnergyHubUpgrades family, EnergyHubUpgrades.Tier locked) {
-        return locked == null ? family.available().reversed() : List.of(locked);
+    private List<EnergyHubUpgrades.Tier> eligibleTiers(EnergyHubUpgrades family, EnergyHubUpgrades.Tier locked) {
+        return locked == null ? allowedTiers(family).reversed() : List.of(locked);
     }
 
     private void order(Player player) {
+        if ((data[1] == 0 && data[UPPER_SELECTION] == 0) || !player.getAbilities().mayBuild) return;
         var hub = controller();
-        var grid = hub == null ? null : hub.energyOrderGrid();
-        if (hub == null || grid == null) { status(player, "inactive"); return; }
-        if (data[1] == 0 || !player.getAbilities().mayBuild) return;
+        if (hub == null) { status(player, "inactive"); return; }
+        if (player.getAbilities().instabuild) {
+            if (!hub.formed()) { status(player, "inactive"); return; }
+            installSelectedCreative(player, hub);
+            return;
+        }
+        var grid = hub.energyOrderGrid();
+        if (grid == null) { status(player, "inactive"); return; }
         var storage = grid.getStorageService().getInventory();
         var source = IActionSource.ofPlayer(player);
         var sources = new FactoryUpgrades.MaterialSources(storage, player.getInventory(), source);
@@ -238,7 +296,7 @@ public final class EnergyHubCardMenu extends AbstractContainerMenu {
             AEItemKey unresolved = null;
             boolean resolved = false;
             for (var tier : eligibleTiers(family, family.installedTier(cards))) {
-                var keys = tier.items().stream().map(AEItemKey::of).toList();
+                var keys = allowedItems(tier).stream().map(AEItemKey::of).toList();
                 if (keys.isEmpty()) continue;
                 if (unresolved == null) unresolved = keys.getFirst();
                 var shortages = new LinkedHashMap<AEItemKey, Long>();
@@ -256,12 +314,35 @@ public final class EnergyHubCardMenu extends AbstractContainerMenu {
             if (!resolved && unresolved != null) missing.add(unresolved);
         }
         if (!missing.isEmpty()) {
-            send(player, missing.stream().map(key -> (Component)Component.translatable("gui.ae2mm.energy_hub.cards.pattern", key.getDisplayName())).toList(), false);
+            EnergyHubCrafting.missingPatterns(player, missing);
             return;
         }
         if (required.isEmpty()) { status(player, "enough"); return; }
         if (!(player instanceof ServerPlayer serverPlayer) || !EnergyHubCrafting.open(display, serverPlayer, required, true))
             status(player, "failed");
+    }
+
+    private void installSelectedCreative(Player player, MultiblockDisplayBlockEntity hub) {
+        hub.ejectDisabledStructureUpgrades();
+        var paid = new ArrayList<ItemStack>();
+        var cards = hub.installedEnergyCards();
+        for (var family : EnergyHubUpgrades.ALL) {
+            if (!selected(family)) continue;
+            int remaining = family.limit() - family.installedCount(cards);
+            if (remaining <= 0) continue;
+            var item = eligibleTiers(family, family.installedTier(cards)).stream()
+                    .flatMap(tier -> allowedItems(tier).stream()).findFirst().orElse(null);
+            if (item == null) continue;
+            var sample = item.getDefaultInstance();
+            while (remaining > 0) {
+                int count = Math.min(sample.getMaxStackSize(), remaining);
+                paid.add(sample.copyWithCount(count));
+                remaining -= count;
+            }
+        }
+        if (paid.isEmpty()) { status(player, "enough"); return; }
+        hub.addEnergyCards(paid);
+        send(player, List.of(Component.translatable("gui.ae2mm.energy_hub.cards.installed")), true);
     }
 
     @Override public ItemStack quickMoveStack(Player player, int index) {

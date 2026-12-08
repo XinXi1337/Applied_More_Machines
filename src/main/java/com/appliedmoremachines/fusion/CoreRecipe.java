@@ -17,6 +17,10 @@ import net.minecraft.world.level.Level;
 public record CoreRecipe(ResourceLocation id, Ingredient catalyst, int catalystCount, int tier,
         long energyFE, List<Part> parts, ResultFactory factory) {
     public CoreRecipe { parts = List.copyOf(parts); }
+    public int materialKinds() {
+        return com.appliedmoremachines.processing.RecipeSpecificity.kinds(java.util.stream.Stream.concat(
+                java.util.stream.Stream.of(catalyst), parts.stream().map(Part::ingredient)));
+    }
     public record Part(Ingredient ingredient, int count, boolean consume) {}
     public record Plan(ItemStack result, List<ItemStack> materialsAfter, ItemStack centerAfter) {}
     public record Batch(List<ItemStack> results, List<ItemStack> materialsAfter, ItemStack centerAfter) {

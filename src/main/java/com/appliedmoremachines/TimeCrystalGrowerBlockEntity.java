@@ -1,5 +1,7 @@
 package com.appliedmoremachines;
 
+import com.appliedmoremachines.production.MachineUpgradeRules;
+
 import com.appliedmoremachines.processing.MachineTime;
 
 import appeng.api.config.AccessRestriction;
@@ -91,7 +93,7 @@ public final class TimeCrystalGrowerBlockEntity extends BaseContainerBlockEntity
     public ContainerData getSettings() { return settings; }
 
     @Override public boolean canPlaceItem(int slot, ItemStack stack) {
-        return slot == INPUT ? isMaterial(stack) : slot >= UPGRADE && slot < SIZE && speedSteps(stack) != 0;
+        return slot == INPUT ? isMaterial(stack) : slot >= UPGRADE && slot < SIZE && speedSteps(stack) != 0 && MachineUpgradeRules.allowed(this, stack);
     }
 
     @Override public boolean canTakeItem(Container target, int slot, ItemStack stack) { return slot == OUTPUT; }
@@ -105,6 +107,7 @@ public final class TimeCrystalGrowerBlockEntity extends BaseContainerBlockEntity
     }
 
     public int installUpgradeCards(ItemStack offered) {
+        if (!MachineUpgradeRules.allowed(this, offered)) return 0;
         if (level == null || level.isClientSide || speedSteps(offered) == 0) return 0;
         int installed = 0;
         for (int slot = UPGRADE; slot < SIZE && installed < offered.getCount(); slot++) {

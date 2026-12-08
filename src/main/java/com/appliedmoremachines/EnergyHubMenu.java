@@ -370,16 +370,21 @@ public final class EnergyHubMenu extends AbstractContainerMenu {
     }
 
     private void orderMachines(Player player) {
+        if (selection.isEmpty() || !player.getAbilities().mayBuild) return;
         var hub = display.energyController();
+        if (player.getAbilities().instabuild) {
+            if (hub == null || !hub.formed()) { send(List.of(text("inactive")), false); return; }
+            installSelectedCreative(hub);
+            return;
+        }
         var grid = hub == null ? null : hub.energyOrderGrid();
         if (grid == null) { send(List.of(text("inactive")), false); return; }
-        if (selection.isEmpty() || !player.getAbilities().mayBuild) return;
         var storage = grid.getStorageService().getInventory();
         var source = IActionSource.ofPlayer(player);
         var materials = new FactoryUpgrades.MaterialSources(storage, player.getInventory(), source);
         var required = new LinkedHashMap<AEItemKey, Long>();
         var assemblies = new LinkedHashMap<AEItemKey, Long>();
-        var missing = new java.util.ArrayList<Component>();
+        var missing = new java.util.ArrayList<AEItemKey>();
         for (var family : EnergyHubGenerators.ALL) {
             if (!selected(family.ordinal())) continue;
             if (family.assembled()) {
@@ -401,16 +406,42 @@ public final class EnergyHubMenu extends AbstractContainerMenu {
                     break;
                 }
             }
-            if (!resolved && !eligible.isEmpty()) missing.add(text("pattern", eligible.getFirst().item().getDescription()));
+            if (!resolved && !eligible.isEmpty()) missing.add(AEItemKey.of(eligible.getFirst().item()));
         }
         materials.fund(assemblies).missing().forEach((key, amount) -> {
             if (grid.getCraftingService().isCraftable(key)) required.merge(key, amount, Long::sum);
-            else missing.add(text("pattern", key.getDisplayName()));
+            else missing.add(key);
         });
-        if (!missing.isEmpty()) { send(missing, false); return; }
+        if (!missing.isEmpty()) {
+            EnergyHubCrafting.missingPatterns(player, missing);
+            return;
+        }
         if (required.isEmpty()) { send(List.of(text("enough")), false); return; }
         if (!(player instanceof ServerPlayer serverPlayer) || !EnergyHubCrafting.open(display, serverPlayer, required, false))
             send(List.of(text("failed")), false);
+    }
+
+    private void installSelectedCreative(MultiblockDisplayBlockEntity hub) {
+        hub.ejectDisabledStructureUpgrades();
+        boolean installed = false;
+        for (var family : EnergyHubGenerators.ALL) {
+            int index = family.ordinal();
+            if (!selected(index) || family.available().isEmpty()) continue;
+            if (family.assembled()) {
+                installed |= display.installEnergyAssembly(family);
+                continue;
+            }
+            var slot = generatorSlot(index);
+            var current = slot.getItem();
+            int limit = family.limit(hub.energyStacksEnabled());
+            if (current.getCount() >= limit) continue;
+            var models = eligible(family, current);
+            if (models.isEmpty()) continue;
+            var stack = current.isEmpty() ? models.getFirst().item().getDefaultInstance() : current;
+            slot.set(stack.copyWithCount(limit));
+            installed = true;
+        }
+        send(List.of(text(installed ? "installed" : "enough")), installed);
     }
 
     @Override public void clicked(int index, int button, net.minecraft.world.inventory.ClickType type, Player player) {

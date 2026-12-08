@@ -83,11 +83,12 @@ public final class DissolutionChamberBlockEntity extends BaseContainerBlockEntit
     @Override protected AbstractContainerMenu createMenu(int id, Inventory inventory) { return new DissolutionChamberMenu(id, inventory, this); }
     public ContainerData getSettings() { return settings; }
     @Override public boolean canPlaceItem(int slot, ItemStack stack) {
-        return slot >= 0 && slot < INPUT_COUNT ? !stack.isEmpty() : LatexUpgrades.accepts(this, slot, stack, UPGRADE_START);
+        return slot >= 0 && slot < INPUT_COUNT ? !stack.isEmpty() : LatexUpgrades.accepts(this, slot, stack, UPGRADE_START) && MachineUpgradeRules.allowed(this, stack);
     }
     @Override public void setItem(int slot, ItemStack stack) { items.set(slot, stack); setChanged(); }
     @Override public void clearContent() { super.clearContent(); setChanged(); }
     public int installUpgradeCards(ItemStack offered) {
+        if (!MachineUpgradeRules.allowed(this, offered)) return 0;
         if (level == null || level.isClientSide || LatexUpgrades.kind(offered) < 0) return 0;
         for (int i = UPGRADE_START; i < SIZE; i++) if (LatexUpgrades.accepts(this, i, offered, UPGRADE_START)) {
             ItemStack present = getItem(i);

@@ -3,6 +3,7 @@ package com.appliedmoremachines.client;
 import com.appliedmoremachines.WorldInteractionBlock;
 import com.appliedmoremachines.WorldInteractionBlockEntity;
 import com.appliedmoremachines.world.WorldRecipes;
+import com.appliedmoremachines.world.WorldGravity;
 import com.appliedmoremachines.world.WorldRecipes.Kind;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
@@ -30,7 +31,7 @@ public final class WorldInteractionRenderer implements BlockEntityRenderer<World
 
     @Override
     public void render(WorldInteractionBlockEntity be, float partial, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
-        if (be.getLevel() == null || be.effectsDisabled() || be.displayKind() == Kind.CUSTOM) return;
+        if (be.getLevel() == null || be.effectsDisabled()) return;
         var mc = Minecraft.getInstance();
         float time = be.getLevel().getGameTime() % 36000 + partial;
         Kind active = be.animating() ? be.displayKind() : null;
@@ -48,7 +49,8 @@ public final class WorldInteractionRenderer implements BlockEntityRenderer<World
         pose.mulPose(Axis.YP.rotationDegrees(yaw));
         pose.translate(-.5, 0, -.5);
         if (active == Kind.WATER || active == Kind.LAVA) renderBasin(be, active, time, yaw, pose, buffers, light, overlay);
-        else if (active != null && active != Kind.FLUX && !explosion) {
+        else if (active != null && active != Kind.FLUX && active != Kind.CUSTOM && !explosion
+                && be.gravityOperation().holes == 0) {
             var stacks = be.displayItems();
             for (int i = 0; i < stacks.size(); i++) {
                 double a = time * Math.PI / 90 + 2 * Math.PI * i / stacks.size();
@@ -83,6 +85,7 @@ public final class WorldInteractionRenderer implements BlockEntityRenderer<World
             WorldBeeRenderer.draw(be, pose, buffers, light, partial);
             pose.popPose();
         }
+        if (WorldGravity.loaded()) WorldGravityVisuals.draw(be, partial, time, pose, buffers, light, overlay);
         pose.popPose();
     }
 

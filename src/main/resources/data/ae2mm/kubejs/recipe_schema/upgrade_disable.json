@@ -1,0 +1,7 @@
+{
+  "keys": [
+    {"name": "machine", "type": "string", "role": "other"},
+    {"name": "cards", "type": {"type": "list", "component": "id", "min": 1, "max": 256, "can_write_self": true}, "role": "other"}
+  ],
+  "unique": ["machine", "cards"]
+}

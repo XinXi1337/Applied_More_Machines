@@ -72,12 +72,13 @@ public final class FluidLaserBaseBlockEntity extends BaseContainerBlockEntity
     @Override protected Component getDefaultName(){return Component.translatable("block.ae2mm.ae_fluid_laser_base");}
     @Override protected AbstractContainerMenu createMenu(int id,Inventory inventory){return new FluidLaserBaseMenu(id,inventory,this);}
     public ContainerData getSettings(){return settings;}
-    @Override public boolean canPlaceItem(int slot,ItemStack stack){return FluidLaserSlots.accepts(this,slot,stack);}
+    @Override public boolean canPlaceItem(int slot,ItemStack stack){return (slot < FluidLaserSlots.UPGRADE || MachineUpgradeRules.allowed(this, stack)) && FluidLaserSlots.accepts(this,slot,stack);}
     @Override public int getMaxStackSize(){return 36;}
     @Override public int getMaxStackSize(ItemStack stack){return Math.min(36,stack.getMaxStackSize());}
     @Override public void setItem(int slot,ItemStack stack){items.set(slot,stack);setChanged();}
     @Override public void clearContent(){super.clearContent();setChanged();}
     public int installUpgradeCards(ItemStack offered){
+        if (!MachineUpgradeRules.allowed(this, offered)) return 0;
         if(level==null||level.isClientSide)return 0;
         for(int i=FluidLaserSlots.UPGRADE;i<FluidLaserSlots.SIZE;i++)if(canPlaceItem(i,offered)){
             ItemStack present=getItem(i);

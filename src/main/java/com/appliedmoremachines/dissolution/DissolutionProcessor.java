@@ -45,6 +45,8 @@ public final class DissolutionProcessor {
     private FluidStack reservedFluid = FluidStack.EMPTY;
     private int ticks, duration, parallel, baseParallel;
     private List<DissolutionRecipes.Entry> catalog;
+    private List<DissolutionRecipes.Entry> orderedRecipes = List.of();
+    private final Map<DissolutionRecipes.Entry, Integer> ranks = new IdentityHashMap<>();
     private List<ItemStack> matchInputs = List.of();
     private FluidStack matchFluid = FluidStack.EMPTY;
     private final Map<DissolutionRecipes.Entry, Map<Integer, int[]>> allocations = new IdentityHashMap<>();
@@ -55,7 +57,22 @@ public final class DissolutionProcessor {
     public void tick(Host host, boolean active, LatexUpgrades.Stats upgrades,
                      List<DissolutionRecipes.Entry> recipes, HolderLookup.Provider lookup) {
         boolean reloaded = catalog != recipes;
-        if (reloaded) { catalog = recipes; allocations.clear(); }
+        if (reloaded) {
+            catalog = recipes;
+            ranks.clear();
+            for (var entry : recipes) ranks.put(entry, materialKinds(entry));
+            orderedRecipes = com.appliedmoremachines.processing.RecipeSpecificity.first(recipes, ranks::get);
+            allocations.clear();
+        }
+        var inputs = host.inputs();
+        var fluid = host.inputFluid();
+        if (id == null && fluid.isEmpty() && inputs.stream().allMatch(ItemStack::isEmpty)) return;
+        boolean changedInputs = !ItemStack.listMatches(matchInputs, inputs) || !FluidStack.matches(matchFluid, fluid);
+        if (changedInputs) {
+            matchInputs = inputs.stream().map(ItemStack::copy).toList();
+            matchFluid = fluid.copy();
+            allocations.clear();
+        }
         if (id != null) {
             var current = recipe;
             if (reloaded || current == null) {
@@ -64,33 +81,34 @@ public final class DissolutionProcessor {
             }
             if (current == null || current != recipe && !current.definition(lookup).equals(definition)
                     || !exclusiveMaterials(host, current) || !matchesReserved(host)) { reset(); host.dirty(); }
-            else recipe = current;
+            else {
+                recipe = current;
+                if (reloaded || changedInputs) for (var candidate : orderedRecipes) {
+                    if (ranks.get(candidate) <= ranks.get(current)) break;
+                    if (matchesMaterials(host, candidate)) { reset(); host.dirty(); break; }
+                }
+            }
         }
         if (!active || id != null && !host.powered(roundFee(recipe.energy(), parallel, baseParallel))) return;
         if (id == null) {
-            var inputs = host.inputs();
-            var fluid = host.inputFluid();
             int available = 0;
             for (var input : inputs) available += input.getCount();
-            if (available == 0 && fluid.isEmpty()) return;
-            if (!ItemStack.listMatches(matchInputs, inputs) || !FluidStack.matches(matchFluid, fluid)) {
-                matchInputs = inputs.stream().map(ItemStack::copy).toList();
-                matchFluid = fluid.copy();
-                allocations.clear();
-            }
             int base = upgrades.parallel(), time = upgrades.ticks(true);
-            for (var candidate : recipes) {
+            int bestKinds = -1;
+            for (var candidate : orderedRecipes) {
+                int kinds = ranks.get(candidate);
+                if (kinds < bestKinds) break;
                 int ingredients = candidate.inputs().size();
                 var required = candidate.fluid();
-                if ((ingredients > 0 && available < ingredients) || (required != null && (fluid.getAmount() < required.amount()
-                        || !required.ingredient().test(fluid))) || !exclusiveMaterials(host, candidate)) continue;
+                if (available < ingredients || !matchesMaterials(host, candidate)) continue;
+                var byParallel = allocations.computeIfAbsent(candidate, ignored -> new HashMap<>());
+                bestKinds = kinds;
                 if (!host.powered(candidate.energy())) continue;
                 int cap = MachineTime.parallel(candidate.id(), base, time, MAX_TIME_PARALLEL);
                 if (ingredients > 0) cap = Math.min(cap, available / ingredients);
                 if (required != null) cap = Math.min(cap, fluid.getAmount() / required.amount());
                 int p = cap;
                 Plan plan = null;
-                var byParallel = allocations.computeIfAbsent(candidate, ignored -> new HashMap<>());
                 for (; p >= 1; p--) {
                     if (!host.powered(roundFee(candidate.energy(), p, base))) continue;
                     if (!byParallel.containsKey(p)) byParallel.put(p, allocate(inputs, candidate.inputs(), p));
@@ -117,6 +135,20 @@ public final class DissolutionProcessor {
         if (plan == null) return; // Keep the completed batch pending while either output is full.
         host.commit(plan, roundFee(recipe.energy(), parallel, baseParallel));
         MachineTime.completed(parallel); reset(); host.dirty();
+    }
+
+    private boolean matchesMaterials(Host host, DissolutionRecipes.Entry recipe) {
+        var required = recipe.fluid();
+        var fluid = host.inputFluid();
+        if (required != null && (fluid.getAmount() < required.amount() || !required.ingredient().test(fluid))) return false;
+        if (!exclusiveMaterials(host, recipe)) return false;
+        var plans = allocations.computeIfAbsent(recipe, ignored -> new HashMap<>());
+        if (!plans.containsKey(1)) plans.put(1, allocate(host.inputs(), recipe.inputs(), 1));
+        return plans.get(1) != null;
+    }
+
+    private static int materialKinds(DissolutionRecipes.Entry recipe) {
+        return com.appliedmoremachines.processing.RecipeSpecificity.kinds(recipe.inputs().stream()) + (recipe.fluid() == null ? 0 : 1);
     }
 
     private static double roundFee(double fee, int copies, int base) {

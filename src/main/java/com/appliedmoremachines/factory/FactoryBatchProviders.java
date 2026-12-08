@@ -23,7 +23,7 @@ public final class FactoryBatchProviders {
         if (ModList.get().isLoaded("data_energistics")) bridges.add(new FactoryTrinityBatch(base));
         if (bridges.isEmpty()) return base;
         List<Class<?>> interfaces = new ArrayList<>();
-        interfaces.add(ICraftingProvider.class);
+        interfaces.add(ProcessingCraftingProvider.class);
         for (var bridge : bridges) for (var api : bridge.getClass().getInterfaces()) interfaces.add(api);
         return (ICraftingProvider) Proxy.newProxyInstance(FactoryBatchProviders.class.getClassLoader(),
                 interfaces.toArray(Class<?>[]::new), (proxy, method, args) -> {

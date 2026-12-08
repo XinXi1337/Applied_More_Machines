@@ -105,7 +105,7 @@ public final class CraftingCoreBlockEntity extends BaseContainerBlockEntity
         if (slot == INJECTOR_SLOT) return !processing.working() && CoreInjectors.tier(stack) >= 0;
         if (slot == CENTER_SLOT) return !result;
         return slot >= 0 && slot < unlockedSlots()
-                || slot >= UPGRADE_START && slot < INVENTORY_SIZE && InfusionUpgradeCards.accepts(stack);
+                || slot >= UPGRADE_START && slot < INVENTORY_SIZE && InfusionUpgradeCards.accepts(stack) && MachineUpgradeRules.allowed(this, stack);
     }
 
     public int unlockedSlots() { return CoreInjectors.unlocked(getItem(INJECTOR_SLOT)); }
@@ -199,6 +199,7 @@ public final class CraftingCoreBlockEntity extends BaseContainerBlockEntity
 
     /** Copies into empty slots; the interaction handler consumes only the returned count. */
     public int installUpgradeCards(ItemStack heldStack) {
+        if (!MachineUpgradeRules.allowed(this, heldStack)) return 0;
         if (level == null || level.isClientSide || !InfusionUpgradeCards.accepts(heldStack)) {
             return 0;
         }
