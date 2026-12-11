@@ -1,6 +1,7 @@
 package com.appliedmoremachines.integration;
 
 import com.appliedmoremachines.fusion.CoreRecipe;
+import com.appliedmoremachines.processing.RecipeSpecificity;
 import com.brandon3055.brandonscore.api.TechLevel;
 import com.brandon3055.draconicevolution.api.crafting.IFusionInjector;
 import com.brandon3055.draconicevolution.api.crafting.IFusionInventory;
@@ -9,6 +10,7 @@ import com.brandon3055.draconicevolution.api.crafting.StackIngredient;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.stream.Stream;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
@@ -22,18 +24,25 @@ public final class DraconicCoreRecipes {
             if (!(holder.value() instanceof IFusionRecipe source)) continue;
             var parts = source.fusionIngredients().stream().map(part ->
                     new CoreRecipe.Part(part.get(), count(part.get()), part.consume())).toList();
+            int kinds = RecipeSpecificity.kinds(Stream.concat(Stream.of(source.getCatalyst()),
+                    parts.stream().map(CoreRecipe.Part::ingredient)).map(DraconicCoreRecipes::withoutCount));
             CoreRecipe recipe = new CoreRecipe(holder.id(), source.getCatalyst(), count(source.getCatalyst()),
                     source.getRecipeTier().index, source.getEnergyCost(), parts, (level, registries, center, materials, tier) -> {
                         var input = new Input(center, materials, TechLevel.byIndex(tier));
                         return source.matches(input, level) && source.canStartCraft(input, level, null)
                                 ? source.assemble(input, registries) : ItemStack.EMPTY;
-                    });
+                    }, kinds);
             if (recipe.available()) result.add(recipe);
         }
         return List.copyOf(result);
     }
     private static int count(Ingredient ingredient) {
         return ingredient.getCustomIngredient() instanceof StackIngredient counted ? counted.getCount() : 1;
+    }
+    private static Ingredient withoutCount(Ingredient ingredient) {
+        if (!(ingredient.getCustomIngredient() instanceof StackIngredient counted)) return ingredient;
+        return counted.items().unwrap().map(Ingredient::of,
+                holders -> Ingredient.of(holders.stream().map(net.minecraft.world.item.ItemStack::new)));
     }
     private static final class Input implements IFusionInventory {
         private ItemStack center;

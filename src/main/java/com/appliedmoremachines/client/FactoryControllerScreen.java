@@ -59,6 +59,7 @@ public final class FactoryControllerScreen extends AbstractContainerScreen<Facto
     private List<FormattedCharSequence> materialLines = List.of();
     private static final int INFO_X = 94;
     private FactoryProgressMask progressMask;
+    private final EnergyHubItemGhosts upgradeGhosts = new EnergyHubItemGhosts();
 
     public FactoryControllerScreen(FactoryControllerMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -82,15 +83,20 @@ public final class FactoryControllerScreen extends AbstractContainerScreen<Facto
             drawUpgradeMaterials(graphics);
             drawUpgradePanel(graphics);
             int available = FactoryUpgrades.availableMask();
+            int installed = menu.installedUpgrades();
             for (var upgrade : Upgrade.values()) {
                 int x = leftPos + GRID_X + upgrade.ordinal() * 18, y = topPos + GRID_Y;
                 int bit = upgrade.bit();
-                int color = (menu.installedUpgrades() & bit) != 0 ? 0xff76b18c
+                boolean complete = (installed & bit) != 0;
+                int color = complete ? 0xff76b18c
                         : (menu.selectedUpgrades() & bit) == 0 ? 0
                         : (menu.readyUpgrades() & bit) != 0 ? 0xff779fd3 : 0xffd18989;
                 if (color != 0) graphics.fill(x + 1, y + 1, x + 17, y + 17, color);
                 var icon = upgradeIcon(upgrade);
-                if ((available & bit) != 0) graphics.renderItem(icon, x + 1, y + 1);
+                if ((available & bit) != 0) {
+                    if (complete) graphics.renderItem(icon, x + 1, y + 1);
+                    else upgradeGhosts.draw(minecraft, graphics, icon, x + 1, y + 1);
+                }
             }
             return;
         }
@@ -448,6 +454,11 @@ public final class FactoryControllerScreen extends AbstractContainerScreen<Facto
         updateButtons();
         super.render(graphics, mouseX, mouseY, partialTick);
         renderTooltip(graphics, mouseX, mouseY);
+    }
+
+    @Override public void removed() {
+        upgradeGhosts.close(minecraft);
+        super.removed();
     }
 
     private void updateButtons() {

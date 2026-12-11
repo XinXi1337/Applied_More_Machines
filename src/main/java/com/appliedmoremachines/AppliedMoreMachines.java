@@ -33,6 +33,11 @@ public final class AppliedMoreMachines {
         NeoForge.EVENT_BUS.addListener(com.appliedmoremachines.production.MachineUpgradeRules::tickIdleInscribers);
         ModBlocks.register(modEventBus);
         modEventBus.addListener(com.appliedmoremachines.protection.ProtectionNetwork::register);
+        if (ModBlocks.AE_WORLD_MODULATION != null) {
+            modEventBus.addListener(com.appliedmoremachines.world.WorldModulationPacket::register);
+            NeoForge.EVENT_BUS.addListener(com.appliedmoremachines.world.WorldModulation::joined);
+            NeoForge.EVENT_BUS.addListener(com.appliedmoremachines.world.WorldModulation::changedDimension);
+        }
         modEventBus.addListener(com.appliedmoremachines.sieve.SieveChoicesPacket::register);
         modEventBus.addListener(com.appliedmoremachines.adaptive.CatalyzerSelectionPacket::register);
         modEventBus.addListener(com.appliedmoremachines.tower.TowerTaskDisplay::register);
@@ -81,6 +86,7 @@ public final class AppliedMoreMachines {
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, LatexUpgradeInteraction::onRightClickBlock);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, FactoryTierUpgradeInteraction::onRightClickBlock);
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.TagsUpdatedEvent event) -> {
+            ColliderRecipes.reload();
             com.appliedmoremachines.adaptive.NativeRecipes.invalidate();
             if (ModBlocks.AE_ENERGIZING_ORB != null) com.appliedmoremachines.energizing.EnergizingRecipes.invalidate();
             com.appliedmoremachines.world.WorldRecipes.invalidate();
@@ -102,6 +108,12 @@ public final class AppliedMoreMachines {
     }
 
     private static void registerCapabilities(RegisterCapabilitiesEvent event) {
+        if (ModBlockEntities.AE_PARTICLE_COLLIDER != null) {
+            var type=ModBlockEntities.AE_PARTICLE_COLLIDER.get();
+            event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST,type,(machine,unused)->machine.host());
+            event.registerBlockEntity(Capabilities.ItemHandler.BLOCK,type,ParticleColliderBlockEntity::logistics);
+            event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK,type,ParticleColliderBlockEntity::fe);
+        }
         if (ModBlockEntities.AE_QUESTS_DETECTOR != null) {
             event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST,
                     ModBlockEntities.AE_QUESTS_DETECTOR.get(), (machine, side) -> machine);

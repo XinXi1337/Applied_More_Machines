@@ -1,0 +1,11 @@
+{
+  "neoforge:conditions": [{ "type": "neoforge:mod_loaded", "modid": "ae2lt" }],
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": ["PPP", "PTP", "PPP"],
+  "key": {
+    "P": { "item": "ae2lt:pigmee_building_block" },
+    "T": { "item": "ae2:sky_stone_tank" }
+  },
+  "result": { "id": "ae2mm:ae_world_modulation", "count": 1 }
+}

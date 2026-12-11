@@ -15,3 +15,4 @@ com.appliedmoremachines.integration.BeeGeneBankTooltipProvider
 com.appliedmoremachines.integration.EmpowererTooltipProvider
 com.appliedmoremachines.integration.WorldInteractionTooltipProvider
 com.appliedmoremachines.integration.MultiblockDisplayTooltipProvider
+com.appliedmoremachines.integration.QuestDetectorTooltipProvider

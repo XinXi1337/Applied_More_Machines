@@ -1,23 +1,33 @@
 package com.appliedmoremachines.integration.jei;
 
 import com.appliedmoremachines.AEEnergizingMenu;
+import com.appliedmoremachines.client.FactoryControllerScreen;
+import com.appliedmoremachines.client.MysticProjectionScreen;
 import com.appliedmoremachines.occultism.OccultismRecipes;
 import com.appliedmoremachines.occultism.PentacleRequirements;
+import java.util.Collection;
 import java.util.List;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
+import mezz.jei.api.gui.builder.ITooltipBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
+import mezz.jei.api.gui.handlers.IGuiClickableArea;
+import mezz.jei.api.gui.handlers.IGuiContainerHandler;
 import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.recipe.IFocusGroup;
+import mezz.jei.api.recipe.IFocusFactory;
 import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
+import mezz.jei.api.registration.IGuiHandlerRegistration;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
+import mezz.jei.api.runtime.IRecipesGui;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -26,7 +36,7 @@ import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.Level;
 
 @JeiPlugin
-public final class MysticRitualJeiPlugin implements IModPlugin {
+public final class MysticRitualJeiPlugin implements IModPlugin, IGuiContainerHandler<MysticProjectionScreen>, IGuiClickableArea {
     static final RecipeType<OccultismRecipes.Entry> TYPE = RecipeType.create("ae2mm", "mystic_rituals", OccultismRecipes.Entry.class);
 
     @Override public ResourceLocation getPluginUid() { return TYPE.getUid(); }
@@ -38,6 +48,22 @@ public final class MysticRitualJeiPlugin implements IModPlugin {
     }
     @Override public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
         if (OccultismRecipes.loaded()) MysticPlatformIcon.register(registration, TYPE);
+    }
+    @Override public void registerGuiHandlers(IGuiHandlerRegistration registration) {
+        if (OccultismRecipes.loaded()) registration.addGuiContainerHandler(MysticProjectionScreen.class, this);
+    }
+    @Override public Collection<IGuiClickableArea> getGuiClickableAreas(MysticProjectionScreen screen, double x, double y) {
+        return screen.isRecipeAreaAvailable() ? List.of(this) : List.of();
+    }
+    @Override public Rect2i getArea() {
+        return new Rect2i(FactoryControllerScreen.RECIPE_AREA_X, FactoryControllerScreen.RECIPE_AREA_Y,
+                FactoryControllerScreen.RECIPE_AREA_WIDTH, FactoryControllerScreen.RECIPE_AREA_HEIGHT);
+    }
+    @Override public void getTooltip(ITooltipBuilder tooltip) {
+        tooltip.add(Component.translatable("gui.ae2mm.show_recipes"));
+    }
+    @Override public void onClick(IFocusFactory focuses, IRecipesGui recipes) {
+        recipes.showTypes(List.of(TYPE));
     }
 
     static final class Category implements IRecipeCategory<OccultismRecipes.Entry> {

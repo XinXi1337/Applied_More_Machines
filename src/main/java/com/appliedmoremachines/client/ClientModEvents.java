@@ -46,6 +46,7 @@ public final class ClientModEvents {
         com.appliedmoremachines.protection.ProtectionNetwork.bindClient(
                 ContainerProtectionClient::state, ContainerProtectionClient::reply);
         com.appliedmoremachines.occultism.MysticMaterialBookmarks.bindClient(ResearchJeiBridge::bookmark);
+        com.appliedmoremachines.world.WorldModulationPacket.bindClient(WorldModulationClient::receive);
     }
 
     @SubscribeEvent
@@ -63,6 +64,10 @@ public final class ClientModEvents {
             event.registerBlockEntityRenderer(ModBlockEntities.AE_ATOMIC_RECONSTRUCTOR.get(), ReconstructorRenderer::new);
         if (ModBlockEntities.AE_EMPOWERER != null)
             event.registerBlockEntityRenderer(ModBlockEntities.AE_EMPOWERER.get(), EmpowererRenderer::new);
+        if (ModBlockEntities.AE_PARTICLE_COLLIDER != null)
+            event.registerBlockEntityRenderer(ModBlockEntities.AE_PARTICLE_COLLIDER.get(),ParticleColliderRenderer::new);
+        if (ModBlockEntities.AE_WORLD_MODULATION != null)
+            event.registerBlockEntityRenderer(ModBlockEntities.AE_WORLD_MODULATION.get(), WorldModulationRenderer::new);
         if (ModBlockEntities.AE_SIEVE != null)
             event.registerBlockEntityRenderer(ModBlockEntities.AE_SIEVE.get(), SieveRenderer::new);
         if (ModBlockEntities.AE_BEE_GENE_BANK != null)
@@ -106,6 +111,12 @@ public final class ClientModEvents {
             event.register(ModMenus.AE_ATOMIC_RECONSTRUCTOR.get(), ReconstructorScreen::new);
         if (ModMenus.AE_HAMMER != null)
             event.register(ModMenus.AE_HAMMER.get(), SieveScreen::new);
+        if (ModMenus.AE_PARTICLE_COLLIDER != null)
+            event.register(ModMenus.AE_PARTICLE_COLLIDER.get(),ParticleColliderScreen::new);
+        if (ModMenus.AE_QUESTS_DETECTOR != null)
+            event.register(ModMenus.AE_QUESTS_DETECTOR.get(), QuestDetectorScreen::new);
+        if (ModMenus.AE_WORLD_MODULATION != null)
+            event.register(ModMenus.AE_WORLD_MODULATION.get(), WorldModulationScreen::new);
         if (ModMenus.AE_SIEVE != null)
             event.register(ModMenus.AE_SIEVE.get(), SieveScreen::new);
         if (ModMenus.AE_BEE_NEST != null)

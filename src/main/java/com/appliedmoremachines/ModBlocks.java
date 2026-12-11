@@ -110,6 +110,9 @@ public final class ModBlocks {
     public static final DeferredBlock<QuestDetectorBlock> AE_QUESTS_DETECTOR = registerMachine(QuestDetectorBlock.ID,
             () -> new QuestDetectorBlock(BlockBehaviour.Properties.of().strength(3.5F).sound(SoundType.METAL).requiresCorrectToolForDrops()));
     public static final DeferredItem<BlockItem> AE_QUESTS_DETECTOR_ITEM = registerMachineItem(AE_QUESTS_DETECTOR);
+    public static final DeferredBlock<WorldModulationBlock> AE_WORLD_MODULATION = registerMachine(WorldModulationBlock.ID,
+            () -> new WorldModulationBlock(BlockBehaviour.Properties.of().strength(3.5F).sound(SoundType.GLASS).requiresCorrectToolForDrops().noOcclusion()));
+    public static final DeferredItem<BlockItem> AE_WORLD_MODULATION_ITEM = registerMachineItem(AE_WORLD_MODULATION);
 
     public static final DeferredBlock<BeeNestBlock> AE_BEE_NEST = registerMachine(BeeNestBlockEntity.ID,
             () -> new BeeNestBlock(BlockBehaviour.Properties.of().strength(3.5F).sound(SoundType.METAL).requiresCorrectToolForDrops()));
@@ -195,6 +198,11 @@ public final class ModBlocks {
             MultiblockDisplayBlock.ID, () -> new MultiblockDisplayBlock(BlockBehaviour.Properties.of()
                     .strength(3.5F).sound(SoundType.METAL)));
     public static final DeferredItem<BlockItem> AE_MULTIBLOCK_DISPLAY_ITEM = registerMachineItem(AE_MULTIBLOCK_DISPLAY);
+    public static final DeferredBlock<ParticleColliderBlock> AE_PARTICLE_COLLIDER = registerMachine(ParticleColliderBlock.ID,
+            () -> new ParticleColliderBlock(BlockBehaviour.Properties.of().strength(3.5F).sound(SoundType.METAL)
+                    .noOcclusion().requiresCorrectToolForDrops().pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK)));
+    public static final DeferredItem<ParticleColliderBlock.Item> AE_PARTICLE_COLLIDER_ITEM =
+            AE_PARTICLE_COLLIDER == null ? null : ITEMS.register(ParticleColliderBlock.ID, () -> new ParticleColliderBlock.Item(AE_PARTICLE_COLLIDER.get()));
     public static final DeferredBlock<MysticRitualLightBlock> MYSTIC_RITUAL_LIGHT =
             BLOCKS.register("mystic_ritual_light", MysticRitualLightBlock::create);
 
@@ -233,6 +241,7 @@ public final class ModBlocks {
     private static void addCreativeTabContents(BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey().equals(CreativeModeTabs.FUNCTIONAL_BLOCKS)) {
             event.accept(AE_MULTIBLOCK_DISPLAY_ITEM.get());
+            if (AE_PARTICLE_COLLIDER_ITEM != null) event.accept(AE_PARTICLE_COLLIDER_ITEM.get());
             if (AE_INFUSION_PEDESTA_ITEM != null) event.accept(AE_INFUSION_PEDESTA_ITEM.get());
             if (AE_CRAFTING_CORE_ITEM != null) event.accept(AE_CRAFTING_CORE_ITEM.get());
             event.accept(AE_ENCHANTING_TABLE_ITEM.get());
@@ -259,6 +268,7 @@ public final class ModBlocks {
             if (AE_HAMMER_ITEM != null) event.accept(AE_HAMMER_ITEM.get());
             if (AE_SIEVE_ITEM != null) event.accept(AE_SIEVE_ITEM.get());
             if (AE_QUESTS_DETECTOR_ITEM != null) event.accept(AE_QUESTS_DETECTOR_ITEM.get());
+            if (AE_WORLD_MODULATION_ITEM != null) event.accept(AE_WORLD_MODULATION_ITEM.get());
             if (AE_BEE_NEST_ITEM != null) event.accept(AE_BEE_NEST_ITEM.get());
             if (AE_BEE_GENE_BANK_ITEM != null) event.accept(AE_BEE_GENE_BANK_ITEM.get());
             if (AE_EMPOWERER_ITEM != null) event.accept(AE_EMPOWERER_ITEM.get());

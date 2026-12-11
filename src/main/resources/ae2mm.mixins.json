@@ -34,8 +34,10 @@
     "QuestDetectorCpuMixin",
     "QuestDetectorItemRewardMixin",
     "QuestDetectorClaimMixin",
+    "QuestDetectorSubmitMixin",
     "DevelopmentGameTestMixin",
     "AltarCraftingFallbackMixin",
+    "SieveCraftingFallbackMixin",
     "ParallelInscriberMixin",
     "ParallelInscriberFilterMixin",
     "ParallelInscriberMenuMixin",
@@ -62,7 +64,12 @@
     "ProtectionNetworkStorageAccess",
     "ProtectionCellAccess",
     "ProviderReturnAccess",
-    "ProtectionWandNormalBreakMixin"
+    "ProtectionWandNormalBreakMixin",
+    "WorldModulationServerLevelMixin",
+    "WorldModulationSnowMixin",
+    "WorldModulationRainQueryMixin",
+    "WorldModulationPlayerTimeMixin",
+    "WorldModulationTimeSyncMixin"
   ],
   "injectors": {
     "defaultRequire": 1
@@ -74,6 +81,7 @@
     "MultiplicationScreenMixin",
     "MultiplicationAeTooltipMixin",
     "MultiplicationUpgradePanelMixin",
-    "MultiplicationUpgradePanelCountMixin"
+    "MultiplicationUpgradePanelCountMixin",
+    "WorldModulationWeatherRendererMixin"
   ]
 }

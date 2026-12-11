@@ -2,6 +2,13 @@
   "sources": [
     {
       "type": "minecraft:unstitch",
+      "resource": "ae2mm:block/ae_world_modulation",
+      "divisor_x": 64,
+      "divisor_y": 64,
+      "regions": [{"sprite":"ae2mm:block/ae_world_modulation/tank","x":16,"y":16,"width":16,"height":16}]
+    },
+    {
+      "type": "minecraft:unstitch",
       "resource": "ae2mm:block/ae_bee/ae_bee_nest",
       "divisor_x": 64,
       "divisor_y": 64,

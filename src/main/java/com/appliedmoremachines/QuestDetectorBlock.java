@@ -1,10 +1,8 @@
 package com.appliedmoremachines;
 
-import com.appliedmoremachines.quests.QuestDetectorSignals;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
@@ -56,9 +54,7 @@ public final class QuestDetectorBlock extends HorizontalDirectionalBlock impleme
         if (player instanceof ServerPlayer serverPlayer && !player.isSpectator()
                 && level.getBlockEntity(pos) instanceof QuestDetectorBlockEntity machine
                 && player.getUUID().equals(machine.placedBy())) {
-            if (machine.connectedGrid() != null && !QuestDetectorSignals.primary(machine)) return InteractionResult.CONSUME;
-            String message = machine.activeGrid() == null ? "offline" : machine.toggleAutoClaim() ? "enabled" : "disabled";
-            serverPlayer.displayClientMessage(Component.translatable("block.ae2mm.ae_quests_detector." + message), true);
+            serverPlayer.openMenu(machine);
             return InteractionResult.CONSUME;
         }
         return InteractionResult.PASS;

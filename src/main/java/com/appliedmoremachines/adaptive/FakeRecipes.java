@@ -15,6 +15,7 @@ import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.Fluids;
+import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.fluids.FluidStack;
 import com.appliedmoremachines.integration.FakeDataFlow;
 
@@ -64,6 +65,17 @@ public final class FakeRecipes {
                 case PATH_PREFIX + "singularity" -> ring(item("ae2:fluix_pearl"), item("ae2:matter_ball"));
                 case PATH_PREFIX + "creeper_head", PATH_PREFIX + "skeleton_skull", PATH_PREFIX + "zombie_head" ->
                         ring(inputs.getFirst().getItem(), inputs.get(1).getItem());
+                case PATH_PREFIX + "piglin_head" -> java.util.stream.IntStream.range(0, 9).mapToObj(i -> switch (i) {
+                    case 3, 5 -> s(Items.PORKCHOP, 1);
+                    case 4 -> s(Items.SKELETON_SKULL, 1);
+                    default -> s(Items.LEATHER, 1);
+                }).toList();
+                case PATH_PREFIX + "enderman_head" -> java.util.stream.IntStream.range(0, 9).mapToObj(i -> switch (i) {
+                    case 3, 5 -> s(Items.ENDER_PEARL, 1);
+                    case 4 -> s(Items.SKELETON_SKULL, 1);
+                    case 7 -> ItemStack.EMPTY;
+                    default -> s(Items.BLACK_DYE, 1);
+                }).toList();
                 case PATH_PREFIX + "data_meteorite_0", PATH_PREFIX + "data_meteorite_1", PATH_PREFIX + "data_meteorite_2" ->
                         java.util.stream.IntStream.range(0, 9).mapToObj(i -> i == 4 ? inputs.get(2).copy()
                                 : inputs.get(i % 2).copyWithCount(1)).toList();
@@ -233,6 +245,13 @@ public final class FakeRecipes {
         add(result, FakeTier.REAL, "creeper_head", s(Items.CREEPER_HEAD, 1), s(Items.TURTLE_HELMET, 1), s(Items.GUNPOWDER, 8));
         add(result, FakeTier.REAL, "skeleton_skull", s(Items.SKELETON_SKULL, 1), s(Items.IRON_HELMET, 1), s(Items.BONE, 8));
         add(result, FakeTier.REAL, "zombie_head", s(Items.ZOMBIE_HEAD, 1), s(Items.TURTLE_HELMET, 1), s(Items.ROTTEN_FLESH, 8));
+        add(result, FakeTier.REAL, "piglin_head", s(Items.PIGLIN_HEAD, 1),
+                s(Items.LEATHER, 6), s(Items.PORKCHOP, 2), s(Items.SKELETON_SKULL, 1));
+        if (ModList.get() != null && ModList.get().isLoaded("enderio")) {
+            var endermanHead = optionalItem("enderio:enderman_head");
+            if (endermanHead != Items.AIR) add(result, FakeTier.REAL, "enderman_head", s(endermanHead, 1),
+                    s(Items.BLACK_DYE, 5), s(Items.ENDER_PEARL, 2), s(Items.SKELETON_SKULL, 1));
+        }
         result.add(new Entry(ResourceLocation.parse("ae2mm:fake/lava"), FakeTier.FLAWED,
                 List.of(s(Items.ORANGE_DYE, 1)), ItemStack.EMPTY,
                 new FluidStack(Fluids.WATER, 1000), new FluidStack(Fluids.LAVA, 1000)));

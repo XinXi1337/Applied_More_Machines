@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
@@ -28,11 +29,7 @@ public final class AltarCraftingFallback {
         var essence = BuiltInRegistries.ITEM.get(ESSENCE);
         if (crystal == Items.AIR || essence == Items.AIR) return;
 
-        var ingredients = shaped.getIngredients();
-        boolean hasCrystal = ingredients.stream().anyMatch(ingredient -> {
-            var items = ingredient.getItems();
-            return !ingredient.isCustom() && items.length == 1 && items[0].is(crystal);
-        });
+        boolean hasCrystal = shaped.getIngredients().stream().anyMatch(ingredient -> isSingleItem(ingredient, crystal));
         if (!hasCrystal) return;
         for (var candidate : manager.getAllRecipesFor(RecipeType.CRAFTING)) {
             if (candidate.id().equals(ALTAR) || candidate.value().isSpecial()) continue;
@@ -40,6 +37,20 @@ public final class AltarCraftingFallback {
             if (result != null && result.is(crystal)) return;
         }
 
+        var replacement = replaceItem(shaped, crystal, essence, registries);
+        var recipes = new ArrayList<RecipeHolder<?>>(manager.getRecipes().size());
+        for (var recipe : manager.getRecipes()) recipes.add(recipe.id().equals(ALTAR) ? new RecipeHolder<>(ALTAR, replacement) : recipe);
+        manager.replaceRecipes(recipes);
+    }
+
+    static boolean isSingleItem(Ingredient ingredient, Item item) {
+        if (ingredient.isCustom()) return false;
+        var stacks = ingredient.getItems();
+        return stacks.length == 1 && stacks[0].is(item);
+    }
+
+    static ShapedRecipe replaceItem(ShapedRecipe shaped, Item item, Item fallback, HolderLookup.Provider registries) {
+        var ingredients = shaped.getIngredients();
         var keys = new LinkedHashMap<Character, Ingredient>();
         var rows = new ArrayList<String>();
         int width = shaped.getWidth();
@@ -50,17 +61,12 @@ public final class AltarCraftingFallback {
                 var ingredient = ingredients.get(index);
                 if (ingredient.isEmpty()) { row.append(' '); continue; }
                 char key = (char) ('A' + index);
-                var items = ingredient.getItems();
-                keys.put(key, !ingredient.isCustom() && items.length == 1 && items[0].is(crystal)
-                        ? Ingredient.of(essence) : ingredient);
+                keys.put(key, isSingleItem(ingredient, item) ? Ingredient.of(fallback) : ingredient);
                 row.append(key);
             }
             rows.add(row.toString());
         }
-        var replacement = new ShapedRecipe(shaped.getGroup(), shaped.category(), ShapedRecipePattern.of(keys, rows),
+        return new ShapedRecipe(shaped.getGroup(), shaped.category(), ShapedRecipePattern.of(keys, rows),
                 shaped.getResultItem(registries).copy(), shaped.showNotification());
-        var recipes = new ArrayList<RecipeHolder<?>>(manager.getRecipes().size());
-        for (var recipe : manager.getRecipes()) recipes.add(recipe.id().equals(ALTAR) ? new RecipeHolder<>(ALTAR, replacement) : recipe);
-        manager.replaceRecipes(recipes);
     }
 }

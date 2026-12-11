@@ -21,9 +21,9 @@ Draconic Evolution is optional: without it, the machine remains registered, but 
 ## Quick start
 
 1. Put fusion injectors in the **top center slot**. Each injector unlocks one of the sixteen side slots. Equipment stacks contain one tier only, up to **16 injectors**; they are not consumed.
-2. Put the recipe's central catalyst in the **bottom center slot**. Put the other ingredients in unlocked side slots, in any order.
+2. Put the ingredients in the **bottom center slot** and unlocked side slots, in any order. The core checks all those slots together and prefers a matching recipe that requires more distinct ingredients.
 3. Connect the core to a working ME network for product delivery. Supply power through ME or through FE on any face. The shared buffer starts empty and holds **256,000,000 AE (256 M AE)**.
-4. On completion, only the required amount of catalyst is consumed. Any unused catalyst stays in the bottom center slot. The core sends the product to ME storage and pauses new batches until any undelivered output is accepted.
+4. On completion, only the required quantities are consumed. Unused items stay in their slots. The core sends the product to ME storage and pauses new batches until any undelivered output is accepted.
 
 ## Injectors and material slots
 

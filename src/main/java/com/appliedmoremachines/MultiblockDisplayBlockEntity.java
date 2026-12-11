@@ -448,29 +448,15 @@ public final class MultiblockDisplayBlockEntity extends BlockEntity
         }
     }
 
-    void toggleSelected() { toggleSelected(false); }
-
-    boolean toggleSelected(boolean energyHub) { return toggleSelected(energyHub, null); }
-
-    boolean toggleSelected(boolean energyHub, java.util.UUID player) {
-        if (!energyHub && !com.appliedmoremachines.occultism.OccultismRecipes.loaded()) return false;
-        if (energyHub && !EnergyHubOperations.maySelect(this, player)) return false;
-        if (!selected || immersiveTowerSelected || energyHubSelected != energyHub
-                || energyHub && !java.util.Objects.equals(player, energySelectionPlayer)) {
-            selected = true;
-            energyHubSelected = energyHub;
-            energySelectionPlayer = energyHub ? player : null;
-        } else selected = energyHubSelected = false;
-        immersiveTowerSelected = false;
-        projection = false;
-        sync();
-        return true;
-    }
-
-    void toggleImmersiveTowerSelected() {
-        selected = immersiveTowerSelected = !selected || !immersiveTowerSelected;
-        energyHubSelected = projection = false;
-        energySelectionPlayer = null;
+    void toggleSetupProjection(Structure structure, java.util.UUID player) {
+        boolean energy = structure == Structure.ENERGY;
+        boolean tower = structure == Structure.TOWER;
+        boolean hide = selected && energyHubSelected == energy && immersiveTowerSelected == tower && projectionEnabled();
+        selected = projection = !hide;
+        energyHubSelected = projection && energy;
+        immersiveTowerSelected = projection && tower;
+        energySelectionPlayer = energyHubSelected ? player : null;
+        projectionPlayer = projection ? player : null;
         sync();
     }
 

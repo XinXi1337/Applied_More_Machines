@@ -73,6 +73,7 @@ public final class FactoryProcessor {
         }
     }
     private final List<Work> work = new ArrayList<>();
+    private final com.appliedmoremachines.structure.OutputReturnNotice returnNotice = new com.appliedmoremachines.structure.OutputReturnNotice();
     private final Map<String, Integer> recipeCounts = new LinkedHashMap<>();
     private final Map<UUID, Integer> jobCounts = new LinkedHashMap<>();
     private int queued, active;
@@ -204,6 +205,17 @@ public final class FactoryProcessor {
         if (host != null && host != owner) return;
         if (lastTick == level.getGameTime()) return;
         lastTick = level.getGameTime();
+        try {
+            processTick(owner, host, level);
+        } finally {
+            returnNotice.observe(level, owner.getMainNode(), blocked -> {
+                for (Work row : work) if (row.tag.getBoolean("Complete"))
+                    com.appliedmoremachines.structure.OutputReturnNotice.collect(blocked, row.tag.getList("Outputs", Tag.TAG_COMPOUND));
+            });
+        }
+    }
+
+    private void processTick(FactoryControllerBlockEntity owner, FactoryControllerBlockEntity host, ServerLevel level) {
         refresh(owner);
         publishProviderUpdates();
         IGrid grid = host == null ? null : host.getMainNode().getGrid();
@@ -243,6 +255,7 @@ public final class FactoryProcessor {
             data.setDirty();
         }
 
+        int completedTimeCapacity = 0;
         // Recheck retained inputs and recipes before starting/resuming a round or after reloads.
         if (creative || activeCount() == 0 || validationRequired) {
             List<String> candidates = new ArrayList<>();
@@ -299,7 +312,7 @@ public final class FactoryProcessor {
                 data.setDirty();
             }
             if (!haveActive) {
-                int timeParallel = FactoryRoundPlanner.acceleratedParallel(parallel, MachineTime.rate(), duration);
+                int timeParallel = MachineTime.parallelWithinCapacity(owner.formation(), parallel, duration, Integer.MAX_VALUE);
                 var power = FactoryEnergy.source(grid, source);
                 var selected = FactoryRoundPlanner.selectAffordable(candidates, copies, parallel, timeParallel, kinds, multipliers,
                         trial -> {
@@ -322,6 +335,11 @@ public final class FactoryProcessor {
                 standardRoundCost = fee;
                 timeExpandedRound = counts.entrySet().stream().anyMatch(entry -> entry.getValue()
                         > FactoryRoundPlanner.recipeLimit(allowance, multipliers.getOrDefault(entry.getKey(), 1)));
+                int timeAllowance = FactoryRoundPlanner.recipeParallel(timeParallel, kinds, counts.size());
+                if (MachineTime.rate() > duration && counts.entrySet().stream().allMatch(entry -> entry.getValue()
+                        == FactoryRoundPlanner.recipeLimit(timeAllowance, multipliers.getOrDefault(entry.getKey(), 1)))) {
+                    completedTimeCapacity = timeParallel;
+                }
                 List<Work> next = new ArrayList<>();
                 for (int index = 0; index < work.size(); index++) {
                     Work batch = work.get(index);
@@ -345,7 +363,7 @@ public final class FactoryProcessor {
         for (Work batch : work) {
             if (batch.tag.getBoolean("Active")) complete(batch.tag, boosted, registries);
         }
-        MachineTime.completed(active);
+        MachineTime.completed(completedTimeCapacity);
         finishRound(grid, source, registries);
     }
 

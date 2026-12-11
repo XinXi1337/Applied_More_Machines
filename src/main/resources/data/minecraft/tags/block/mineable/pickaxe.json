@@ -67,6 +67,7 @@
     "ae2mm:ae_adaptive_compact_factory",
     "ae2mm:ae_container_protection",
     "ae2mm:ae_multiblock_display",
+    {"id": "ae2mm:ae_particle_collider", "required": false},
     {
       "id": "ae2mm:ae_time_crystal_grower",
       "required": false
@@ -78,6 +79,7 @@
     {"id": "ae2mm:ae_hammer", "required": false},
     {"id": "ae2mm:ae_sieve", "required": false},
     {"id": "ae2mm:ae_quests_detector", "required": false},
+    {"id": "ae2mm:ae_world_modulation", "required": false},
     {
       "id": "ae2mm:ae_bee_nest",
       "required": false

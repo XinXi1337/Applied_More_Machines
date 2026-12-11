@@ -12,7 +12,7 @@ item_ids:
 
 <BlockImage id="ae2mm:ae_multiblock_display" scale="6" />
 
-用于选择要搭建的多方块结构
+每页展示一种多方块结构，翻到目标结构的页面后，直接点击「投影」或「放置」即可。
 
 
 

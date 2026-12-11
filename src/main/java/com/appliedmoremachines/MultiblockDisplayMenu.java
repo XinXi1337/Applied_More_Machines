@@ -111,33 +111,29 @@ public final class MultiblockDisplayMenu extends AbstractContainerMenu {
             broadcastChanges();
             return paid;
         }
-        Structure structure = button >= SELECT_IMMERSIVE_TOWER ? Structure.TOWER
-                : button >= SELECT_ENERGY_HUB ? Structure.ENERGY : Structure.MYSTIC;
+        Structure structure = switch (button) {
+            case TOGGLE_PROJECTION, PLACE_PLATFORM -> Structure.MYSTIC;
+            case TOGGLE_ENERGY_PROJECTION, PLACE_ENERGY_HUB -> Structure.ENERGY;
+            case TOGGLE_IMMERSIVE_TOWER_PROJECTION, PLACE_IMMERSIVE_TOWER -> Structure.TOWER;
+            default -> null;
+        };
+        if (structure == null) return false;
         if (!display.mayUseStructure(player, structure)) return false;
-        if (button >= SELECT_PLATFORM && button <= PLACE_PLATFORM && !platformAvailable()) return false;
-        if (button >= SELECT_ENERGY_HUB && button <= PLACE_ENERGY_HUB && !EnergyHubOperations.maySelect(display, player.getUUID())) return false;
-        if (button == SELECT_IMMERSIVE_TOWER) {
-            display.toggleImmersiveTowerSelected();
-        } else if (button == SELECT_PLATFORM || button == SELECT_ENERGY_HUB) {
-            if (!display.toggleSelected(button == SELECT_ENERGY_HUB, player.getUUID())) return false;
+        if (structure == Structure.MYSTIC && !platformAvailable()) return false;
+        if (structure == Structure.ENERGY && !EnergyHubOperations.maySelect(display, player.getUUID())) return false;
+        if (button == TOGGLE_PROJECTION || button == TOGGLE_ENERGY_PROJECTION || button == TOGGLE_IMMERSIVE_TOWER_PROJECTION) {
+            display.toggleSetupProjection(structure, player.getUUID());
         } else {
-            if (!display.selected() || display.energyHubSelected() && !display.hasEnergySelection(player)) return false;
-            int selectedAction = display.immersiveTowerSelected() ? SELECT_IMMERSIVE_TOWER
-                    : display.energyHubSelected() ? SELECT_ENERGY_HUB : SELECT_PLATFORM;
-            if (button == selectedAction + 1) {
-                display.toggleProjection(player.getUUID());
-            } else if (button == selectedAction + 2) {
-                try {
-                    switch (selectedAction) {
-                        case SELECT_IMMERSIVE_TOWER -> ImmersiveTowerOperations.place(display, player);
-                        case SELECT_ENERGY_HUB -> EnergyHubOperations.place(display, player);
-                        default -> MysticProjectionOperations.place(display, player);
-                    }
-                } finally {
-                    player.closeContainer();
+            try {
+                switch (structure) {
+                    case TOWER -> ImmersiveTowerOperations.place(display, player);
+                    case ENERGY -> EnergyHubOperations.place(display, player);
+                    case MYSTIC -> MysticProjectionOperations.place(display, player);
                 }
-                return true;
-            } else return false;
+            } finally {
+                player.closeContainer();
+            }
+            return true;
         }
         broadcastChanges();
         return true;

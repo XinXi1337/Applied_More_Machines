@@ -1,0 +1,11 @@
+AE World Modulator asset notice
+
+Derived from Applied Energistics 2 (AE2 19.2.20).
+- assets/ae2/textures/block/sky_stone_tank.png: original glass and frame shading.
+- assets/ae2/models/block/sky_stone_tank.json: original mesh and UVs, credited by AE2 to Blockbench.
+
+The texture retains the original alpha and glass pixels. The outer frame is recolored pink.
+Original AE2 art: the Applied Energistics 2 contributors.
+Source: https://github.com/AppliedEnergistics/Applied-Energistics-2
+The derived texture and model are provided under CC BY-NC-SA 3.0.
+https://creativecommons.org/licenses/by-nc-sa/3.0/

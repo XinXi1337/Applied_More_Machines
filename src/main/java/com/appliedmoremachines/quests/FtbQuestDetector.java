@@ -2,6 +2,7 @@ package com.appliedmoremachines.quests;
 
 import appeng.api.config.FuzzyMode;
 import appeng.api.networking.IGrid;
+import appeng.api.networking.security.IActionSource;
 import appeng.api.networking.crafting.ICraftingPlan;
 import com.appliedmoremachines.quests.QuestDetectorHistory.Proof;
 import com.appliedmoremachines.quests.QuestDetectorHistory.TaskKey;
@@ -39,6 +40,7 @@ import java.util.TreeMap;
 import java.util.UUID;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
@@ -79,6 +81,9 @@ public final class FtbQuestDetector implements QuestDetectorSignals.Handler {
     private long tick;
     private boolean rebuild = true;
     private Map<Item, List<ItemTask>> catalog = Map.of();
+    private List<ItemTask> submissionCatalog = List.of();
+    private final ArrayDeque<Submission> submissions = new ArrayDeque<>();
+    private record Submission(UUID team, QuestDetectorBlockEntity machine, ItemTask task) {}
 
     private FtbQuestDetector() {}
 
@@ -126,6 +131,8 @@ public final class FtbQuestDetector implements QuestDetectorSignals.Handler {
         scheduled.clear();
         progress.clear();
         claims.clear();
+        submissions.clear();
+        submissionCatalog = List.of();
         file = null;
         server = null;
         tick = 0;
@@ -238,7 +245,7 @@ public final class FtbQuestDetector implements QuestDetectorSignals.Handler {
     public static boolean handlesAutomaticClaim(TeamData data, Reward reward) {
         var detector = instance;
         return detector != null && detector.server != null && detector.server.isSameThread() && data.getFile() == detector.file
-                && QuestDetectorRewards.supports(reward)
+                && !reward.getQuest().canBeRepeated() && QuestDetectorRewards.supports(reward)
                 && detector.claims.containsKey(new ClaimKey(data.getTeamId(), reward.getQuest().getId()));
     }
 
@@ -249,6 +256,7 @@ public final class FtbQuestDetector implements QuestDetectorSignals.Handler {
             var key = entry.getKey();
             var job = entry.getValue();
             it.remove();
+            if (job.quest().canBeRepeated()) continue;
             var machine = job.machine();
             var binding = bindings.get(machine);
             if (binding == null || !binding.team.equals(key.team()) || !machine.autoClaim()
@@ -345,8 +353,10 @@ public final class FtbQuestDetector implements QuestDetectorSignals.Handler {
 
     private void tick(ServerTickEvent.Post event) {
         if (server != event.getServer()) return;
-        if (!rebuild && membershipChanges.isEmpty() && elect.isEmpty() && teamChanges.isEmpty() && scheduled.isEmpty() && progress.isEmpty() && claims.isEmpty()) return;
         tick = server.getTickCount();
+        boolean checkSubmissions = tick % INTERVAL == 0 && leaders.values().stream().anyMatch(QuestDetectorBlockEntity::autoSubmit);
+        if (!rebuild && membershipChanges.isEmpty() && elect.isEmpty() && teamChanges.isEmpty() && scheduled.isEmpty()
+                && progress.isEmpty() && claims.isEmpty() && submissions.isEmpty() && !checkSubmissions) return;
         var current = ServerQuestFile.getInstance().orElse(null);
         if (current != file || rebuild) {
             if (current == null || current.isLoading()) return;
@@ -371,11 +381,87 @@ public final class FtbQuestDetector implements QuestDetectorSignals.Handler {
             if (!work.pending.isEmpty()) schedule(work);
         }
         commit();
+        if (!rebuild) {
+            if (checkSubmissions && submissions.isEmpty()) queueSubmissions();
+            submitAutomatically();
+        }
         if (!rebuild) claimRewards();
+    }
+
+    private void queueSubmissions() {
+        for (var entry : teams.entrySet()) {
+            for (var machine : submissionMachines(entry.getKey(), null, true))
+                for (var task : entry.getValue().submitTasks) submissions.addLast(new Submission(entry.getKey(), machine, task));
+        }
+    }
+
+    private List<QuestDetectorBlockEntity> submissionMachines(UUID team, UUID preferredOwner, boolean automatic) {
+        var view = teams.get(team);
+        if (view == null) return List.of();
+        var machines = new ArrayList<QuestDetectorBlockEntity>();
+        for (var work : view.grids) {
+            var machine = leaders.get(work.grid);
+            var binding = machine == null ? null : bindings.get(machine);
+            if (binding == null || !team.equals(binding.team) || machine.activeGrid() != work.grid
+                    || !team.equals(teamFor(machine.placedBy())) || automatic && !machine.autoSubmit()) continue;
+            machines.add(machine);
+        }
+        machines.sort(preferredOwner == null ? FIRST : Comparator.<QuestDetectorBlockEntity, Boolean>comparing(
+                machine -> !preferredOwner.equals(machine.placedBy())).thenComparing(FIRST));
+        return machines;
+    }
+
+    private void submitAutomatically() {
+        for (int budget = PROGRESS_PER_TICK; budget > 0 && !submissions.isEmpty(); budget--) {
+            var job = submissions.removeFirst();
+            var machine = job.machine();
+            var binding = bindings.get(machine);
+            var data = questData(job.team());
+            if (binding == null || !job.team().equals(binding.team) || !machine.autoSubmit()
+                    || !job.team().equals(teamFor(machine.placedBy()))
+                    || machine.activeGrid() != binding.work.grid || leaders.get(binding.work.grid) != machine
+                    || !QuestDetectorSubmission.eligible(data, job.task())) continue;
+            var player = server.getPlayerList().getPlayer(machine.placedBy());
+            if (player != null && (!job.team().equals(teamFor(player.getUUID())) || player.isSpectator())) player = null;
+            final var owner = player;
+            try {
+                Runnable action = () -> QuestDetectorSubmission.submit(data, job.task(), binding.work.storage,
+                        binding.work.grid.getStorageService().getCachedInventory(), owner == null ? null : owner.getInventory(),
+                        owner == null ? IActionSource.ofMachine(machine) : IActionSource.ofPlayer(owner), true);
+                if (owner != null) file.withPlayerContext(owner, action);
+                else action.run();
+            } catch (RuntimeException failure) {
+                AppliedMoreMachines.LOGGER.warn("Could not automatically submit FTB task {}", job.task().getId(), failure);
+            }
+        }
+    }
+
+    public static void submitFromNetwork(TeamData data, ItemTask task, ServerPlayer player) {
+        var detector = instance;
+        if (detector == null || detector.server == null || !detector.server.isSameThread() || detector.rebuild
+                || data.getFile() != detector.file || player.isSpectator() || !data.getTeamId().equals(teamFor(player.getUUID()))
+                || !QuestDetectorSubmission.eligible(data, task)) return;
+        try {
+            for (var machine : detector.submissionMachines(data.getTeamId(), player.getUUID(), false)) {
+                if (!QuestDetectorSubmission.eligible(data, task)) break;
+                var binding = detector.bindings.get(machine);
+                if (binding == null || machine.activeGrid() != binding.work.grid) continue;
+                var work = binding.work;
+                QuestDetectorSubmission.submit(data, task, work.storage, work.storage.getAvailableStacks(), null,
+                        IActionSource.ofPlayer(player), false);
+            }
+        } catch (RuntimeException failure) {
+            AppliedMoreMachines.LOGGER.warn("Could not submit FTB task {} from ME", task.getId(), failure);
+        }
     }
 
     private void rebuildCatalog(ServerQuestFile current) {
         var index = new HashMap<Item, List<ItemTask>>();
+        var consuming = new ArrayList<ItemTask>();
+        // FTB's inventory-change task list excludes tasks that consume resources.
+        for (var task : current.getAllTasks()) {
+            if (task instanceof ItemTask item && QuestDetectorSubmission.supported(item)) consuming.add(item);
+        }
         for (var task : current.getSubmitTasks()) {
             if (!(task instanceof ItemTask item) || item.consumesResources() || item.isOnlyFromCrafting()
                     || item.isTaskScreenOnly() || item.getQuest().canBeRepeated()) continue;
@@ -386,6 +472,8 @@ public final class FtbQuestDetector implements QuestDetectorSignals.Handler {
         var frozen = new HashMap<Item, List<ItemTask>>();
         index.forEach((item, tasks) -> frozen.put(item, List.copyOf(tasks)));
         catalog = Map.copyOf(frozen);
+        submissionCatalog = List.copyOf(consuming);
+        submissions.clear();
         var ids = new HashMap<Long, ItemTask>();
         var limits = new HashMap<Item, Long>();
         catalog.forEach((item, tasks) -> tasks.forEach(task -> {
@@ -401,7 +489,7 @@ public final class FtbQuestDetector implements QuestDetectorSignals.Handler {
         grids.values().forEach(work -> work.pending.clear());
         teams.keySet().forEach(teamChanges::add);
         // Discard old task objects immediately, even if a team must wait its turn to rebuild.
-        teams.values().forEach(view -> { view.all = Set.of(); view.byItem = Map.of(); });
+        teams.values().forEach(view -> { view.all = Set.of(); view.byItem = Map.of(); view.submitTasks = List.of(); });
     }
 
     private void bind(QuestDetectorBlockEntity machine) {
@@ -475,6 +563,7 @@ public final class FtbQuestDetector implements QuestDetectorSignals.Handler {
         });
         view.byItem = byItem;
         view.all = active;
+        view.submitTasks = submissionCatalog.stream().filter(task -> QuestDetectorSubmission.eligible(data, task)).toList();
         if (history != null && data != null) history.prune(team, id -> {
             var task = tasksById.get(id);
             return task != null && !data.isCompleted(task);
@@ -536,7 +625,7 @@ public final class FtbQuestDetector implements QuestDetectorSignals.Handler {
             it.remove();
             var task = key.task;
             var data = questData(key.team);
-            if (data == null || data.isCompleted(task) || !online(work, key.team)) continue;
+            if (data == null || task.getQuest().canBeRepeated() || data.isCompleted(task) || !online(work, key.team)) continue;
             try {
                 long maximum = task.getMaxProgress();
                 var id = new TaskKey(key.team, task.getId());
@@ -616,6 +705,7 @@ public final class FtbQuestDetector implements QuestDetectorSignals.Handler {
     private record ProgressKeyAndGrid(GridWork work, ProgressKey key) {}
     private record Binding(GridWork work, UUID team) {}
     private static final class TeamView {
+        List<ItemTask> submitTasks = List.of();
         Map<Item, List<ItemTask>> byItem = Map.of();
         Set<ItemTask> all = Set.of();
         final Set<GridWork> grids = Collections.newSetFromMap(new IdentityHashMap<>());

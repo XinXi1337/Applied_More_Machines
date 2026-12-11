@@ -19,8 +19,6 @@ public final class CoreItemHandler implements IItemHandler {
         int target = storage(slot);
         if (stack.isEmpty() || core.parallelLimit() == 0) return false;
         if (slot == 0) return !core.isResult() && CoreRecipes.catalystLimit(core.getLevel(), stack) > 0;
-        if (core.getItem(CraftingCoreBlockEntity.CENTER_SLOT).isEmpty()
-                && CoreRecipes.catalystLimit(core.getLevel(), stack) > 0) return false;
         return target < core.unlockedSlots() && (CoreRecipes.material(core.getLevel(), stack)
                 || !core.isResult() && CoreRecipes.catalystLimit(core.getLevel(), stack) > 0);
     }
@@ -32,7 +30,6 @@ public final class CoreItemHandler implements IItemHandler {
         int count = Math.max(0, Math.min(stack.getCount(), core.slotLimit(target, stack) - existing.getCount()));
         if (count > 0 && !simulate) {
             core.setItem(target, stack.copyWithCount(existing.getCount() + count));
-            core.arrangeAutomaticInputs();
         }
         return stack.copyWithCount(stack.getCount() - count);
     }

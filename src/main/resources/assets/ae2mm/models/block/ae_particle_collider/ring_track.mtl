@@ -1,0 +1,31 @@
+newmtl orbit_bed
+Ka 0 0 0
+Kd 1 1 1
+map_Kd ae2mm:block/ae_oritech/ae_particle_collider/orbit_bed
+
+newmtl orbit_winding
+Ka 0 0 0
+Kd 1 1 1
+map_Kd ae2mm:block/ae_oritech/ae_particle_collider/orbit_winding
+
+newmtl orbit_spine
+Ka 0 0 0
+Kd 1 1 1
+map_Kd ae2mm:block/ae_oritech/ae_particle_collider/orbit_spine
+
+newmtl orbit_frame
+Ka 0 0 0
+Kd 1 1 1
+map_Kd ae2mm:block/ae_oritech/ae_particle_collider/orbit_frame
+
+newmtl orbit_clamp
+Ka 0 0 0
+Kd 1 1 1
+map_Kd ae2mm:block/ae_oritech/ae_particle_collider/orbit_clamp
+
+newmtl orbit_guard
+Ka 0 0 0
+Kd 1 1 1
+map_Kd ae2mm:block/ae_oritech/ae_particle_collider/orbit_guard
+
+

@@ -6,8 +6,6 @@ import appeng.api.stacks.AEItemKey;
 import appeng.api.storage.MEStorage;
 import com.appliedmoremachines.AppliedMoreMachines;
 import com.appliedmoremachines.QuestDetectorBlockEntity;
-import com.appliedmoremachines.protection.ProtectionStorage;
-import dev.ftb.mods.ftbquests.events.ClaimRewardEvent;
 import dev.ftb.mods.ftbquests.quest.Quest;
 import dev.ftb.mods.ftbquests.quest.TeamData;
 import dev.ftb.mods.ftbquests.quest.loot.WeightedReward;
@@ -40,13 +38,13 @@ final class QuestDetectorRewards {
 
     static void claim(QuestDetectorBlockEntity machine, MEStorage storage, TeamData data, Quest quest,
             UUID recipient, ServerPlayer player, boolean shared) {
-        if (!data.isCompleted(quest) || data.isLocked()) return;
+        if (quest.canBeRepeated() || !data.isCompleted(quest) || data.isLocked()) return;
         var plans = new ArrayList<Planned>();
         var items = new LinkedHashMap<AEItemKey, Long>();
         var random = player != null ? player.getRandom() : machine.getLevel().getRandom();
         for (var reward : quest.getRewards()) {
-            if (!supports(reward) || reward.isTeamReward() && !shared || !data.isRewardReadyToClaim(recipient, reward)) continue;
-            if (player != null && ClaimRewardEvent.Pre.EVENT.invoker().onClaim(reward, player).isFalse()) continue;
+            if (!supports(reward) || reward.isTeamReward() && !shared || !FtbRewardCompat.ready(data, recipient, reward)) continue;
+            if (!FtbRewardCompat.allowClaim(reward, player)) continue;
             var stacks = new ArrayList<ItemStack>();
             var effects = new ArrayList<Reward>();
             if (!prepare(machine, reward, random, recipient, player, stacks, effects, 0)) continue;
@@ -59,12 +57,12 @@ final class QuestDetectorRewards {
         if (plans.isEmpty()) return;
         Inventory inventory = player == null ? null : player.getInventory();
         IActionSource source = player == null ? IActionSource.ofMachine(machine) : IActionSource.ofPlayer(player);
-        if (!items.isEmpty() && !deliver(storage, inventory, items, source)) return;
+        if (!items.isEmpty() && !deliver(storage, inventory, items, source, machine.storeInME())) return;
         for (var plan : plans) {
             boolean granted = plan.hadItems || plan.effects.isEmpty();
             for (var effect : plan.effects) {
                 try {
-                    granted |= effect.claim(player, false);
+                    granted |= FtbRewardCompat.apply(effect, player);
                 } catch (RuntimeException failure) {
                     AppliedMoreMachines.LOGGER.warn("Could not apply quest reward effect {}", effect.getId(), failure);
                 }
@@ -85,7 +83,7 @@ final class QuestDetectorRewards {
             if (quantity <= 0 || quantity > Integer.MAX_VALUE || item.getItem().isEmpty()) return false;
             var stack = item.getItem().copyWithCount((int) quantity);
             var level = (net.minecraft.server.level.ServerLevel) machine.getLevel();
-            if (ClaimRewardEvent.GrantItem.EVENT.invoker().onClaimItem(player, recipient, level, machine, stack).isFalse()) return false;
+            if (!FtbRewardCompat.allowItem(player, recipient, level, machine, stack)) return false;
             stacks.add(stack);
             return true;
         }
@@ -108,45 +106,35 @@ final class QuestDetectorRewards {
     }
 
     static boolean deliver(MEStorage storage, Inventory inventory, Map<AEItemKey, Long> items, IActionSource source) {
-        var slots = inventory == null ? new ArrayList<ItemStack>() : new ArrayList<>(inventory.items.stream().map(ItemStack::copy).toList());
-        var moves = new ArrayList<Move>();
-        // Isolated cell clones account for shared type and byte limits across the entire reward batch.
-        // Unknown providers cannot promise a batch reservation and may void simulated successes.
-        var cells = ProtectionStorage.cells(storage);
-        var intoMe = new LinkedHashMap<AEItemKey, Long>();
-        for (var entry : items.entrySet()) {
-            var key = entry.getKey();
-            long remaining = entry.getValue();
-            for (var cell : cells) {
-                long allowed = Math.clamp(cell.live().insert(key, remaining, Actionable.SIMULATE, source), 0, remaining);
-                if (allowed == 0) continue;
-                long held = cell.copy().insert(key, allowed, Actionable.MODULATE, source);
-                if (held > 0) {
-                    moves.add(new Move(cell.live(), key, held));
-                    intoMe.merge(key, held, Long::sum);
-                    remaining -= held;
-                }
-                if (remaining == 0) break;
-            }
-            if (!fitBackpack(slots, inventory == null ? 0 : inventory.getMaxStackSize(), key, remaining)) return false;
-        }
+        return deliver(storage, inventory, items, source, true);
+    }
+
+    static boolean deliver(MEStorage storage, Inventory inventory, Map<AEItemKey, Long> items, IActionSource source, boolean storeInME) {
+        int limit = inventory == null ? 0 : inventory.getMaxStackSize();
+        var slots = backpackCopy(inventory);
         var written = new ArrayList<Move>();
         try {
-            for (var move : moves) {
-                long inserted = Math.clamp(move.storage.insert(move.key, move.amount, Actionable.MODULATE, source), 0, move.amount);
-                if (inserted > 0) written.add(new Move(move.storage, move.key, inserted));
-                if (inserted != move.amount) throw new IllegalStateException("Reserved reward cell rejected part of its insertion");
+            for (var entry : items.entrySet()) {
+                var key = entry.getKey();
+                long amount = entry.getValue();
+                long accepted = storeInME ? Math.clamp(storage.insert(key, amount, Actionable.SIMULATE, source), 0, amount) : 0;
+                if (!fitBackpack(slots, limit, key, amount - accepted)) return false;
             }
-        } catch (RuntimeException failure) {
-            for (int i = written.size() - 1; i >= 0; i--) {
-                var move = written.get(i);
-                try {
-                    if (move.storage.extract(move.key, move.amount, Actionable.MODULATE, source) != move.amount)
-                        AppliedMoreMachines.LOGGER.error("Could not undo an unexpected partial quest reward delivery");
-                } catch (RuntimeException rollbackFailure) {
-                    failure.addSuppressed(rollbackFailure);
+            // Individual network simulations do not reserve shared capacity. Replan the
+            // backpack from actual receipts, and leave it untouched until the batch fits.
+            slots = backpackCopy(inventory);
+            for (var entry : items.entrySet()) {
+                var key = entry.getKey();
+                long amount = entry.getValue();
+                long accepted = storeInME ? Math.clamp(storage.insert(key, amount, Actionable.MODULATE, source), 0, amount) : 0;
+                if (accepted > 0) written.add(new Move(key, accepted));
+                if (!fitBackpack(slots, limit, key, amount - accepted)) {
+                    rollback(storage, source, written);
+                    return false;
                 }
             }
+        } catch (RuntimeException failure) {
+            rollback(storage, source, written);
             AppliedMoreMachines.LOGGER.warn("Quest reward storage changed during delivery", failure);
             return false;
         }
@@ -156,8 +144,23 @@ final class QuestDetectorRewards {
             }
             inventory.setChanged();
         }
-        intoMe.keySet().forEach(key -> QuestDetectorSignals.received(storage, key));
         return true;
+    }
+
+    private static ArrayList<ItemStack> backpackCopy(Inventory inventory) {
+        return inventory == null ? new ArrayList<>() : new ArrayList<>(inventory.items.stream().map(ItemStack::copy).toList());
+    }
+
+    private static void rollback(MEStorage storage, IActionSource source, List<Move> written) {
+        for (int i = written.size() - 1; i >= 0; i--) {
+            var move = written.get(i);
+            try {
+                if (storage.extract(move.key, move.amount, Actionable.MODULATE, source) != move.amount)
+                    AppliedMoreMachines.LOGGER.error("Could not fully undo a partial quest reward delivery");
+            } catch (RuntimeException failure) {
+                AppliedMoreMachines.LOGGER.error("Could not undo a partial quest reward delivery", failure);
+            }
+        }
     }
 
     static boolean fitBackpack(List<ItemStack> slots, int limit, AEItemKey key, long amount) {
@@ -179,5 +182,5 @@ final class QuestDetectorRewards {
     }
 
     private record Planned(Reward reward, List<Reward> effects, boolean hadItems) {}
-    private record Move(MEStorage storage, AEItemKey key, long amount) {}
+    private record Move(AEItemKey key, long amount) {}
 }

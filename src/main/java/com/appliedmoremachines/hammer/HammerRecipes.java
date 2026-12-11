@@ -55,6 +55,7 @@ public final class HammerRecipes {
         public boolean accepts(ItemStack input) { return find(input, null) != null; }
     }
     public static synchronized void invalidate() { CACHE.clear(); }
+    public static synchronized void invalidate(RecipeManager manager) { CACHE.remove(manager); }
     public static synchronized Catalog get(Level level) {
         if (level == null || ModList.get() == null || !ModList.get().isLoaded(MOD)) return EMPTY;
         var manager = level.getRecipeManager();

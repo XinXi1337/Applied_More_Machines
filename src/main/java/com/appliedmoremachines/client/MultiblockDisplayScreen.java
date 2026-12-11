@@ -10,8 +10,6 @@ import com.appliedmoremachines.MultiblockDisplayMenu;
 import guideme.GuidesCommon;
 import guideme.PageAnchor;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -35,24 +33,17 @@ public final class MultiblockDisplayScreen extends AbstractContainerScreen<Multi
     private AE2Button place;
     private EnchantingAtlasButton previous;
     private EnchantingAtlasButton next;
-    private PlatformChoice choice;
     private enum Page {
-        PLATFORM("gui.ae2mm.mystic_projection_jei.title", MultiblockDisplayMenu.SELECT_PLATFORM,
-                MultiblockDisplayMenu.TOGGLE_PROJECTION, MultiblockDisplayMenu.PLACE_PLATFORM, Structure.MYSTIC, MultiblockDisplayMenu.UNLOCK_PLATFORM),
-        ENERGY("gui.ae2mm.energy_hub.title", MultiblockDisplayMenu.SELECT_ENERGY_HUB,
-                MultiblockDisplayMenu.TOGGLE_ENERGY_PROJECTION, MultiblockDisplayMenu.PLACE_ENERGY_HUB, Structure.ENERGY, MultiblockDisplayMenu.UNLOCK_ENERGY_HUB),
-        TOWER("gui.ae2mm.immersive_tower.title", MultiblockDisplayMenu.SELECT_IMMERSIVE_TOWER,
-                MultiblockDisplayMenu.TOGGLE_IMMERSIVE_TOWER_PROJECTION, MultiblockDisplayMenu.PLACE_IMMERSIVE_TOWER, Structure.TOWER, MultiblockDisplayMenu.UNLOCK_IMMERSIVE_TOWER);
+        PLATFORM(MultiblockDisplayMenu.TOGGLE_PROJECTION, MultiblockDisplayMenu.PLACE_PLATFORM, Structure.MYSTIC, MultiblockDisplayMenu.UNLOCK_PLATFORM),
+        ENERGY(MultiblockDisplayMenu.TOGGLE_ENERGY_PROJECTION, MultiblockDisplayMenu.PLACE_ENERGY_HUB, Structure.ENERGY, MultiblockDisplayMenu.UNLOCK_ENERGY_HUB),
+        TOWER(MultiblockDisplayMenu.TOGGLE_IMMERSIVE_TOWER_PROJECTION, MultiblockDisplayMenu.PLACE_IMMERSIVE_TOWER, Structure.TOWER, MultiblockDisplayMenu.UNLOCK_IMMERSIVE_TOWER);
 
-        final String title;
-        final int select, project, place, unlock;
+        final int project, place, unlock;
         final Structure structure;
 
-        Page(String title, int select, int project, int place, Structure structure, int unlock) {
+        Page(int project, int place, Structure structure, int unlock) {
             this.structure = structure;
             this.unlock = unlock;
-            this.title = title;
-            this.select = select;
             this.project = project;
             this.place = place;
         }
@@ -60,7 +51,6 @@ public final class MultiblockDisplayScreen extends AbstractContainerScreen<Multi
 
     private Page page = Page.PLATFORM;
     private boolean availabilityInitialized;
-    private boolean pageInitialized;
 
     public MultiblockDisplayScreen(MultiblockDisplayMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -74,7 +64,6 @@ public final class MultiblockDisplayScreen extends AbstractContainerScreen<Multi
                 () -> ButtonToolTips.OpenGuide.text(), button -> {
                     if (minecraft.player != null) GuidesCommon.openGuide(minecraft.player, GuideItem.GUIDE_ID, GUIDE);
                 }, () -> false, () -> Icon.HELP, null));
-        choice = addRenderableWidget(new PlatformChoice(leftPos + (imageWidth - PREVIEW_WIDTH) / 2, topPos + 9));
         previous = addRenderableWidget(new EnchantingAtlasButton(leftPos + imageWidth / 2 - 20, topPos + PAGE_BUTTON_Y,
                 16, 16, () -> 32, Component.translatable("gui.ae2mm.mystic_projection.previous_page"), () -> setPage(page == Page.TOWER ? Page.ENERGY : Page.PLATFORM)));
         next = addRenderableWidget(new EnchantingAtlasButton(leftPos + imageWidth / 2 + 4, topPos + PAGE_BUTTON_Y,
@@ -86,7 +75,7 @@ public final class MultiblockDisplayScreen extends AbstractContainerScreen<Multi
                 Component.translatable("gui.ae2mm.factory.project"), button -> send(page.project)));
         place = addRenderableWidget(new AE2Button(leftPos + 91, bottom, 66, 18,
                 Component.translatable("gui.ae2mm.factory.place"), button -> send(page.place)));
-        setPage(page);
+        updateButtons();
     }
 
     private void send(int action) {
@@ -96,59 +85,43 @@ public final class MultiblockDisplayScreen extends AbstractContainerScreen<Multi
     private void updateButtons() {
         if (!availabilityInitialized && menu.setupReady()) {
             availabilityInitialized = true;
-            setPage(menu.selected() ? selectedPage() : menu.platformAvailable() ? Page.PLATFORM : Page.ENERGY);
+            page = menu.selected() ? projectedPage() : menu.platformAvailable() ? Page.PLATFORM : Page.ENERGY;
         }
-        if (!pageInitialized && menu.selected()) {
-            pageInitialized = true;
-            setPage(selectedPage());
-        }
-        if (!menu.platformAvailable() && page == Page.PLATFORM) setPage(Page.ENERGY);
+        if (menu.setupReady() && !menu.platformAvailable() && page == Page.PLATFORM) page = Page.ENERGY;
         previous.active = menu.setupReady() && (page == Page.TOWER || page == Page.ENERGY && menu.platformAvailable());
         next.active = menu.setupReady() && page != Page.TOWER;
         unlock.visible = unlock.active = menu.setupReady() && menu.requiresUnlock(page.structure);
-        choice.active = menu.setupReady() && !unlock.visible && !menu.ownerLocked(page.structure)
-                && (page != Page.ENERGY || !menu.energyHubLocked());
-        project.active = place.active = choice.active && selectedOnPage();
-        project.setMessage(Component.translatable(selectedOnPage() && menu.projectionEnabled()
+        project.active = place.active = availableOnPage();
+        project.setMessage(Component.translatable(projectedOnPage()
                 ? "gui.ae2mm.mystic_projection.hide" : "gui.ae2mm.factory.project"));
     }
 
     private void setPage(Page nextPage) {
         page = nextPage == Page.PLATFORM && !menu.platformAvailable() ? Page.ENERGY : nextPage;
-        choice.setMessage(Component.translatable(page.title));
-        choice.setTooltip(Tooltip.create(choice.getMessage()));
         updateButtons();
     }
 
-    private Page selectedPage() {
+    private Page projectedPage() {
         return menu.immersiveTowerSelected() ? Page.TOWER : menu.energyHubSelected() ? Page.ENERGY : Page.PLATFORM;
     }
 
-    private boolean selectedOnPage() { return menu.selected() && selectedPage() == page; }
+    private boolean projectedOnPage() { return menu.selected() && menu.projectionEnabled() && projectedPage() == page; }
 
-    private final class PlatformChoice extends Button {
-        PlatformChoice(int x, int y) {
-            super(x - 2, y - 2, PREVIEW_WIDTH + 4, PREVIEW_HEIGHT + 4,
-                    Component.translatable("gui.ae2mm.mystic_projection_jei.title"),
-                    button -> {
-                        pageInitialized = true;
-                        send(page.select);
-                    }, DEFAULT_NARRATION);
-        }
+    private boolean availableOnPage() {
+        return menu.setupReady() && !menu.requiresUnlock(page.structure) && !menu.ownerLocked(page.structure)
+                && (page != Page.ENERGY || !menu.energyHubLocked());
+    }
 
-        @Override protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-            int x = getX();
-            int y = getY();
-            int rim = selectedOnPage() ? 0xff3478ec : isHoveredOrFocused() ? 0xff746ea1 : 0xff7e7c92;
-            graphics.fill(x, y, x + getWidth(), y + getHeight(), rim);
-            graphics.fill(x + 1, y + 1, x + getWidth() - 1, y + getHeight() - 1,
-                    selectedOnPage() ? 0xff9ac9ff : 0xffdddde4);
-            if (page == Page.ENERGY) EnergyHubThumbnail.draw(graphics, x + 2, y + 2, PREVIEW_WIDTH, PREVIEW_HEIGHT);
-            else if (page == Page.PLATFORM) graphics.blit(PLATFORM, x + 2, y + 2, PREVIEW_WIDTH, PREVIEW_HEIGHT,
-                    0, 0, SOURCE_WIDTH, SOURCE_HEIGHT, SOURCE_WIDTH, SOURCE_HEIGHT);
-            else ImmersiveTowerThumbnail.draw(graphics, x + 2, y + 2, PREVIEW_WIDTH, PREVIEW_HEIGHT);
-            if (!active) graphics.fill(x + 1, y + 1, x + getWidth() - 1, y + getHeight() - 1, 0x8066666e);
-        }
+    private void renderPreview(GuiGraphics graphics) {
+        int x = leftPos + (imageWidth - PREVIEW_WIDTH) / 2;
+        int y = topPos + 9;
+        graphics.fill(x - 2, y - 2, x + PREVIEW_WIDTH + 2, y + PREVIEW_HEIGHT + 2, projectedOnPage() ? 0xff3478ec : 0xff7e7c92);
+        graphics.fill(x - 1, y - 1, x + PREVIEW_WIDTH + 1, y + PREVIEW_HEIGHT + 1, 0xffdddde4);
+        if (page == Page.ENERGY) EnergyHubThumbnail.draw(graphics, x, y, PREVIEW_WIDTH, PREVIEW_HEIGHT);
+        else if (page == Page.PLATFORM) graphics.blit(PLATFORM, x, y, PREVIEW_WIDTH, PREVIEW_HEIGHT,
+                0, 0, SOURCE_WIDTH, SOURCE_HEIGHT, SOURCE_WIDTH, SOURCE_HEIGHT);
+        else ImmersiveTowerThumbnail.draw(graphics, x, y, PREVIEW_WIDTH, PREVIEW_HEIGHT);
+        if (!availableOnPage()) graphics.fill(x - 1, y - 1, x + PREVIEW_WIDTH + 1, y + PREVIEW_HEIGHT + 1, 0x8066666e);
     }
 
     @Override protected void renderBg(GuiGraphics graphics, float tick, int x, int y) {
@@ -156,6 +129,7 @@ public final class MultiblockDisplayScreen extends AbstractContainerScreen<Multi
         graphics.fill(leftPos - TOOLBAR_SIZE, topPos, leftPos, topPos + TOOLBAR_SIZE, 0xff413f54);
         graphics.fill(leftPos - 23, topPos + 1, leftPos - 1, topPos + 23, 0xfff2f2f2);
         graphics.fill(leftPos - 22, topPos + 2, leftPos - 2, topPos + 22, 0xffcbccd4);
+        renderPreview(graphics);
     }
 
     @Override protected void renderLabels(GuiGraphics graphics, int x, int y) { }
@@ -163,6 +137,7 @@ public final class MultiblockDisplayScreen extends AbstractContainerScreen<Multi
     @Override public void render(GuiGraphics graphics, int x, int y, float tick) {
         updateButtons();
         super.render(graphics, x, y, tick);
+        renderTooltip(graphics, x, y);
     }
 
     @Override public boolean mouseReleased(double x, double y, int button) {

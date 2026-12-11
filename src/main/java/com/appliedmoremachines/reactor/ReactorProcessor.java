@@ -63,6 +63,7 @@ public final class ReactorProcessor {
         }
     }
     private final List<Work> work = new ArrayList<>();
+    private final com.appliedmoremachines.structure.OutputReturnNotice returnNotice = new com.appliedmoremachines.structure.OutputReturnNotice();
     private final Map<String, Integer> recipeCounts = new LinkedHashMap<>();
     private final Map<UUID, Integer> jobCounts = new LinkedHashMap<>();
     private int queued, active;
@@ -192,6 +193,14 @@ public final class ReactorProcessor {
         if (host != null && host != owner) return;
         if (lastTick == level.getGameTime()) return;
         lastTick = level.getGameTime();
+        try {
+            processTick(owner, host, level);
+        } finally {
+            reportBlocked(owner, level);
+        }
+    }
+
+    private void processTick(ReactorControllerBlockEntity owner, ReactorControllerBlockEntity host, ServerLevel level) {
         refresh(owner);
         publishProviderUpdates();
         IGrid grid = host == null ? null : host.getMainNode().getGrid();
@@ -375,9 +384,20 @@ public final class ReactorProcessor {
     /** Do not run legacy rounds, but keep completed products and canceled input refunds deliverable. */
     public void drainLegacy(ReactorControllerBlockEntity owner, ServerLevel level) {
         IGrid grid = owner.aeGrid();
-        if (grid == null || lastTick == level.getGameTime()) return;
+        if (lastTick == level.getGameTime()) return;
         lastTick = level.getGameTime();
-        flush(grid, IActionSource.ofMachine(owner), level.registryAccess());
+        try {
+            if (grid != null) flush(grid, IActionSource.ofMachine(owner), level.registryAccess());
+        } finally {
+            reportBlocked(owner, level);
+        }
+    }
+
+    private void reportBlocked(ReactorControllerBlockEntity owner, ServerLevel level) {
+        returnNotice.observe(level, owner.getMainNode(), blocked -> {
+            for (Work row : work) if (row.tag.getBoolean("Complete"))
+                com.appliedmoremachines.structure.OutputReturnNotice.collect(blocked, row.tag.getList("Outputs", Tag.TAG_COMPOUND));
+        });
     }
 
     private record Transfer(Work work, String field, Map<AEKey, Long> amounts) {}

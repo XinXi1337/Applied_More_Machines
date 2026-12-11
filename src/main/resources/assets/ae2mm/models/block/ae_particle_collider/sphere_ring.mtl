@@ -1,0 +1,31 @@
+newmtl saturn_quartz
+Ka 0 0 0
+Kd 1 1 1
+map_Kd ae2mm:block/ae_oritech/ae_particle_collider/saturn_quartz
+
+newmtl saturn_rim
+Ka 0 0 0
+Kd 1 1 1
+map_Kd ae2mm:block/ae_oritech/ae_particle_collider/saturn_rim
+
+newmtl saturn_inlay
+Ka 0 0 0
+Kd 1 1 1
+map_Kd ae2mm:block/ae_oritech/ae_particle_collider/saturn_inlay
+
+newmtl saturn_frame
+Ka 0 0 0
+Kd 1 1 1
+map_Kd ae2mm:block/ae_oritech/ae_particle_collider/saturn_frame
+
+newmtl saturn_bore
+Ka 0 0 0
+Kd 1 1 1
+map_Kd ae2mm:block/ae_oritech/ae_particle_collider/saturn_bore
+
+newmtl saturn_coupler
+Ka 0 0 0
+Kd 1 1 1
+map_Kd ae2mm:block/ae_oritech/ae_particle_collider/saturn_coupler
+
+

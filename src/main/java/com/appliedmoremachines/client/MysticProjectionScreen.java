@@ -34,6 +34,10 @@ public final class MysticProjectionScreen extends AbstractContainerScreen<Mystic
         imageHeight = menu.projectionSlot() ? MysticProjectionMenu.RIGHT_HEIGHT : FactoryControllerMenu.IMAGE_HEIGHT;
     }
 
+    public boolean isRecipeAreaAvailable() {
+        return !menu.projectionSlot() && menu.getCarried().isEmpty();
+    }
+
     @Override protected void init() {
         super.init();
         actions.clear();

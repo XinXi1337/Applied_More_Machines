@@ -36,7 +36,7 @@ public final class CoreRecipes {
             }
             for (var recipe : DraconicCoreRecipes.read(loaded)) if (catalog.allows(recipe.id()))
                 recipes.add(new CoreRecipe(recipe.id(), recipe.catalyst(), recipe.catalystCount(), recipe.tier(),
-                        catalog.fe(recipe.id(), recipe.energyFE()), recipe.parts(), recipe.factory()));
+                        catalog.fe(recipe.id(), recipe.energyFE()), recipe.parts(), recipe.factory(), recipe.materialKinds()));
             cached = new Cache(loaded, List.copyOf(recipes));
             CACHES.put(manager, cached);
         }

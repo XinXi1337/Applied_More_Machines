@@ -10,6 +10,7 @@ import com.appliedmoremachines.MultiblockDisplayBlockEntity;
 import com.appliedmoremachines.FactoryPatternMenu;
 import com.appliedmoremachines.factory.*;
 import com.appliedmoremachines.processing.MachineTime;
+import com.appliedmoremachines.structure.OutputReturnNotice;
 import java.util.*;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.*;
@@ -18,6 +19,7 @@ import net.minecraft.server.level.ServerLevel;
 public final class TowerProcessor {
     private final TowerOrders data;
     private final List<CompoundTag> jobs=new ArrayList<>();
+    private final OutputReturnNotice returnNotice = new OutputReturnNotice();
     private record Published(IPatternDetails details, TowerRecipes.Match match) {}
     private Map<AEItemKey, Published> byDefinition=Map.of();
     private List<IPatternDetails> published=List.of();
@@ -181,6 +183,17 @@ public final class TowerProcessor {
     }
 
     public void tick(MultiblockDisplayBlockEntity owner,ServerLevel level) {
+        try {
+            processTick(owner, level);
+        } finally {
+            returnNotice.observe(level, owner.getMainNode(), blocked -> {
+                for (var row : jobs) if (row.getBoolean("Complete"))
+                    OutputReturnNotice.collect(blocked, row.getList("Outputs", Tag.TAG_COMPOUND));
+            });
+        }
+    }
+
+    private void processTick(MultiblockDisplayBlockEntity owner,ServerLevel level) {
         publish(owner,level);
         if (announce && owner.getMainNode().isReady()) {
             announce=false;

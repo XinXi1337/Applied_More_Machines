@@ -67,6 +67,15 @@ public final class ModMenus {
     public static final DeferredHolder<MenuType<?>, MenuType<SieveMenu>> AE_HAMMER =
             ModBlocks.AE_HAMMER == null ? null : MENUS.register(HammerBlockEntity.ID,
                     () -> new MenuType<>(SieveMenu::hammerMenu, FeatureFlags.DEFAULT_FLAGS));
+    public static final DeferredHolder<MenuType<?>, MenuType<ParticleColliderMenu>> AE_PARTICLE_COLLIDER =
+            ModBlocks.AE_PARTICLE_COLLIDER == null ? null : MENUS.register(ParticleColliderBlock.ID,
+                    () -> new MenuType<>(ParticleColliderMenu::new,FeatureFlags.DEFAULT_FLAGS));
+    public static final DeferredHolder<MenuType<?>, MenuType<QuestDetectorMenu>> AE_QUESTS_DETECTOR =
+            ModBlocks.AE_QUESTS_DETECTOR == null ? null : MENUS.register(QuestDetectorBlock.ID,
+                    () -> new MenuType<>(QuestDetectorMenu::new, FeatureFlags.DEFAULT_FLAGS));
+    public static final DeferredHolder<MenuType<?>, MenuType<WorldModulationMenu>> AE_WORLD_MODULATION =
+            ModBlocks.AE_WORLD_MODULATION == null ? null : MENUS.register(WorldModulationBlock.ID,
+                    () -> new MenuType<>(WorldModulationMenu::new, FeatureFlags.DEFAULT_FLAGS));
     public static final DeferredHolder<MenuType<?>, MenuType<SieveMenu>> AE_SIEVE =
             ModBlocks.AE_SIEVE == null ? null : MENUS.register(SieveBlockEntity.ID,
                     () -> new MenuType<>(SieveMenu::new, FeatureFlags.DEFAULT_FLAGS));

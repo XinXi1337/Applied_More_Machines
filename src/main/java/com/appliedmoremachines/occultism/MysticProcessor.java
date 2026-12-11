@@ -12,6 +12,7 @@ import com.appliedmoremachines.MultiblockDisplayBlockEntity;
 import com.appliedmoremachines.factory.FactoryAmounts;
 import com.appliedmoremachines.factory.FactoryEnergy;
 import com.appliedmoremachines.factory.FactoryJobContext;
+import com.appliedmoremachines.structure.OutputReturnNotice;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -29,6 +30,7 @@ import net.minecraft.world.item.ItemStack;
 public final class MysticProcessor implements ICraftingProvider {
     private final MultiblockDisplayBlockEntity owner;
     private final List<CompoundTag> work = new ArrayList<>();
+    private final OutputReturnNotice returnNotice = new OutputReturnNotice();
     private Map<AEItemKey, Selection> published = Map.of();
     private List<IPatternDetails> publishedPatterns = List.of();
     private long inspectedAt = Long.MIN_VALUE;
@@ -136,6 +138,23 @@ public final class MysticProcessor implements ICraftingProvider {
     }
 
     public void tick(ServerLevel level) {
+        // Jobs finished this tick first attempt delivery on the next tick.
+        List<CompoundTag> finished = work.stream().filter(MysticProcessor::completedRecipe).toList();
+        try {
+            processTick(level);
+        } finally {
+            returnNotice.observe(level, owner.getMainNode(), blocked -> {
+                for (var row : finished) OutputReturnNotice.collect(blocked, row.getList("Outputs", Tag.TAG_COMPOUND));
+            });
+        }
+    }
+
+    private static boolean completedRecipe(CompoundTag job) {
+        int duration = job.getInt("Duration");
+        return job.getBoolean("Done") && duration > 0 && job.getInt("Progress") >= duration;
+    }
+
+    private void processTick(ServerLevel level) {
         long now = level.getGameTime();
         inspect(level, now);
         if (announce) {
@@ -166,6 +185,7 @@ public final class MysticProcessor implements ICraftingProvider {
             }
             outputs.values().removeIf(value -> value == 0);
             if (outputs.isEmpty()) {
+                job.remove("Outputs");
                 work.remove(job); orders.finish(job.getUUID("Job")); dirty = true;
             } else if (dirty) job.put("Outputs", FactoryAmounts.save(outputs, regs));
         }

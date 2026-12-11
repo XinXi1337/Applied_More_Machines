@@ -273,7 +273,6 @@ public final class CraftingCoreMenu extends AbstractContainerMenu {
             }
             if (!stack.isEmpty()) moveItemStackTo(stack, 0, CraftingCoreBlockEntity.INPUT_COUNT, false);
             if (stack.getCount() != original.getCount()) {
-                if (core instanceof CoreInventory actual) actual.arrangeAutomaticInputs();
                 if (stack.isEmpty()) slot.setByPlayer(ItemStack.EMPTY); else slot.setChanged();
                 slot.onTake(player, stack);
                 return original;

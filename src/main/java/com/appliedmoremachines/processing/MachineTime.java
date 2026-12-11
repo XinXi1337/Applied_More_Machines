@@ -108,6 +108,11 @@ public final class MachineTime {
     }
 
     public static int parallel(Object recipe, int base, int duration, int maximum) {
+        return parallelWithinCapacity(recipe, base, duration, Math.min(maximum, MAX_PARALLEL));
+    }
+
+    /** Counted batches can supply their own capacity without the per-item batch guard. */
+    public static int parallelWithinCapacity(Object recipe, int base, int duration, int maximum) {
         var frame = CURRENT.get();
         int rate = rate();
         if (frame == null || rate <= duration || base <= 0 || duration <= 0) return base;
@@ -115,7 +120,7 @@ public final class MachineTime {
         long numerator = (long) base * rate;
         if (state.remainderTick == frame.tick - 1 && state.base == base && state.duration == duration
                 && Objects.equals(state.recipe, recipe)) numerator += state.remainder;
-        int limit = Math.max(base, Math.min(maximum, MAX_PARALLEL));
+        int limit = Math.max(base, maximum);
         frame.planned = (int) Math.min(limit, numerator / duration);
         frame.remainder = numerator / duration <= limit ? (int) (numerator % duration) : 0;
         frame.recipe = recipe;

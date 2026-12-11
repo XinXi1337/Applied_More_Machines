@@ -16,12 +16,16 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
-public final class QuestDetectorBlockEntity extends BlockEntity implements IGridConnectedBlockEntity {
+public final class QuestDetectorBlockEntity extends BlockEntity implements IGridConnectedBlockEntity, MenuProvider {
     private static final IGridNodeListener<QuestDetectorBlockEntity> LISTENER = new IGridNodeListener<>() {
         @Override public void onSaveChanges(QuestDetectorBlockEntity host, IGridNode node) { host.setChanged(); }
         @Override public void onGridChanged(QuestDetectorBlockEntity host, IGridNode node) { QuestDetectorSignals.changed(host); }
@@ -35,6 +39,8 @@ public final class QuestDetectorBlockEntity extends BlockEntity implements IGrid
     private UUID placedBy;
     private long placementOrder;
     private boolean autoClaim = true;
+    private boolean autoSubmit;
+    private boolean storeInME;
     private boolean unloading;
 
     public QuestDetectorBlockEntity(BlockPos pos, BlockState state) {
@@ -43,10 +49,30 @@ public final class QuestDetectorBlockEntity extends BlockEntity implements IGrid
     public UUID placedBy() { return placedBy; }
     public long placementOrder() { return placementOrder; }
     public boolean autoClaim() { return autoClaim; }
+    public boolean autoSubmit() { return autoSubmit; }
+    public boolean storeInME() { return storeInME; }
     public boolean toggleAutoClaim() {
         autoClaim = !autoClaim;
         setChanged();
         return autoClaim;
+    }
+    public void toggleSetting(int setting) {
+        switch (setting) {
+            case 0 -> toggleAutoClaim();
+            case 1 -> autoSubmit = !autoSubmit;
+            case 2 -> storeInME = !storeInME;
+            default -> { return; }
+        }
+        setChanged();
+    }
+    public boolean canConfigure(Player player) {
+        return !isRemoved() && !player.isSpectator() && player.level() == level
+                && player.getUUID().equals(placedBy) && player.canInteractWithBlock(worldPosition, 4)
+                && level.getBlockEntity(worldPosition) == this;
+    }
+    @Override public Component getDisplayName() { return Component.translatable("block.ae2mm.ae_quests_detector"); }
+    @Override public AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
+        return canConfigure(player) ? new QuestDetectorMenu(id, inventory, this) : null;
     }
     public IGrid connectedGrid() {
         return !unloading && !isRemoved() && level instanceof ServerLevel
@@ -86,6 +112,8 @@ public final class QuestDetectorBlockEntity extends BlockEntity implements IGrid
         if (placedBy != null) tag.putUUID("PlacedBy", placedBy);
         tag.putLong("PlacementOrder", placementOrder);
         tag.putBoolean("AutoClaim", autoClaim);
+        tag.putBoolean("AutoSubmit", autoSubmit);
+        tag.putBoolean("StoreInME", storeInME);
         node.saveToNBT(tag);
     }
     @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
@@ -94,5 +122,7 @@ public final class QuestDetectorBlockEntity extends BlockEntity implements IGrid
         node.loadFromNBT(tag);
         placementOrder = Math.max(0, tag.getLong("PlacementOrder"));
         autoClaim = !tag.contains("AutoClaim") || tag.getBoolean("AutoClaim");
+        autoSubmit = tag.getBoolean("AutoSubmit");
+        storeInME = tag.getBoolean("StoreInME");
     }
 }
